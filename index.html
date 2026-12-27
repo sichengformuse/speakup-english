@@ -1034,7 +1034,7 @@ function playAudioFile(rel,opts){
   tts.audio=audio;attachNormalised(audio,audio.src);
   tts.kind=opts.kind||"";
   tts.segmentEnd=(opts.end!=null?opts.end:null);
-  if(opts.start)audio.currentTime=opts.start;
+  var seekPending=!!opts.start;
   var lastSentence=-1;
   function tick(){
     if(mySeq!==tts.seq)return;
@@ -1086,7 +1086,18 @@ function playAudioFile(rel,opts){
       +(ttsSupported()?" You can use the browser voice instead.":""),true,opts.fallbackText||"");
   });
   setTtsStatus(opts.label||"Playing sample reading…");
-  var playPromise=audio.play();
+  function doPlay(){var pp=audio.play();if(pp&&pp.catch)pp.catch(function(){if(mySeq===tts.seq)setTtsStatus("Audio playback was blocked or failed. Tap again.",true,opts.fallbackText||"")})}
+  if(seekPending){
+    var seeked=false;
+    var doSeek=function(){if(seeked||mySeq!==tts.seq)return;seeked=true;
+      try{audio.currentTime=opts.start}catch(e){}
+      var onSeeked=function(){audio.removeEventListener("seeked",onSeeked);doPlay()};
+      audio.addEventListener("seeked",onSeeked);
+      setTimeout(function(){audio.removeEventListener("seeked",onSeeked);if(audio.paused)doPlay()},600);};
+    if(audio.readyState>=1)doSeek();else audio.addEventListener("loadedmetadata",doSeek);
+    setTimeout(function(){if(!seeked)doSeek()},1500);
+  }else doPlay();
+  var playPromise=null;
   if(playPromise&&playPromise.catch)playPromise.catch(function(err){
     if(mySeq!==tts.seq)return;
     setTtsStatus("Audio playback was blocked or failed. Tap Hear the passage again.",
@@ -2342,6 +2353,14 @@ function wireReport(){
   var n=document.getElementById("nextp");if(n)n.onclick=function(){state.view="home";clearAudio();render();window.scrollTo(0,0)};
   wirePracticeQueue();
 }
+function playMyWord(w,rate){
+  if(!state.audioUrl||!w||w.startMs==null||w.endMs==null){setTtsStatus("Your recording slice for this word is not available — record in this page to compare word by word.",true);return false}
+  var start=Math.max(0,w.startMs/1000-0.08),end=Math.max(start+0.15,w.endMs/1000+0.12);
+  playAudioFile(state.audioUrl,{kind:"word",rate:rate||1.0,start:start,end:end,
+    label:"B \u00b7 you saying \u201c"+w.display+"\u201d",
+    doneLabel:"Your \u201c"+w.display+"\u201d played.",fallbackText:""});
+  return true;
+}
 function wordDetail(w){
   var box=document.getElementById("worddetail");if(!box||!w)return;
   var h='<div class="detail"><h4>'+esc(w.display)+' <span style="color:var(--mut)">'+esc(w.ipa)+'</span> · '+w.score+'/100</h4>';
@@ -2354,6 +2373,7 @@ function wordDetail(w){
     +'<button class="btn ghost" id="wd-hear">▶ A · Sample word</button>'
     +'<button class="btn" id="wd-ab">A then B</button>'
     +'<button class="btn ghost" id="wd-slow">🐢 Sample slowly</button>'
+    +'<button class="btn ghost" id="wd-mine-slow">🐢 My word slowly</button>'
     +'<button class="btn ghost" id="wd-add">'+(state.vocab[w.expected]?"✓ In Words":"＋ Add to Words")+'</button></div></div>';
   box.innerHTML=h;
   document.getElementById("wd-hear").onclick=function(){speakWord(w.expected,false)};
@@ -2362,6 +2382,7 @@ function wordDetail(w){
   var ab=document.getElementById("wd-ab");
   if(ab)ab.onclick=function(){speakWord(w.expected,false);setTimeout(function(){playMyWord(w)},1300)};
   document.getElementById("wd-slow").onclick=function(){speakWord(w.expected,true)};
+  var ms=document.getElementById("wd-mine-slow");if(ms)ms.onclick=function(){playMyWord(w,0.65)};
   box.querySelectorAll("[data-sound]").forEach(function(b){b.onclick=function(){speakSound(b.dataset.sound)}});
   document.getElementById("wd-add").onclick=function(){addWord(w.expected);wordDetail(w)};
 }
