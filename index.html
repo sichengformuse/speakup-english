@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="SpeakUp Live — read English passages aloud and get word-by-word pronunciation feedback.">
+<meta name="description" content="Sonoro EN — read English passages aloud and get word-by-word pronunciation feedback.">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="theme-color" content="#0b5563">
 <meta http-equiv="Permissions-Policy" content="microphone=(self)">
-<title>SpeakUp Live — English pronunciation practice</title>
+<title>Sonoro EN — English pronunciation practice</title>
 <style>
 :root{color-scheme:light dark;--bg:#eef4f3;--card:#ffffff;--ink:#14272b;--mut:#5a6f73;--line:#d7e3e1;--teal:#0b5563;--teal2:#0e7285;--coral:#e4572e;--green:#1e7d46;--greenbg:#e2f2e7;--amber:#9a6206;--amberbg:#fbf0d3;--red:#b3261e;--redbg:#fbe7e5;--chip:#e6efee}
 @media(prefers-color-scheme:dark){:root{--bg:#0c1719;--card:#152326;--ink:#e8f1f0;--mut:#9db4b7;--line:#274045;--teal:#39b5c9;--teal2:#39b5c9;--coral:#ff8a5c;--green:#5fce8f;--greenbg:#173527;--amber:#f0c05a;--amberbg:#3a2f12;--red:#ff9d97;--redbg:#3d1d1b;--chip:#1d3136}}
@@ -199,6 +199,19 @@ body.is-recording .sticky-recbar{position:fixed;left:12px;right:12px;bottom:calc
 .vr-hud .who{font-weight:800;color:#ffd98a}.vr-hud .line{font-size:20px;line-height:1.45;margin:4px 0}
 .vr-hud .zhcap{color:#cfe8e2}
 .vr-badge{position:absolute;top:12px;left:12px;background:rgba(10,25,30,.75);color:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700}
+
+.vr{height:380px;background:#87b5d6}
+.vr-layer{position:absolute;inset:-30px -260px;will-change:transform;pointer-events:none}
+.vr-sky{background:linear-gradient(180deg,#8ec9ee,#dff3ff 55%,#f7e8c9)}
+.vr-far{opacity:.95}.vr-mid{}.vr-near{}
+.vr-obj{position:absolute;filter:drop-shadow(0 8px 8px rgba(0,0,0,.25));line-height:1}
+.vr-npc{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);text-align:center;z-index:3;pointer-events:none}
+.vr-npc .face{font-size:92px;line-height:1;filter:drop-shadow(0 10px 12px rgba(0,0,0,.35))}
+.vr-npc .body{font-size:54px;line-height:.7}
+.vr-npc .name{background:rgba(10,25,30,.8);color:#fff;border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px}
+.vr-hot{position:absolute;z-index:4;border:2px solid rgba(255,255,255,.9);background:rgba(255,217,138,.92);border-radius:999px;width:38px;height:38px;font-size:19px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.vr-tip{position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(10,25,30,.88);color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;max-width:90%;text-align:center}
+.vr-floor{position:absolute;left:-260px;right:-260px;bottom:-30px;height:120px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 2px,transparent 2px 90px),linear-gradient(180deg,rgba(255,255,255,.25),rgba(0,0,0,.28));transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
 .choice{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;min-height:52px}
 .choice.on{border-color:var(--teal);background:var(--chip);font-weight:700}
 </style>
@@ -655,7 +668,7 @@ function exportAccountJson(){
     account:{username:account?account.username:"guest",
       displayName:state.accountName,
       createdAt:account?account.createdAt:null},
-    note:"Device-local SpeakUp profile export. Contains progress, attempts, "
+    note:"Device-local Sonoro EN profile export. Contains progress, attempts, "
       +"vocabulary, custom passages, diagnostics and settings. "
       +"It does not contain the PIN or its hash; set a new PIN when importing.",
     data:collectAccountData()};
@@ -666,7 +679,7 @@ function importAccountJson(text,pin){
   try{payload=JSON.parse(text)}catch(e){
     return Promise.reject(new Error("That file is not valid JSON."))}
   if(!payload||payload.format!=="speakup-account-export"||!payload.data)
-    return Promise.reject(new Error("That is not a SpeakUp account export file."));
+    return Promise.reject(new Error("That is not a Sonoro account export file."));
   if(!validPin(pin))
     return Promise.reject(new Error("Set a 4–8 digit PIN for the imported account."));
   var base=normaliseUsername(payload.account&&payload.account.username)||"imported";
@@ -856,7 +869,7 @@ function wireAccount(){
       var blob=new Blob([exportAccountJson()],{type:"application/json"});
       var url=URL.createObjectURL(blob);
       var a=document.createElement("a");
-      a.href=url;a.download="speakup-"+state.accountName.toLowerCase()
+      a.href=url;a.download="sonoro-en-"+state.accountName.toLowerCase()
         .replace(/[^a-z0-9_-]+/g,"-")+"-profile.json";
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(function(){URL.revokeObjectURL(url)},2000);
@@ -1476,7 +1489,7 @@ function loadSpriteBuffer(idx){
     })
     .then(function(dec){
       spriteBuffers[idx]=dec;
-      try{console.debug("[SpeakUp] word sprite "+idx+" decoded in "
+      try{console.debug("[Sonoro EN] word sprite "+idx+" decoded in "
         +Math.round(((window.performance&&performance.now)?performance.now():Date.now())-t0)
         +" ms ("+dec.duration.toFixed(1)+" s @ "+dec.sampleRate+" Hz)")}catch(e){}
       return dec;
@@ -1536,7 +1549,7 @@ function playSpriteSliceInternal(hit,word,slow,generation){
         src.start(0,hit[1],Math.max(0.05,hit[2]-hit[1]));
         var ms=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-t0);
         try{window.__speakupLastWordMs=ms;
-          console.debug("[SpeakUp] sample word \u201c"+word+"\u201d started in "+ms+" ms")}catch(e){}
+          console.debug("[Sonoro EN] sample word \u201c"+word+"\u201d started in "+ms+" ms")}catch(e){}
         /* Safety cap if onended never fires. */
         audioSchedule(function(){finish(true,"\u201c"+word+"\u201d played.")},
           Math.max(1500,(hit[2]-hit[1])*1000/(slow?0.65:1)+2500),generation);
@@ -2193,7 +2206,7 @@ function ownTabHtml(title,text,display){
   var page='<!doctype html><html lang="en"><head><meta charset="utf-8">'
     +'<meta name="viewport" content="width=device-width, initial-scale=1">'
     +'<meta name="color-scheme" content="light dark">'
-    +'<title>SpeakUp phoneme recorder</title><style>'
+    +'<title>Sonoro EN phoneme recorder</title><style>'
     +':root{color-scheme:light dark;--bg:#eef4f3;--card:#fff;--ink:#14272b;--mut:#5a6f73;--line:#d7e3e1;--teal:#0b5563;--coral:#e4572e;--green:#1e7d46;--greenbg:#e2f2e7;--amber:#9a6206;--amberbg:#fbf0d3;--red:#b3261e;--redbg:#fbe7e5;--chip:#e6efee}'
     +'@media(prefers-color-scheme:dark){:root{--bg:#0c1719;--card:#152326;--ink:#e8f1f0;--mut:#9db4b7;--line:#274045;--teal:#39b5c9;--coral:#ff8a5c;--green:#5fce8f;--greenbg:#173527;--amber:#f0c05a;--amberbg:#3a2f12;--red:#ff9d97;--redbg:#3d1d1b;--chip:#1d3136}}'
     +'*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif}'
@@ -2242,7 +2255,7 @@ function ownTabMain(){
     if(!p)return;
     if(p.stage==="model"&&p.totalBytes){
       busyPct=Math.round(100*p.loadedBytes/p.totalBytes);
-      busy="Loading phoneme model from SpeakUp… "+busyPct+"% ("+
+      busy="Loading phoneme model from Sonoro EN… "+busyPct+"% ("+
         (p.loadedBytes/1048576).toFixed(1)+" / "+(p.totalBytes/1048576).toFixed(1)+" MB)";
     }else{busy=p.message||"Scoring…";busyPct=p.stage==="compile"?96:98}
     var t=document.getElementById("busytxt"),b=document.getElementById("busybar");
@@ -2272,7 +2285,7 @@ function ownTabMain(){
     var passageHtml=sentencesOf(D.display).map(function(sent,i){
       return '<span class="sent" data-rec-sent="'+i+'">'+esc(sent.trim())+'</span>'}).join(" ");
     var h="<h1>"+esc(D.title)+"</h1>"
-      +'<p class="sub">Phoneme recorder tab, opened fresh from SpeakUp. Tap Record, allow the microphone when Chrome asks, read the whole passage, then tap Stop. A DistilHuBERT model on this device scores every sound; audio is not uploaded. The phoneme model (about 44 MB) loads when you score and is cached after the first time.</p>'
+      +'<p class="sub">Phoneme recorder tab, opened fresh from Sonoro EN. Tap Record, allow the microphone when Chrome asks, read the whole passage, then tap Stop. A DistilHuBERT model on this device scores every sound; audio is not uploaded. The phoneme model (about 44 MB) loads when you score and is cached after the first time.</p>'
       +'<div class="card"><div class="passage">'+passageHtml+"</div>"
       +(recording?'<p class="note">Highlight follows recognised words when available, otherwise elapsed time at about 130 words per minute. It is a guide only — scoring uses the recording.</p>':"")
       +'</div>'
@@ -2292,7 +2305,7 @@ function ownTabMain(){
     if(notice)h+='<div class="ok">'+esc(notice)+"</div>";
     if(error)h+='<div class="err" role="alert">'+esc(error)+"</div>";
     if(error&&lastBlob&&window.opener)
-      h+='<div class="row"><button class="btn ghost" id="sendback">Send recording back to SpeakUp to score there</button></div>';
+      h+='<div class="row"><button class="btn ghost" id="sendback">Send recording back to Sonoro EN to score there</button></div>';
     h+='<div id="playback"></div></div>';
     if(report){
       h+='<div class="card" id="report"><h2 style="margin-top:0">Phoneme report</h2>';
@@ -2352,12 +2365,12 @@ function wordDetail(w){
     box.innerHTML=h;
   }
   function prepare(){
-    error="";notice="";busy="Loading phoneme model from SpeakUp…";busyPct=4;render();
+    error="";notice="";busy="Loading phoneme model from Sonoro EN…";busyPct=4;render();
     window.PhonemeEngine.prepare(progress).then(function(){
       busy="";notice="Phoneme model ready — record or upload your reading.";render();
     }).catch(function(err){
       busy="";error="Phoneme model could not load: "+((err&&err.message)||err)
-        +" Nothing was scored. Keep the original SpeakUp tab open, check the connection, then tap Prepare phoneme model again.";
+        +" Nothing was scored. Keep the original Sonoro EN tab open, check the connection, then tap Prepare phoneme model again.";
       render();
     });
   }
@@ -2451,7 +2464,7 @@ function wordDetail(w){
     scoreBlob(blob);
   }
   function scoreBlob(blob){
-    lastBlob=blob;error="";notice="";busy="Loading phoneme model from SpeakUp…";busyPct=4;render();
+    lastBlob=blob;error="";notice="";busy="Loading phoneme model from Sonoro EN…";busyPct=4;render();
     window.PhonemeEngine.assessBlob(blob,D.text,progress).then(function(report){
       busy="";lastReport=report;render();
       try{if(window.opener)window.opener.postMessage({type:"speakup-owntab-score",
@@ -2464,8 +2477,8 @@ function wordDetail(w){
       var r=document.getElementById("report");if(r)r.scrollIntoView({behavior:"smooth"});
     }).catch(function(err){
       busy="";error="Phoneme scoring failed: "+((err&&err.message)||err)
-        +" Nothing was scored. Keep the original SpeakUp tab open and tap Prepare phoneme model to retry"
-        +(window.opener?", or send the recording back to SpeakUp to score there.":".");
+        +" Nothing was scored. Keep the original Sonoro EN tab open and tap Prepare phoneme model to retry"
+        +(window.opener?", or send the recording back to Sonoro EN to score there.":".");
       render();
     });
   }
@@ -2475,7 +2488,7 @@ function wordDetail(w){
       window.opener.postMessage({type:"speakup-owntab-audio",title:D.title,text:D.text,
         kind:D.kind,passageId:D.passageId,blob:lastBlob},
         /^https?:/.test(location.origin)?location.origin:"*");
-      notice="Recording sent back to the SpeakUp tab for phoneme scoring there.";error="";render();
+      notice="Recording sent back to the Sonoro EN tab for phoneme scoring there.";error="";render();
     }catch(e){error="Could not send the recording back: "+((e&&e.message)||e);render()}
   }
   function addPlayback(){
@@ -2490,7 +2503,7 @@ function wordDetail(w){
 }
 var ownTabWins=[];
 function openOwnTabRecorder(){
-  var title=rec.ctxTitle||"SpeakUp phoneme recorder";
+  var title=rec.ctxTitle||"Sonoro EN phoneme recorder";
   var text=rec.ctxText||"";
   var display=rec.ctxDisplay||text;
   if(!text){rec.error="Open a passage first, then use the own-tab phoneme recorder.";render();return}
@@ -2902,7 +2915,7 @@ function home(){
   else if(state.sort==="level")list.sort(function(a,b){return a.level<b.level?-1:a.level>b.level?1:E.passageWords(a)-E.passageWords(b)});
   else if(state.sort==="unread")list.sort(function(a,b){return (state.readIds[a.id]?1:0)-(state.readIds[b.id]?1:0)});
   else list=list.slice();
-  var h='<h1>SpeakUp <span class="live">Live</span></h1>'
+  var h='<h1>Sonoro <span class="live">EN</span></h1>'
     +'<p class="sub">Read a passage aloud. Get word-by-word feedback — including words people understand but that are not quite accurate yet.</p>';
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
   h+=accountHtml();
@@ -3928,6 +3941,97 @@ var SCENES=[
     choices:[{t:"Yes, what training do new staff receive?",zh:"有，新员工会接受什么培训？"},
              {t:"When will you let candidates know the result?",zh:"你们什么时候通知候选人结果？"}]}]}
 ];
+
+var SCENE_ART={
+ cafe:{sky:"linear-gradient(180deg,#ffe3b3,#fff3d6 55%,#e8b07d)",face:"🧑🏽‍🍳",far:[["🪟",8,12,64],["☕ MENU",38,8,28],["🪟",72,12,64],["💡",22,4,42],["💡",58,4,42]],mid:[["🍰",12,48,58],["🧁",28,52,48],["☕",68,50,54],["🥐",84,48,58]],near:[["🪑",4,72,72],["🍽️",30,78,54],["🪑",88,72,72]],hot:[["menu","Menu — hot chocolate, tea, sandwiches",42,18],["cakes","Cakes and sandwiches",16,52],["pay","Pay here — cash or card",76,58]]},
+ school:{sky:"linear-gradient(180deg,#bfe8ff,#eaffea 55%,#9ccb8f)",face:"👩🏻‍🏫",far:[["📋 HOMEWORK",36,8,30],["🕘",10,10,58],["🌍",78,10,58],["🪟",88,18,54]],mid:[["📚",10,50,58],["✏️",30,54,46],["🎒",72,52,60],["📖",88,50,52]],near:[["🪑",6,74,70],["📓",34,80,52],["🪑",86,74,70]],hot:[["board","Board — today's homework",44,16],["clock","Clock — a little late!",12,20],["bag","Your school bag",74,58]]},
+ shop:{sky:"linear-gradient(180deg,#ffd6e7,#fff0f5 55%,#d99ab2)",face:"🧑🏻",far:[["👗",8,14,66],["🧥",34,12,66],["👕",62,14,66],["👒",86,12,58]],mid:[["🧣",14,50,60],["👜",36,52,56],["👟",66,54,56],["🎁",86,50,58]],near:[["🛍️",6,76,66],["💳",48,82,48],["🛍️",88,76,66]],hot:[["scarf","Scarf — three colours",16,54],["gift","Gift wrapping is free",84,54],["price","Price tags",52,34]]},
+ airport:{sky:"linear-gradient(180deg,#9fd0ff,#e8f6ff 55%,#8fb6d9)",face:"👩🏽‍✈️",far:[["✈️",70,8,84],["🛫",12,16,64],["☁️",38,6,58],["☁️",88,22,52]],mid:[["🧳",10,52,62],["🛂",34,50,56],["🧭",66,50,54],["🛄",86,52,58]],near:[["🧳",8,78,72],["🎫",42,82,52],["🧳",88,78,72]],hot:[["passport","Passport check",36,54],["bags","Bag drop",12,58],["gate","Gate 12 →",78,34]]},
+ interview:{sky:"linear-gradient(180deg,#dcd6ff,#f2efff 55%,#9a92c4)",face:"🧑🏻‍💼",far:[["🪟",8,12,64],["🏢",40,10,64],["🪟",76,12,64],["💡",58,4,42]],mid:[["💻",12,52,58],["📄",36,54,50],["☕",68,54,48],["🪴",88,50,58]],near:[["🪑",6,76,70],["📁",40,82,52],["🪑",88,76,70]],hot:[["desk","Interview desk",46,62],["cv","Your CV",36,58],["window","Office window",12,20]]}
+};
+function sceneArt(s){
+ var a=SCENE_ART[s.id]||SCENE_ART.cafe;
+ function layer(cls,items){return '<div class="vr-layer '+cls+'">'+items.map(function(o){
+   return '<span class="vr-obj" style="left:'+o[1]+'%;top:'+o[2]+'%;font-size:'+o[3]+'px">'+o[0]+'</span>'}).join("")+'</div>'}
+ return '<div class="vr-layer vr-sky" style="background:'+a.sky+'"></div>'
+  +layer("vr-far",a.far)+layer("vr-mid",a.mid)
+  +'<div class="vr-floor"></div>'
+  +'<div class="vr-npc"><div class="face">'+a.face+'</div><div class="body">👕</div><span class="name">'+esc(s.npc)+'</span></div>'
+  +layer("vr-near",a.near)
+  +a.hot.map(function(h){return '<button class="vr-hot" type="button" data-hot="'+esc(h[1])+'" style="left:'+h[2]+'%;top:'+h[3]+'%" aria-label="'+esc(h[1])+'">✦</button>'}).join("")
+  +'<div class="vr-tip" id="vr-tip" hidden></div>';
+}
+/* All 45 scene lines packed into ONE sprite (148.8s, ~0.9 MB) with
+   0.35s silence gaps; map inlined so a tap has zero fetch. Decoded once
+   in background when a scene opens, then BufferSource.start(offset) =
+   instant slice, through the single-voice AudioEngine (killAudio stops
+   the buffer source; buttons lock until end). Individual scene-*.m4a
+   files are no longer referenced / need not be uploaded. */
+var SCENE_SPRITE_FILES=["assets/audio/scenes-sprite-0.m4a"];
+var SCENE_SPRITE_MAP={"airport-0-a": [0, 0.0, 1.875], "airport-0-b": [0, 2.225, 4.925], "airport-0-npc": [0, 5.275, 8.675], "airport-1-a": [0, 9.025, 11.275], "airport-1-b": [0, 11.625, 13.975], "airport-1-npc": [0, 14.325, 16.925], "airport-2-a": [0, 17.275, 19.9], "airport-2-b": [0, 20.25, 23.325], "airport-2-npc": [0, 23.675, 26.925], "cafe-0-a": [0, 27.275, 29.675], "cafe-0-b": [0, 30.025, 32.375], "cafe-0-npc": [0, 32.725, 35.7], "cafe-1-a": [0, 36.05, 38.575], "cafe-1-b": [0, 38.925, 41.5], "cafe-1-npc": [0, 41.85, 45.1], "cafe-2-a": [0, 45.45, 48.25], "cafe-2-b": [0, 48.6, 51.525], "cafe-2-npc": [0, 51.875, 55.0], "interview-0-a": [0, 55.35, 60.05], "interview-0-b": [0, 60.4, 64.8], "interview-0-npc": [0, 65.15, 68.775], "interview-1-a": [0, 69.125, 72.975], "interview-1-b": [0, 73.325, 76.925], "interview-1-npc": [0, 77.275, 80.25], "interview-2-a": [0, 80.6, 83.5], "interview-2-b": [0, 83.85, 86.725], "interview-2-npc": [0, 87.075, 89.575], "school-0-a": [0, 89.925, 92.65], "school-0-b": [0, 93.0, 96.375], "school-0-npc": [0, 96.725, 100.35], "school-1-a": [0, 100.7, 103.075], "school-1-b": [0, 103.425, 106.85], "school-1-npc": [0, 107.2, 110.375], "school-2-a": [0, 110.725, 112.75], "school-2-b": [0, 113.1, 115.75], "school-2-npc": [0, 116.1, 119.05], "shop-0-a": [0, 119.4, 123.05], "shop-0-b": [0, 123.4, 125.875], "shop-0-npc": [0, 126.225, 128.95], "shop-1-a": [0, 129.3, 132.05], "shop-1-b": [0, 132.4, 134.675], "shop-1-npc": [0, 135.025, 138.425], "shop-2-a": [0, 138.775, 141.475], "shop-2-b": [0, 141.825, 144.625], "shop-2-npc": [0, 144.975, 148.4]};
+var sceneBuffers={},scenePromises={};
+function loadSceneBuffer(idx){
+  if(sceneBuffers[idx])return Promise.resolve(sceneBuffers[idx]);
+  if(scenePromises[idx])return scenePromises[idx];
+  var ctx=ensureWordCtx();
+  if(!ctx||typeof fetch==="undefined")return Promise.reject(new Error("no WebAudio"));
+  scenePromises[idx]=fetch(audioAssetUrl(SCENE_SPRITE_FILES[idx]))
+    .then(function(r){if(!r.ok)throw new Error("scene sprite "+r.status);return r.arrayBuffer()})
+    .then(function(buf){return new Promise(function(resolve,reject){
+      var settled=false;
+      function ok(d){if(!settled){settled=true;resolve(d)}}
+      function bad(e){if(!settled){settled=true;reject(e||new Error("decode"))}}
+      try{var pr=ctx.decodeAudioData(buf,ok,bad);if(pr&&pr.then)pr.then(ok,bad)}catch(e){bad(e)}
+    })})
+    .then(function(dec){sceneBuffers[idx]=dec;return dec})
+    .catch(function(err){delete scenePromises[idx];throw err});
+  return scenePromises[idx];
+}
+function preloadSceneSprite(){try{loadSceneBuffer(0).catch(function(){})}catch(e){}}
+function playSceneAudio(s,turn,kind,label,fallbackText){
+  var key=s.id+"-"+turn+"-"+kind,hit=SCENE_SPRITE_MAP[key];
+  return runAudio("scene|"+key,label,function(generation){
+    if(!hit)return browserSpeakInternal(fallbackText,label,0.95,generation);
+    var t0=(window.performance&&performance.now)?performance.now():Date.now();
+    return loadSceneBuffer(hit[0]).then(function(buffer){
+      if(generation!==AudioEngine.generation)return false;
+      var ctx=ensureWordCtx();if(!ctx)throw new Error("no WebAudio");
+      if(ctx.state==="suspended"){try{ctx.resume()}catch(e){}}
+      return new Promise(function(resolve){
+        var done=false,src=null;
+        function finish(ok,msg){if(done)return;done=true;
+          if(AudioEngine.finishCurrent===finish)AudioEngine.finishCurrent=null;
+          if(AudioEngine.bufferSource===src)AudioEngine.bufferSource=null;
+          resolve(msg?{ok:ok,msg:msg,isError:!ok,failedText:fallbackText}:ok)}
+        AudioEngine.finishCurrent=finish;AudioEngine.kind="scene";AudioEngine.segmentEnd=null;
+        try{
+          src=ctx.createBufferSource();src.buffer=buffer;
+          src.connect(wordGain||ctx.destination);AudioEngine.bufferSource=src;
+          src.onended=function(){finish(generation===AudioEngine.generation,
+            generation===AudioEngine.generation?"Finished.":undefined)};
+          setTtsStatus(label);
+          src.start(0,hit[1],Math.max(0.05,hit[2]-hit[1]));
+          try{window.__speakupLastSceneMs=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-t0)}catch(e){}
+          audioSchedule(function(){finish(true,"Finished.")},
+            Math.max(2000,(hit[2]-hit[1])*1000+2500),generation);
+        }catch(e){finish(false,"That line could not be played. Tap again.")}
+      });
+    }).then(function(r){
+      var ok=(r&&typeof r==="object")?r.ok:!!r;
+      if(ok||generation!==AudioEngine.generation)return r;
+      return playFileInternal(SCENE_SPRITE_FILES[hit[0]],{kind:"scene",
+        start:hit[1],end:hit[2],label:label,doneLabel:"Finished.",
+        fallbackText:fallbackText},generation).then(function(r2){
+          var ok2=(r2&&typeof r2==="object")?r2.ok:!!r2;
+          if(!ok2&&generation===AudioEngine.generation)
+            return browserSpeakInternal(fallbackText,label,0.95,generation);
+          return r2});
+    }).catch(function(){
+      if(generation!==AudioEngine.generation)return false;
+      return browserSpeakInternal(fallbackText,label,0.95,generation);
+    });
+  });
+}
 function sceneState(){
   if(!state.scene)state.scene={id:null,turn:0,choice:0,scores:{},done:false,yaw:0,pitch:0,xr:null};
   return state.scene;
@@ -3963,7 +4067,7 @@ function scenes(){
     +'<span class="tag lvl">'+s.level+'</span><span class="tag">Turn '
     +(Math.min(sc.turn+1,s.turns.length))+' of '+s.turns.length+'</span></div>'
     +'<div class="vr" id="vr" aria-label="Drag to look around the scene">'
-    +'<div class="vr-world" id="vr-world" style="background:'+s.bg+'"></div>'
+    +'<div class="vr-world" id="vr-world">'+sceneArt(s)+'</div>'
     +'<div class="vr-badge">'+s.emo+' '+esc(s.title)+' · drag to look around</div>'
     +'<div class="vr-hud"><span class="who">'+esc(s.npc)+':</span>'
     +'<p class="line">'+esc(turn.npc)+'</p>'
@@ -4005,10 +4109,11 @@ function scenes(){
   document.getElementById("scene-back").onclick=function(){
     if(rec.status==="recording")stopRec();stopSpeak();
     state.scene=null;clearAudio();state.report=null;render()};
+  preloadSceneSprite();
   document.getElementById("scene-npc").onclick=function(){
-    speak(turn.npc,{label:s.npc})};
+    playSceneAudio(s,sc.turn,"npc",s.npc+" · neural voice",turn.npc)};
   document.getElementById("scene-line-hear").onclick=function(){
-    speak(line.t,{label:"Your line"})};
+    playSceneAudio(s,sc.turn,sc.choice===0?"a":"b","Your line · neural voice",line.t)};
   app.querySelectorAll("[data-choice]").forEach(function(b){
     b.onclick=function(){sc.choice=+b.dataset.choice;clearAudio();
       state.report=null;render()}});
@@ -4020,7 +4125,16 @@ function scenes(){
   /* drag-look (pointer events; isolated listeners on the scene box) */
   var vr=document.getElementById("vr"),world=document.getElementById("vr-world");
   function applyLook(){
-    world.style.transform="translate("+(-sc.yaw)+"px,"+(-sc.pitch)+"px) scale(1.15)"}
+    world.style.transform="scale(1.08)";
+    var depths=[[".vr-sky",0.08],[".vr-far",0.25],[".vr-mid",0.55],[".vr-floor",0.7],[".vr-near",1.0]];
+    depths.forEach(function(d){var el=world.querySelector(d[0]);
+      if(el)el.style.transform="translate("+(-sc.yaw*d[1])+"px,"+(-sc.pitch*d[1])+"px)"});
+    var npc=world.querySelector(".vr-npc");
+    if(npc)npc.style.transform="translateX(calc(-50% + "+(-sc.yaw*0.35)+"px)) translateY("+(-sc.pitch*0.3)+"px)";}
+  vr.querySelectorAll("[data-hot]").forEach(function(b){
+    b.addEventListener("pointerdown",function(e){e.stopPropagation()});
+    b.onclick=function(e){e.stopPropagation();var tip=document.getElementById("vr-tip");
+      tip.textContent=b.dataset.hot;tip.hidden=false;};});
   applyLook();
   var drag=null;
   vr.addEventListener("pointerdown",function(e){

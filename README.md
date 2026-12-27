@@ -1,4 +1,4 @@
-# SpeakUp English
+# Sonoro EN
 
 English pronunciation practice: read a passage, hear sample reading, record or upload your reading, and get sound-by-sound phoneme scoring on your device.
 
