@@ -7,7 +7,7 @@
 <meta name="description" content="Sonoro EN — read English passages aloud and get word-by-word pronunciation feedback.">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<meta name="theme-color" content="#ff4d6d">
+<meta name="theme-color" content="#fff6e9"><link rel="manifest" href="manifest.webmanifest">
 <meta http-equiv="Permissions-Policy" content="microphone=(self)">
 <title>Sonoro EN — English pronunciation practice</title>
 <style>
@@ -554,7 +554,7 @@ function loadAccounts(){
 function saveAccounts(data){return lsSet(ACCOUNT_KEYS.accounts,data)}
 function defaultPrefs(){
   return {rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,
-    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
+    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
 }
 function emptyAccountData(){
   return {version:1,updatedAt:new Date().toISOString(),
@@ -624,10 +624,10 @@ function applyAccountData(data){
   var custom=Array.isArray(prog.custom)?prog.custom:[];
   custom.slice().reverse().forEach(function(p){
     if(p&&p.id&&p.paragraphs&&!E.PASSAGES.some(function(x){return x.id===p.id})){
-      if(!p.readability)applyReadability(p);
+      if(["A2","B1","B2","C1"].indexOf(p.level)<0||!p.readability)applyReadability(p);
       E.PASSAGES.unshift(p);
     }});
-  E.STARTER_WORDS.forEach(function(s){
+  if(!Object.keys(state.vocab).length)E.STARTER_WORDS.forEach(function(s){
     if(!state.vocab[s.word])state.vocab[s.word]={word:s.word,meaning:s.meaning,
       phonetic:s.phonetic,example:s.example,starter:true}});
   state.diagResult=state.diagnostics.length
@@ -1784,6 +1784,7 @@ var SOUND_EXAMPLES={"θ":"think","ð":"this","v":"very","w":"we","ʃ":"sheep","�
  "ɔː":"law","iː":"sheep","uː":"too","ɜː":"bird"};
 function speakSound(ipa){
   var clean=String(ipa||"").replace(/\//g,"").trim();
+  var alias={"tʃ":"ʧ","dʒ":"ʤ","ɜːr":"ɜː","ɜr":"ɜː"};if(alias[clean])clean=alias[clean];
   var seg=SOUND_AUDIO.segments&&SOUND_AUDIO.segments[clean];
   if(seg&&SOUND_AUDIO.file){
     return playAudioFile(SOUND_AUDIO.file,{kind:"sound",
@@ -2341,7 +2342,7 @@ function ownTabHtml(title,text,display){
   try{assetBase=audioAssetUrl("assets/phoneme/")}catch(e){}
   var data=JSON.stringify({title:title,text:text,display:display,
     kind:rec.ctxKind||"passage",passageId:rec.ctxPassageId||null,assetBase:assetBase,
-    mic:{echo:!!state.prefs.echo,noise:!!state.prefs.noise,agc:!!state.prefs.agc,deviceId:state.prefs.deviceId||""}});
+    calibration:state.prefs.calibration==="A"?"A":"B",mic:{echo:!!state.prefs.echo,noise:!!state.prefs.noise,agc:!!state.prefs.agc,deviceId:state.prefs.deviceId||""}}).replace(/</g,"\\u003c");
   var page='<!doctype html><html lang="en"><head><meta charset="utf-8">'
     +'<meta name="viewport" content="width=device-width, initial-scale=1">'
     +'<meta name="color-scheme" content="light dark">'
@@ -2387,6 +2388,7 @@ function ownTabMain(){
   var mr=null,chunks=[],stream=null,finalized=false,lastBlob=null,lastReport=null,live="";
   var sr=null,wantSr=false,segs=[];
   if(window.PhonemeEngine&&D.assetBase)window.PhonemeEngine.setAssetBase(D.assetBase);
+  if(window.PhonemeEngine&&window.PhonemeEngine.setCalibration)try{window.PhonemeEngine.setCalibration(D.calibration==="A"?"A":"B")}catch(e){}
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
     return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2)}
@@ -2498,8 +2500,8 @@ function wordDetail(w){
     var h='<div class="detail"><h4 style="margin:0 0 6px">'+esc(w.display)
       +' <span style="color:var(--mut)">'+esc(w.ipa)+"</span> · "+w.score+"/100</h4>";
     if(w.phonemes&&w.phonemes.length)h+='<div class="phonemes">'+w.phonemes.map(function(p){
-      return '<span class="phoneme '+p.band+'">/'+esc(p.ipa)+"/<small>"+p.score
-        +(p.deleted?" · dropped":p.score<80?" · closer to /"+esc(p.competingIpa)+"/":"")+"</small></span>"}).join("")+"</div>";
+      return '<button type="button" data-sound="'+esc(p.ipa)+'" class="phoneme '+p.band+'" title="Hear /'+esc(p.ipa)+'/">/'+esc(p.ipa)+"/<small>"+p.score
+        +(p.deleted?" · dropped":p.score<80?" · closer to /"+esc(p.competingIpa)+"/":"")+"</small></button>"}).join("")+"</div>";
     h+="<p style=\"margin:4px 0\">"+esc(w.diagnosis?w.diagnosis.message:"Accurate — nicely said.")+"</p></div>";
     box.innerHTML=h;
   }
@@ -3037,7 +3039,7 @@ function recommendations(){
 /* ---------- home ---------- */
 function passageCard(p,why){
   var w=E.passageWords(p);
-  var tags='<span class="tag lvl" title="'+esc(p.levelReason||("Level "+p.level))+'">'+p.level+'</span>'
+  var tags='<span class="tag lvl" title="'+esc(p.levelReason||("Level "+p.level))+'">'+esc(p.level)+'</span>'
     +'<span class="tag">'+esc(p.category)+'</span>';
   if(p.source)tags+='<span class="tag">'+esc(p.source)+(p.date?' · '+esc(p.date):'')+'</span>';
   tags+='<span class="tag">'+w+' words · ~'+E.estMinutes(p)+' min</span>'
@@ -3718,7 +3720,7 @@ function read(){
     +'<span class="tag">'+esc(p.category)+'</span><span class="tag">'+E.passageWords(p)+' words</span>'
     +(p.source?'<span class="tag">'+esc(p.source)+(p.date?' · '+esc(p.date):'')+'</span>':'')+'</div>'
     +(p.levelReason?'<p class="levelreason" style="margin:0 0 10px">'+esc(p.levelReason)+'</p>':'')
-    +(p.note?'<p class="note">'+esc(p.note)+(p.url?' <a href="'+esc(p.url)+'" target="_blank" rel="noopener">Read original ↗</a>':'')+'</p>':'')
+    +(p.note?'<p class="note">'+esc(p.note)+((p.url&&/^https?:\/\//i.test(p.url))?' <a href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer">Read original ↗</a>':'')+'</p>':'')
     +'<div class="card"><div class="passage" id="passage">'+passageHtml(p)+'</div>'
     +'<p class="note">Tap any word to hear it and see how it should sound.</p><div id="wordbox"></div></div>'
     +'<div class="card"><span class="step-label">Step 1 · Hear it</span>'
@@ -3860,7 +3862,7 @@ function reportHtml(r){
       return '<div class="soundrow"><span>'+esc(s.label)+'</span><strong>'+s.score+' · '+s.weak+'/'+s.attempts+' weak</strong></div>'}).join("");
     h+=practiceQueueHtml(r.soundScores);
   }
-  if(r.problemWords.length)h+='<p class="note" style="margin-top:12px">Added to Words: '+r.problemWords.slice(0,12).map(esc).join(", ")+'</p>';
+  if(r.problemWords.length)h+='<p class="note" style="margin-top:12px">Practise these words (tap a word above to save it): '+r.problemWords.slice(0,12).map(esc).join(", ")+'</p>';
   h+='<h2 class="sec">'+(r.method==='phoneme'?'Sounds heard (phoneme transcript)':'What was heard')+'</h2><p class="transcript">'+(r.method==='phoneme'?esc(r.transcript):'“'+esc(r.transcript)+'”')+'</p>';
   h+='<div class="row" style="margin-top:14px"><button class="btn ghost" id="again">Read it again</button><button class="btn ghost" id="nextp">Another passage</button></div></div>';
   return h;
@@ -4306,6 +4308,7 @@ function finishDiagnostic(){
   var diag=state.diag||{results:[]};
   var levelScores={},pairScore=null,vocabScore=null,problemWords=[],soundAgg={};
   diag.results.forEach(function(r){
+    if(r.skipped)return;
     if(r.level==="Pairs")pairScore=r.overall;
     else if(r.level==="Vocab")vocabScore=r.overall;
     else if(r.level)levelScores[r.level]=r.overall;
@@ -4790,7 +4793,7 @@ function scenes(){
     h+='<div class="card"><h2 class="sec" style="margin-top:0">Your line: '
       +state.report.overall+'/100</h2><p class="note">'
       +state.report.words.map(function(w){
-        return esc(w.word)+' '+w.score}).join(" · ")
+        return esc(w.display||w.expected||'')+' '+w.score}).join(" · ")
       +'</p></div>';
   var last=sc.turn>=s.turns.length-1;
   h+='<div class="row" style="margin-top:14px">'

@@ -5,8 +5,8 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the 44 MB model
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v16";
-var SHELL = ["./", "./index.html", "assets/phoneme/engine.js", "firebase-config.js"];
+var VERSION = "sonoro-en-v17";
+var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
@@ -21,7 +21,8 @@ self.addEventListener("install", function (e) {
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== VERSION; })
+      return Promise.all(keys.filter(function (k) {
+        return k.indexOf("sonoro-en-") === 0 && k !== VERSION; })
         .map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -37,16 +38,24 @@ self.addEventListener("fetch", function (e) {
 
   var isPage = req.mode === "navigate"
     || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
-  if (isPage) {
+  /* Code/config: network-first so engine/firebase updates land without
+     a cache-version bump; cached copy is the offline fallback. */
+  var isCode = /\/(engine\.js|firebase-config\.js|manifest\.webmanifest)$/.test(url.pathname);
+  if (isPage || isCode) {
     e.respondWith(
       fetch(req).then(function (res) {
         if (res && res.status === 200) {
           var copy = res.clone();
-          caches.open(VERSION).then(function (c) { c.put("./index.html", copy); });
+          e.waitUntil(caches.open(VERSION).then(function (c) {
+            return c.put(isPage ? "./index.html" : req, copy);
+          }));
         }
         return res;
       }).catch(function () {
-        return caches.match("./index.html", { ignoreSearch: true });
+        return caches.open(VERSION).then(function (c) {
+          return isPage ? c.match("./index.html", { ignoreSearch: true })
+                        : c.match(req);
+        });
       })
     );
     return;
@@ -55,14 +64,16 @@ self.addEventListener("fetch", function (e) {
   /* Assets: cache-first, fill cache on first use (200 only; range/206
      responses for audio seeking are passed through uncached). */
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
-        if (res && res.status === 200) {
-          var copy = res.clone();
-          caches.open(VERSION).then(function (c) { c.put(req, copy); });
-        }
-        return res;
+    caches.open(VERSION).then(function (c) {
+      return c.match(req).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
+          if (res && res.status === 200) {
+            var copy = res.clone();
+            e.waitUntil(c.put(req, copy));
+          }
+          return res;
+        });
       });
     })
   );
