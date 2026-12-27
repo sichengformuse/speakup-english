@@ -5,8 +5,8 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the 44 MB model
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "speakup-v5";
-var SHELL = ["./", "./index.html", "assets/phoneme/engine.js"];
+var VERSION = "speakup-v6";
+var SHELL = ["./", "./index.html", "assets/phoneme/engine.js", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
