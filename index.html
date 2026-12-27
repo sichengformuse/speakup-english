@@ -140,6 +140,37 @@ a.btn{text-decoration:none}
 .seg.small-seg button{padding:8px 14px;min-height:42px}
 .phonemes{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.phoneme{border-radius:10px;padding:6px 9px;font-weight:700;font-size:14px}.phoneme small{display:block;font-size:11px;font-weight:600;opacity:.8}.phoneme.accurate{background:var(--greenbg);color:var(--green)}.phoneme.amber{background:var(--amberbg);color:var(--amber)}.phoneme.red{background:var(--redbg);color:var(--red)}
 .micbox{background:var(--chip);border-radius:16px;padding:14px 16px;margin:12px 0}.micbox select{width:100%;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin:6px 0}.toggles{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}.toggles label{display:flex;gap:6px;align-items:center;font-size:14px;min-height:40px}.toggles input{width:20px;height:20px}.speedrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.speedrow input{flex:1;min-width:160px}.wave{width:100%;height:72px;display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:8px 0}.queueitem{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}.queueitem.done{opacity:.65}.abrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.sent{cursor:pointer}
+/* --- accounts / responsive buttons / recorder / diagnostic (27 Dec) --- */
+button,.phrases span,.passage .w{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{transition:transform .07s ease,filter .07s ease,box-shadow .07s ease}
+button:active,button.pressed,.phrases span.pressed,.passage .w.pressed{transform:scale(.96);filter:brightness(1.12)}
+button[aria-busy="true"]{opacity:.65;pointer-events:none}
+button.audio-playing{outline:3px solid var(--amber);outline-offset:2px}
+.accountbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
+.accountbar .who{font-weight:800}.accountbar .small{display:block;font-weight:400}
+.accountpanel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+.accountpanel .grid2{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:680px){.accountpanel .grid2{grid-template-columns:1fr 1fr}}
+.levelreason{font-size:12px;color:var(--mut);margin-top:7px;line-height:1.45}
+.tag.lvl{cursor:help}
+.btn.rec-big{min-height:64px;font-size:19px;padding:16px 28px;border-radius:18px;flex:1;justify-content:center}
+body.is-recording{padding-bottom:calc(190px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body.is-recording .passage{font-size:24px;line-height:1.9}
+.rec-reading{background:var(--card);border:2px solid var(--coral);border-radius:20px;padding:20px;margin:14px 0}
+.rec-reading .passage{font-size:24px;line-height:1.9}
+.rec-reading h3{margin:0 0 8px}
+.sent.rec-current,.passage .sent.rec-current{background:var(--amberbg);box-shadow:0 0 0 3px var(--amberbg);border-radius:6px}
+.sticky-recbar{position:sticky;bottom:calc(66px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:26;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.20);margin:12px 0}
+body.is-recording .sticky-recbar{position:fixed;left:12px;right:12px;bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-width:856px;margin:0 auto}
+.sticky-recbar .meter{height:18px;margin:10px 0 4px}
+.sticky-recbar .rectime{font-size:22px}
+.diag-steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.diag-steps span{background:var(--chip);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:700}
+.diag-steps span.on{background:var(--teal);color:#fff}
+.diag-steps span.done{background:var(--greenbg);color:var(--green)}
+.cefr-big{font-size:54px;font-weight:900;line-height:1;color:var(--teal2)}
+.kokoro-prog{height:10px;background:var(--chip);border-radius:999px;overflow:hidden;margin:8px 0 2px}
+.kokoro-prog i{display:block;height:100%;background:var(--teal2);border-radius:999px;transition:width .25s}
 </style>
 </head>
 <body>
@@ -850,27 +881,544 @@ NEWS_PASSAGES.forEach(function(p){if(!E.PASSAGES.some(function(x){return x.id===
 if(E.CATEGORIES.indexOf("News")<0)E.CATEGORIES.splice(1,0,"News");
 if(E.CATEGORIES.indexOf("Custom")<0)E.CATEGORIES.push("Custom");
 
-/* ---------- state ---------- */
+/* ---------- difficulty audit ----------
+   Readability is computed for every built-in passage from: average sentence
+   length, average word length, polysyllabic (3+ syllable) words, uncommon
+   vocabulary (words of 7+ letters appearing in at most 2 passages in this
+   library), and abstract-suffix words (-tion/-ity/-ness/...). Bands were
+   calibrated on the library medians (A2 ~43, B1 ~57, B2 ~68, C1 ~76).
+   A passage is relabelled only when its score is at least 4 points beyond
+   its labelled band (a clear mislabel, not a borderline case), and by at
+   most one CEFR step per audit, so formula extremes on short topic
+   passages cannot jump two levels. The reason is shown on every card
+   (tooltip) and in full on the reading page. */
+var LEVEL_ORDER=["A2","B1","B2","C1"];
+var LEVEL_BAND_EDGES=[50,63,73];
+function readabilityWords(text){
+  return String(text||"").toLowerCase().match(/[a-z']+/g)||[];
+}
+function syllableEstimate(w){
+  var g=(String(w).replace(/'/g,"").match(/[aeiouy]+/g)||[]).length;
+  if(/e$/.test(w)&&g>1)g--;
+  return Math.max(1,g);
+}
+function readabilityBand(score){
+  return score<LEVEL_BAND_EDGES[0]?"A2":score<LEVEL_BAND_EDGES[1]?"B1"
+    :score<LEVEL_BAND_EDGES[2]?"B2":"C1";
+}
+var LIBRARY_DOC_FREQ={};
+E.PASSAGES.forEach(function(p){
+  var seen={};
+  readabilityWords(p.paragraphs.join(" ")).forEach(function(w){seen[w]=1});
+  Object.keys(seen).forEach(function(w){LIBRARY_DOC_FREQ[w]=(LIBRARY_DOC_FREQ[w]||0)+1});
+});
+function computeReadability(p){
+  var text=p.paragraphs.join(" ");
+  var words=readabilityWords(text);
+  var sents=splitSentences(text);
+  var n=Math.max(1,words.length);
+  var asl=words.length/Math.max(1,sents.length);
+  var awl=words.reduce(function(a,w){return a+w.length},0)/n;
+  var poly=words.filter(function(w){return syllableEstimate(w)>=3}).length/n*100;
+  var uncommon=words.filter(function(w){
+    return w.length>=7&&(LIBRARY_DOC_FREQ[w]||0)<=2}).length/n*100;
+  var abstract=words.filter(function(w){
+    return /(tion|sion|ity|ness|ment|ance|ence|ism|ology|ical)$/.test(w)}).length/n*100;
+  var score=asl*1.1+awl*5+poly*0.8+uncommon*0.35+abstract*1.2;
+  return {score:Math.round(score*10)/10,band:readabilityBand(score),
+    avgSentenceWords:Math.round(asl*10)/10,avgWordChars:Math.round(awl*100)/100,
+    polysyllabicPct:Math.round(poly),uncommonPct:Math.round(uncommon),
+    abstractPct:Math.round(abstract),words:words.length,sentences:sents.length};
+}
+function levelReasonText(p){
+  var r=p.readability;if(!r)return "";
+  var base="~"+r.avgSentenceWords+" words/sentence · "+r.avgWordChars
+    +" chars/word · "+r.polysyllabicPct+"% long (3+ syllable) words · "
+    +r.uncommonPct+"% uncommon vocabulary";
+  if(p.originalLevel&&p.originalLevel!==p.level)
+    return "Relabelled "+p.originalLevel+" → "+p.level
+      +" by readability audit (score "+r.score+"): "+base+".";
+  return "Level "+p.level+" (readability score "+r.score+"): "+base+".";
+}
+var LEVEL_CHANGES=[];
+E.PASSAGES.forEach(function(p){
+  var r=computeReadability(p);
+  p.readability=r;p.originalLevel=p.level;
+  var oi=LEVEL_ORDER.indexOf(p.level),bi=LEVEL_ORDER.indexOf(r.band);
+  if(oi>=0&&bi>=0&&bi!==oi){
+    var lo=oi===0?-Infinity:LEVEL_BAND_EDGES[oi-1];
+    var hi=oi===3?Infinity:LEVEL_BAND_EDGES[oi];
+    var dist=r.score<lo?lo-r.score:(r.score>=hi?r.score-hi:0);
+    if(dist>=4){
+      var ni=oi+(bi>oi?1:-1);
+      p.level=LEVEL_ORDER[ni];
+      LEVEL_CHANGES.push({id:p.id,title:p.title,from:p.originalLevel,to:p.level,
+        computedBand:r.band,score:r.score,avgSentenceWords:r.avgSentenceWords,
+        avgWordChars:r.avgWordChars,polysyllabicPct:r.polysyllabicPct,
+        uncommonPct:r.uncommonPct});
+    }
+  }
+  p.levelReason=levelReasonText(p);
+});
+function applyReadability(p){
+  /* Custom passages: level comes straight from the same audit. */
+  p.readability=computeReadability(p);
+  p.level=p.readability.band;
+  p.originalLevel=p.level;
+  p.levelReason=levelReasonText(p);
+  return p;
+}
+
+/* ---------- state + device-local accounts ----------
+   Accounts live ONLY on this device (localStorage). There is no server and
+   no cloud account: a username + PIN simply keeps each person's progress,
+   attempts, vocabulary, custom passages, diagnostic results and settings
+   separate on a shared device. PINs are never stored in plain text — only
+   a SHA-256 hash of salt + PIN, with a random per-account salt.
+   Storage layout (ready for a future cloud sync adapter):
+     speakup.accounts.v1            {version, accounts:{id:{id, username,
+                                      displayName, salt, pinHash, createdAt,
+                                      updatedAt, cloud:{provider, syncId,
+                                      lastSyncedAt}}}}
+     speakup.session.v1             {accountId, loggedInAt}
+     speakup.account.<id>.data.v1   {version, updatedAt, cloud:{revision,
+                                      deviceId, lastSyncedAt},
+                                      progress:{sessions, readIds, vocab,
+                                      custom, diagnostics, queueDone}, prefs}
+     speakup.device.v1              stable device id for future sync
+   Guest data uses id "guest" in the same layout. Legacy single-user keys
+   (speakupProgress / speakupPrefs / speakupQueueDone) are migrated into
+   the guest profile once and left untouched as a backup. */
 var state = { view:"home", level:"All", cat:"All", len:"All", sort:"recommended", q:"",
   passage:null, sessions:[], vocab:{}, readIds:{}, report:null, busy:"", error:"",
   audioBlob:null, audioUrl:null, audioName:"",
-  drillSound:null, quiz:null, pairQuiz:null, wordQ:"", prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0}, notice:"" };
-try{var savedProg=JSON.parse(localStorage.getItem("speakupProgress")||"{}");
-  if(Array.isArray(savedProg.sessions))state.sessions=savedProg.sessions.slice(-100);
-  if(savedProg.readIds)state.readIds=savedProg.readIds;
-  if(savedProg.vocab)state.vocab=savedProg.vocab;
-  if(Array.isArray(savedProg.custom))savedProg.custom.forEach(function(p){
-    if(p&&p.id&&p.paragraphs&&!E.PASSAGES.some(function(x){return x.id===p.id}))E.PASSAGES.unshift(p)});
-}catch(e){}
-function saveProgress(){try{localStorage.setItem("speakupProgress",JSON.stringify({
-  sessions:state.sessions.slice(-100),readIds:state.readIds,vocab:state.vocab,
-  custom:E.PASSAGES.filter(function(p){return p.category==="Custom"})}))}catch(e){}}
-try{var savedPrefs=JSON.parse(localStorage.getItem("speakupPrefs")||"{}");
-  Object.keys(state.prefs).forEach(function(k){if(savedPrefs[k]!=null)state.prefs[k]=savedPrefs[k]});
+  drillSound:null, quiz:null, pairQuiz:null, wordQ:"", diagnostics:[], queueDone:{},
+  accountId:"guest", accountName:"Guest", accountPanel:false, accountMsg:"",
+  diag:null, diagResult:null,
+  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0}, notice:"" };
+var BASE_PASSAGES=E.PASSAGES.slice();
+var ACCOUNT_KEYS={accounts:"speakup.accounts.v1",session:"speakup.session.v1",
+  device:"speakup.device.v1"};
+function accountDataKey(id){return "speakup.account."+id+".data.v1"}
+function lsGet(key,fallback){
+  try{var v=localStorage.getItem(key);return v==null?fallback:JSON.parse(v)}
+  catch(e){return fallback}
+}
+function lsSet(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){return false}
+}
+function deviceId(){
+  var id=lsGet(ACCOUNT_KEYS.device,"");
+  if(!id){id="dev-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
+    lsSet(ACCOUNT_KEYS.device,id)}
+  return id;
+}
+function loadAccounts(){
+  var data=lsGet(ACCOUNT_KEYS.accounts,null);
+  if(!data||typeof data!=="object"||!data.accounts)data={version:1,accounts:{}};
+  return data;
+}
+function saveAccounts(data){return lsSet(ACCOUNT_KEYS.accounts,data)}
+function defaultPrefs(){
+  return {rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,
+    deviceId:"",loopSentence:false,sentence:0};
+}
+function emptyAccountData(){
+  return {version:1,updatedAt:new Date().toISOString(),
+    cloud:{revision:0,deviceId:deviceId(),lastSyncedAt:null},
+    progress:{sessions:[],readIds:{},vocab:{},custom:[],diagnostics:[],queueDone:{}},
+    prefs:defaultPrefs()};
+}
+function migrateLegacyGuest(){
+  if(localStorage.getItem(accountDataKey("guest"))!=null)return;
+  var data=emptyAccountData(),found=false;
+  try{
+    var prog=JSON.parse(localStorage.getItem("speakupProgress")||"null");
+    if(prog){found=true;
+      if(Array.isArray(prog.sessions))data.progress.sessions=prog.sessions.slice(-100);
+      if(prog.readIds)data.progress.readIds=prog.readIds;
+      if(prog.vocab)data.progress.vocab=prog.vocab;
+      if(Array.isArray(prog.custom))data.progress.custom=prog.custom;
+      if(Array.isArray(prog.diagnostics))data.progress.diagnostics=prog.diagnostics;
+    }
+    var prefs=JSON.parse(localStorage.getItem("speakupPrefs")||"null");
+    if(prefs){found=true;Object.keys(data.prefs).forEach(function(k){
+      if(prefs[k]!=null)data.prefs[k]=prefs[k]})}
+    var queue=JSON.parse(localStorage.getItem("speakupQueueDone")||"null");
+    if(queue){found=true;data.progress.queueDone=queue}
+  }catch(e){}
+  lsSet(accountDataKey("guest"),data);
+  return found;
+}
+function currentAccount(){
+  if(state.accountId==="guest")return null;
+  return loadAccounts().accounts[state.accountId]||null;
+}
+function collectAccountData(){
+  return {version:1,updatedAt:new Date().toISOString(),
+    cloud:{revision:(state._dataRevision||0)+1,deviceId:deviceId(),
+      lastSyncedAt:state._lastSyncedAt||null},
+    progress:{sessions:state.sessions.slice(-100),readIds:state.readIds,
+      vocab:state.vocab,
+      custom:E.PASSAGES.filter(function(p){return p.category==="Custom"}),
+      diagnostics:state.diagnostics.slice(-20),queueDone:state.queueDone},
+    prefs:state.prefs};
+}
+function saveAccountData(){
+  var data=collectAccountData();
+  state._dataRevision=data.cloud.revision;
+  return lsSet(accountDataKey(state.accountId),data);
+}
+function saveProgress(){saveAccountData()}
+function savePrefs(){saveAccountData()}
+function applyAccountData(data){
+  data=data&&typeof data==="object"?data:emptyAccountData();
+  var prog=data.progress||{};
+  state.sessions=Array.isArray(prog.sessions)?prog.sessions.slice(-100):[];
+  state.readIds=prog.readIds&&typeof prog.readIds==="object"?prog.readIds:{};
+  state.vocab=prog.vocab&&typeof prog.vocab==="object"?prog.vocab:{};
+  state.diagnostics=Array.isArray(prog.diagnostics)?prog.diagnostics:[];
+  state.queueDone=prog.queueDone&&typeof prog.queueDone==="object"?prog.queueDone:{};
+  state.prefs=defaultPrefs();
+  if(data.prefs)Object.keys(state.prefs).forEach(function(k){
+    if(data.prefs[k]!=null)state.prefs[k]=data.prefs[k]});
   state.prefs.speed=Math.max(0.75,Math.min(1.25,+state.prefs.speed||1.15));
-}catch(e){}
-function savePrefs(){try{localStorage.setItem("speakupPrefs",JSON.stringify(state.prefs))}catch(e){}}
-E.STARTER_WORDS.forEach(function(s){ if(!state.vocab[s.word])state.vocab[s.word]={word:s.word,meaning:s.meaning,phonetic:s.phonetic,example:s.example,starter:true}; });
+  state._dataRevision=(data.cloud&&data.cloud.revision)||0;
+  state._lastSyncedAt=(data.cloud&&data.cloud.lastSyncedAt)||null;
+  /* Custom passages belong to the account: swap them in/out of the library. */
+  E.PASSAGES.length=0;
+  BASE_PASSAGES.forEach(function(p){E.PASSAGES.push(p)});
+  var custom=Array.isArray(prog.custom)?prog.custom:[];
+  custom.slice().reverse().forEach(function(p){
+    if(p&&p.id&&p.paragraphs&&!E.PASSAGES.some(function(x){return x.id===p.id})){
+      if(!p.readability)applyReadability(p);
+      E.PASSAGES.unshift(p);
+    }});
+  E.STARTER_WORDS.forEach(function(s){
+    if(!state.vocab[s.word])state.vocab[s.word]={word:s.word,meaning:s.meaning,
+      phonetic:s.phonetic,example:s.example,starter:true}});
+  state.diagResult=state.diagnostics.length
+    ?state.diagnostics[state.diagnostics.length-1]:null;
+}
+function loadAccount(id,name){
+  state.accountId=id;state.accountName=name||"Guest";
+  var data=lsGet(accountDataKey(id),null);
+  applyAccountData(data||emptyAccountData());
+  lsSet(ACCOUNT_KEYS.session,{accountId:id,loggedInAt:new Date().toISOString()});
+}
+function switchAccount(id,name){
+  try{if(typeof stopSpeak==="function")stopSpeak()}catch(e){}
+  try{if(typeof rec!=="undefined"){
+    rec.pendingScore=null;rec.finalized=true;
+    if(rec.status==="recording")stopRec();
+    rec.status="idle";document.body.classList.remove("is-recording");
+  }}catch(e){}
+  state.report=null;state.error="";state.diag=null;
+  if(typeof clearAudio==="function")clearAudio();
+  loadAccount(id,name);
+  state.view="home";state.accountPanel=false;
+  render();window.scrollTo(0,0);
+}
+/* --- PIN hashing: SHA-256(salt + ":" + PIN), never plain text --- */
+function randomSalt(){
+  var bytes=new Uint8Array(16);
+  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(bytes);
+  else for(var i=0;i<16;i++)bytes[i]=Math.floor(Math.random()*256);
+  return Array.prototype.map.call(bytes,function(b){
+    return ("0"+b.toString(16)).slice(-2)}).join("");
+}
+function sha256HexFallback(ascii){
+  /* Compact pure-JS SHA-256 for non-secure contexts without crypto.subtle. */
+  function rr(v,a){return (v>>>a)|(v<<(32-a))}
+  var maxWord=Math.pow(2,32),result="",words=[],bitLen=ascii.length*8;
+  var hash=sha256HexFallback.h=sha256HexFallback.h||[],k=sha256HexFallback.k=sha256HexFallback.k||[];
+  var primeCounter=k.length,isComposite={};
+  for(var candidate=2;primeCounter<64;candidate++){
+    if(!isComposite[candidate]){
+      for(var i=0;i<313;i+=candidate)isComposite[i]=candidate;
+      hash[primeCounter]=(Math.pow(candidate,.5)*maxWord)|0;
+      k[primeCounter++]=(Math.pow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii+="\x80";
+  while(ascii.length%64-56)ascii+="\x00";
+  for(var i=0;i<ascii.length;i++){
+    var j=ascii.charCodeAt(i);if(j>>8)return "";
+    words[i>>2]|=j<<((3-i)%4)*8;
+  }
+  words[words.length]=(bitLen/maxWord)|0;
+  words[words.length]=bitLen;
+  for(var j=0;j<words.length;){
+    var w=words.slice(j,j+=16),oldHash=hash;hash=hash.slice(0,8);
+    for(var i=0;i<64;i++){
+      var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+      var temp1=hash[7]
+        +(rr(e,6)^rr(e,11)^rr(e,25))
+        +((e&hash[5])^((~e)&hash[6]))
+        +k[i]
+        +(w[i]=i<16?w[i]:(w[i-16]
+          +(rr(w15,7)^rr(w15,18)^(w15>>>3))
+          +w[i-7]
+          +(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      var temp2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash);
+      hash[4]=(hash[4]+temp1)|0;
+    }
+    for(var i=0;i<8;i++)hash[i]=(hash[i]+oldHash[i])|0;
+  }
+  for(var i=0;i<8;i++){
+    for(var j=3;j+1;j--){
+      var b=(hash[i]>>(j*8))&255;
+      result+=((b<16)?"0":"")+b.toString(16);
+    }
+  }
+  return result;
+}
+function hashPin(salt,pin){
+  var text=salt+":"+String(pin);
+  if(window.crypto&&crypto.subtle&&crypto.subtle.digest&&window.TextEncoder){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))
+      .then(function(buf){
+        return Array.prototype.map.call(new Uint8Array(buf),function(b){
+          return ("0"+b.toString(16)).slice(-2)}).join("")});
+  }
+  return Promise.resolve(sha256HexFallback(text));
+}
+function normaliseUsername(u){return String(u||"").trim().toLowerCase()}
+function validUsername(u){return /^[a-z0-9][a-z0-9_-]{2,23}$/.test(u)}
+function validPin(pin){return /^\d{4,8}$/.test(String(pin||""))}
+function findAccountByUsername(username){
+  var accounts=loadAccounts().accounts;
+  var ids=Object.keys(accounts);
+  for(var i=0;i<ids.length;i++)
+    if(accounts[ids[i]].username===username)return accounts[ids[i]];
+  return null;
+}
+function guestHasData(){
+  var data=lsGet(accountDataKey("guest"),null);
+  if(!data||!data.progress)return false;
+  var p=data.progress;
+  return !!((p.sessions&&p.sessions.length)||(p.custom&&p.custom.length)
+    ||(p.diagnostics&&p.diagnostics.length)
+    ||Object.keys(p.readIds||{}).length);
+}
+function createAccount(username,pin,moveGuest){
+  username=normaliseUsername(username);
+  if(!validUsername(username))
+    return Promise.reject(new Error("Username must be 3–24 letters, numbers, - or _."));
+  if(!validPin(pin))
+    return Promise.reject(new Error("PIN must be 4–8 digits."));
+  if(findAccountByUsername(username))
+    return Promise.reject(new Error("That username already exists on this device. Log in instead."));
+  var salt=randomSalt();
+  return hashPin(salt,pin).then(function(pinHash){
+    var id="u-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+    var store=loadAccounts();
+    store.accounts[id]={id:id,username:username,displayName:username,
+      salt:salt,pinHash:pinHash,createdAt:new Date().toISOString(),
+      updatedAt:new Date().toISOString(),
+      cloud:{provider:null,syncId:null,lastSyncedAt:null}};
+    if(!saveAccounts(store))throw new Error("Could not save the account on this device (storage full?).");
+    if(moveGuest&&guestHasData()){
+      var guestData=lsGet(accountDataKey("guest"),null);
+      if(guestData)lsSet(accountDataKey(id),guestData);
+      lsSet(accountDataKey("guest"),emptyAccountData());
+    }else{
+      lsSet(accountDataKey(id),emptyAccountData());
+    }
+    return store.accounts[id];
+  });
+}
+function loginAccount(username,pin){
+  username=normaliseUsername(username);
+  var account=findAccountByUsername(username);
+  if(!account)return Promise.reject(new Error("No account with that username on this device."));
+  return hashPin(account.salt,pin).then(function(pinHash){
+    if(pinHash!==account.pinHash)throw new Error("Wrong PIN for that username.");
+    return account;
+  });
+}
+function exportAccountJson(){
+  var account=currentAccount();
+  var payload={format:"speakup-account-export",version:1,
+    exportedAt:new Date().toISOString(),
+    account:{username:account?account.username:"guest",
+      displayName:state.accountName,
+      createdAt:account?account.createdAt:null},
+    note:"Device-local SpeakUp profile export. Contains progress, attempts, "
+      +"vocabulary, custom passages, diagnostics and settings. "
+      +"It does not contain the PIN or its hash; set a new PIN when importing.",
+    data:collectAccountData()};
+  return JSON.stringify(payload,null,2);
+}
+function importAccountJson(text,pin){
+  var payload;
+  try{payload=JSON.parse(text)}catch(e){
+    return Promise.reject(new Error("That file is not valid JSON."))}
+  if(!payload||payload.format!=="speakup-account-export"||!payload.data)
+    return Promise.reject(new Error("That is not a SpeakUp account export file."));
+  if(!validPin(pin))
+    return Promise.reject(new Error("Set a 4–8 digit PIN for the imported account."));
+  var base=normaliseUsername(payload.account&&payload.account.username)||"imported";
+  if(!validUsername(base))base="imported";
+  var username=base,n=2;
+  while(findAccountByUsername(username)){username=base+"-"+n;n++}
+  var salt=randomSalt();
+  return hashPin(salt,pin).then(function(pinHash){
+    var id="u-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+    var store=loadAccounts();
+    store.accounts[id]={id:id,username:username,displayName:username,
+      salt:salt,pinHash:pinHash,createdAt:new Date().toISOString(),
+      updatedAt:new Date().toISOString(),
+      cloud:{provider:null,syncId:null,lastSyncedAt:null}};
+    if(!saveAccounts(store))throw new Error("Could not save the imported account.");
+    var data=payload.data;
+    data.cloud={revision:(data.cloud&&data.cloud.revision)||0,
+      deviceId:deviceId(),lastSyncedAt:null};
+    lsSet(accountDataKey(id),data);
+    return store.accounts[id];
+  });
+}
+/* Future cloud sync plugs in here; today everything stays on this device. */
+var SpeakUpSync={provider:null,
+  push:function(){return Promise.reject(new Error("Cloud sync is not set up; profiles are device-local."))},
+  pull:function(){return Promise.reject(new Error("Cloud sync is not set up; profiles are device-local."))}};
+window.SpeakUpSync=SpeakUpSync;
+/* Boot: migrate legacy data into Guest, then restore the last profile. */
+migrateLegacyGuest();
+(function bootAccount(){
+  var session=lsGet(ACCOUNT_KEYS.session,null);
+  var accounts=loadAccounts().accounts;
+  if(session&&session.accountId&&session.accountId!=="guest"
+     &&accounts[session.accountId]){
+    loadAccount(session.accountId,accounts[session.accountId].displayName);
+  }else{
+    loadAccount("guest","Guest");
+  }
+})();
+function accountHtml(){
+  var isGuest=state.accountId==="guest";
+  var h='<div class="accountbar"><div><span class="who">'
+    +(isGuest?"👤 Guest":("👤 "+esc(state.accountName)))
+    +'</span><span class="small">'
+    +(isGuest?"Progress is saved on this device only. Create a local profile to keep people separate."
+             :"Local profile on this device only — not a cloud account. Progress, words and custom passages are yours alone here.")
+    +'</span></div><div class="row">'
+    +'<button class="btn ghost" id="account-toggle" type="button">'
+    +(isGuest?"Log in / create profile":"Profile")+'</button>'
+    +(isGuest?"":'<button class="btn ghost" id="account-logout" type="button">Log out</button>')
+    +'</div></div>';
+  if(state.accountPanel){
+    var moveGuest=isGuest&&guestHasData();
+    h+='<div class="accountpanel" id="account-panel">'
+      +'<h2 class="sec" style="margin-top:0">Device-local profile</h2>'
+      +'<p class="note">Profiles live in this browser on this device — they are <strong>not cloud accounts</strong> and do not sync to other devices. '
+      +'A PIN keeps profiles separate on a shared device; it is stored only as a salted SHA-256 hash, never in plain text. '
+      +'Export a profile to move it to another device by file.</p>'
+      +(state.accountMsg?'<div class="warn" role="alert">'+esc(state.accountMsg)+'</div>':"")
+      +'<div class="grid2"><div><h3>Create profile</h3>'
+      +'<label class="fl" for="acc-new-user">Username</label>'
+      +'<input class="txt" id="acc-new-user" autocomplete="username" placeholder="e.g. sicheng">'
+      +'<label class="fl" for="acc-new-pin">PIN (4–8 digits)</label>'
+      +'<input class="txt" id="acc-new-pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••">'
+      +'<label class="fl" for="acc-new-pin2">Repeat PIN</label>'
+      +'<input class="txt" id="acc-new-pin2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••">'
+      +(moveGuest?'<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin-top:8px">'
+        +'<input type="checkbox" id="acc-move-guest" checked style="width:20px;height:20px"> '
+        +'Move my guest progress, words and custom passages into this profile</label>':"")
+      +'<div class="row" style="margin-top:12px"><button class="btn" id="acc-create" type="button">Create &amp; log in</button></div></div>'
+      +'<div><h3>Log in</h3>'
+      +'<label class="fl" for="acc-user">Username</label>'
+      +'<input class="txt" id="acc-user" autocomplete="username" placeholder="Username">'
+      +'<label class="fl" for="acc-pin">PIN</label>'
+      +'<input class="txt" id="acc-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">'
+      +'<div class="row" style="margin-top:12px"><button class="btn" id="acc-login" type="button">Log in</button>'
+      +(isGuest?"":'<button class="btn ghost" id="acc-logout2" type="button">Log out to Guest</button>')
+      +'</div></div></div>'
+      +'<h3 style="margin-top:20px">Export / import profile</h3>'
+      +'<p class="note">Export downloads a JSON file with this profile\'s progress, attempts, vocabulary, custom passages, diagnostics and settings (no PIN). '
+      +'Import creates a new profile from such a file with a PIN you set here.</p>'
+      +'<div class="row"><button class="btn ghost" id="acc-export" type="button">⬇ Export '
+      +esc(state.accountName)+' as JSON</button></div>'
+      +'<label class="fl" for="acc-import-pin">PIN for imported profile</label>'
+      +'<input class="txt" id="acc-import-pin" type="password" inputmode="numeric" placeholder="4–8 digits">'
+      +'<div class="row" style="margin-top:12px">'
+      +'<label class="btn ghost" for="acc-import-file" style="cursor:pointer">⬆ Import profile JSON</label>'
+      +'<input id="acc-import-file" type="file" accept="application/json,.json" style="display:none"></div>'
+      +'</div>';
+  }
+  return h;
+}
+function wireAccount(){
+  var toggle=document.getElementById("account-toggle");
+  if(toggle)toggle.onclick=function(){
+    state.accountPanel=!state.accountPanel;state.accountMsg="";render()};
+  function doLogout(){
+    state.notice="Logged out. You are now Guest on this device.";
+    switchAccount("guest","Guest");
+  }
+  ["account-logout","acc-logout2"].forEach(function(id){
+    var b=document.getElementById(id);if(b)b.onclick=doLogout});
+  var create=document.getElementById("acc-create");
+  if(create)create.onclick=function(){
+    var user=document.getElementById("acc-new-user").value;
+    var pin=document.getElementById("acc-new-pin").value;
+    var pin2=document.getElementById("acc-new-pin2").value;
+    var moveEl=document.getElementById("acc-move-guest");
+    if(pin!==pin2){state.accountMsg="The two PINs do not match.";render();return}
+    create.disabled=true;create.setAttribute("aria-busy","true");
+    createAccount(user,pin,!!(moveEl&&moveEl.checked)).then(function(account){
+      state.accountMsg="";
+      state.notice="Profile created and logged in as "+account.username
+        +" (device-local only).";
+      switchAccount(account.id,account.displayName);
+    }).catch(function(err){
+      state.accountMsg=err.message||String(err);render()});
+  };
+  var login=document.getElementById("acc-login");
+  if(login)login.onclick=function(){
+    var user=document.getElementById("acc-user").value;
+    var pin=document.getElementById("acc-pin").value;
+    login.disabled=true;login.setAttribute("aria-busy","true");
+    loginAccount(user,pin).then(function(account){
+      state.accountMsg="";
+      state.notice="Logged in as "+account.username+" (device-local profile).";
+      switchAccount(account.id,account.displayName);
+    }).catch(function(err){
+      state.accountMsg=err.message||String(err);render()});
+  };
+  var exp=document.getElementById("acc-export");
+  if(exp)exp.onclick=function(){
+    try{
+      var blob=new Blob([exportAccountJson()],{type:"application/json"});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement("a");
+      a.href=url;a.download="speakup-"+state.accountName.toLowerCase()
+        .replace(/[^a-z0-9_-]+/g,"-")+"-profile.json";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url)},2000);
+      state.accountMsg="Exported. Keep the file safe — it contains your progress and words.";
+    }catch(e){state.accountMsg="Export failed in this browser."}
+    render();
+  };
+  var imp=document.getElementById("acc-import-file");
+  if(imp)imp.onchange=function(){
+    var file=imp.files&&imp.files[0];if(!file)return;
+    var pin=document.getElementById("acc-import-pin").value;
+    var reader=new FileReader();
+    reader.onload=function(){
+      importAccountJson(String(reader.result||""),pin).then(function(account){
+        state.accountMsg="";
+        state.notice="Imported profile logged in as "+account.username+".";
+        switchAccount(account.id,account.displayName);
+      }).catch(function(err){
+        state.accountMsg=err.message||String(err);render()});
+    };
+    reader.onerror=function(){
+      state.accountMsg="Could not read that file.";render()};
+    reader.readAsText(file);
+  };
+}
 var app=document.getElementById("app"), tabsEl=document.getElementById("tabs");
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function allPassages(){return E.PASSAGES}
@@ -894,8 +1442,8 @@ function pickVoice(){var vs=enVoices();
 /* ---------- sample reading audio ---------- */
 var PASSAGE_AUDIO={"b1-trees":{"file":"assets/audio/b1-trees-v2.m4a","duration":54.816,"sentences":[[0.0,7.42],[7.42,12.66],[12.66,20.66],[20.66,28.52],[28.52,37.3],[37.3,41.92],[41.92,48.76],[48.76,54.816]]},"b1-train":{"file":"assets/audio/b1-train-v2.m4a","duration":49.578,"sentences":[[0.0,8.06],[8.06,13.58],[13.58,19.02],[19.02,25.9],[25.9,35.22],[35.22,42.04],[42.04,49.578]]},"b2-ocean":{"file":"assets/audio/b2-ocean-v2.m4a","duration":57.571,"sentences":[[0.0,9.5],[9.5,19.92],[19.92,32.32],[32.32,40.22],[40.22,47.16],[47.16,57.571]]},"c1-cities":{"file":"assets/audio/c1-cities-v2.m4a","duration":61.298,"sentences":[[0.0,7.46],[7.46,23.42],[23.42,27.0],[27.0,37.38],[37.38,44.1],[44.1,48.22],[48.22,61.298]]},"c1-language":{"file":"assets/audio/c1-language-v2.m4a","duration":65.165,"sentences":[[0.0,4.06],[4.06,13.34],[13.34,25.4],[25.4,36.84],[36.84,46.9],[46.9,51.38],[51.38,65.165]]},"a2-cat":{"file":"assets/audio/a2-cat-v2.m4a","duration":32.205,"sentences":[[0.0,5.7],[5.7,9.88],[9.88,15.62],[15.62,19.48],[19.48,25.74],[25.74,32.205]]},"b1-river":{"file":"assets/audio/b1-river-v2.m4a","duration":94.293,"sentences":[[0.0,6.86],[6.86,13.58],[13.58,20.14],[20.14,26.68],[26.68,33.2],[33.2,39.98],[39.98,47.54],[47.54,53.72],[53.72,58.96],[58.96,68.86],[68.86,77.32],[77.32,82.64],[82.64,94.293]]},"c1-boredom":{"file":"assets/audio/c1-boredom-v2.m4a","duration":40.454,"sentences":[[0.0,8.38],[8.38,17.4],[17.4,23.48],[23.48,34.54],[34.54,40.454]]},"c1-empires":{"file":"assets/audio/c1-empires-v2.m4a","duration":125.965,"sentences":[[0.0,10.24],[10.24,14.72],[14.72,26.64],[26.64,29.82],[29.82,37.28],[37.28,44.96],[44.96,50.04],[50.04,52.26],[52.26,60.12],[60.12,71.16],[71.16,77.88],[77.88,82.84],[82.84,90.42],[90.42,99.64],[99.64,104.42],[104.42,108.98],[108.98,118.6],[118.6,125.965]]},"a2-moon":{"file":"assets/audio/a2-moon-v2.m4a","duration":23.105,"sentences":[[0.0,3.48],[3.48,12.76],[12.76,16.52],[16.52,19.9],[19.9,23.105]]},"a2-bridge":{"file":"assets/audio/a2-bridge-v2.m4a","duration":43.905,"sentences":[[0.0,6.3],[6.3,12.52],[12.52,16.7],[16.7,20.66],[20.66,24.06],[24.06,31.7],[31.7,36.72],[36.72,43.905]]},"a2-bees":{"file":"assets/audio/a2-bees-v2.m4a","duration":45.255,"sentences":[[0.0,6.72],[6.72,12.4],[12.4,16.64],[16.64,19.98],[19.98,25.5],[25.5,32.14],[32.14,39.24],[39.24,45.255]]},"b1-bike-lock":{"file":"assets/audio/b1-bike-lock-v2.m4a","duration":27.197,"sentences":[[0.0,5.4],[5.4,15.14],[15.14,20.94],[20.94,27.197]]},"b1-volcano":{"file":"assets/audio/b1-volcano-v2.m4a","duration":25.674,"sentences":[[0.0,2.94],[2.94,14.3],[14.3,19.22],[19.22,25.674]]},"b1-printing":{"file":"assets/audio/b1-printing-v2.m4a","duration":49.388,"sentences":[[0.0,7.06],[7.06,17.06],[17.06,25.66],[25.66,34.76],[34.76,38.78],[38.78,43.72],[43.72,49.388]]},"b1-mangroves":{"file":"assets/audio/b1-mangroves-v2.m4a","duration":46.007,"sentences":[[0.0,6.94],[6.94,15.38],[15.38,23.5],[23.5,32.84],[32.84,46.007]]},"b1-music-brain":{"file":"assets/audio/b1-music-brain-v2.m4a","duration":68.15,"sentences":[[0.0,4.8],[4.8,15.08],[15.08,20.92],[20.92,24.42],[24.42,38.6],[38.6,41.26],[41.26,49.42],[49.42,52.24],[52.24,56.34],[56.34,68.15]]},"b2-coral":{"file":"assets/audio/b2-coral-v2.m4a","duration":31.089,"sentences":[[0.0,8.76],[8.76,16.96],[16.96,20.88],[20.88,31.089]]},"b2-maps":{"file":"assets/audio/b2-maps-v2.m4a","duration":28.606,"sentences":[[0.0,2.42],[2.42,12.94],[12.94,18.84],[18.84,28.606]]},"b2-computer-tutor":{"file":"assets/audio/b2-computer-tutor-v2.m4a","duration":53.939,"sentences":[[0.0,6.28],[6.28,16.8],[16.8,19.52],[19.52,31.34],[31.34,37.26],[37.26,53.939]]},"b2-wetlands":{"file":"assets/audio/b2-wetlands-v2.m4a","duration":46.353,"sentences":[[0.0,9.96],[9.96,17.96],[17.96,23.84],[23.84,35.12],[35.12,40.36],[40.36,46.353]]},"b2-trade-routes":{"file":"assets/audio/b2-trade-routes-v2.m4a","duration":84.192,"sentences":[[0.0,13.58],[13.58,22.94],[22.94,30.84],[30.84,43.64],[43.64,47.78],[47.78,57.14],[57.14,64.12],[64.12,67.02],[67.02,75.7],[75.7,84.192]]},"c1-uncertainty":{"file":"assets/audio/c1-uncertainty-v2.m4a","duration":29.876,"sentences":[[0.0,6.0],[6.0,14.34],[14.34,22.16],[22.16,29.876]]},"c1-archive":{"file":"assets/audio/c1-archive-v2.m4a","duration":30.809,"sentences":[[0.0,5.34],[5.34,15.94],[15.94,19.48],[19.48,30.809]]},"c1-translation":{"file":"assets/audio/c1-translation-v2.m4a","duration":57.52,"sentences":[[0.0,5.94],[5.94,21.04],[21.04,24.84],[24.84,40.98],[40.98,47.28],[47.28,57.52]]},"c1-rewilding":{"file":"assets/audio/c1-rewilding-v2.m4a","duration":56.542,"sentences":[[0.0,8.26],[8.26,20.1],[20.1,23.06],[23.06,35.24],[35.24,41.78],[41.78,56.542]]},"c1-memory":{"file":"assets/audio/c1-memory-v2.m4a","duration":81.031,"sentences":[[0.0,4.88],[4.88,13.72],[13.72,20.86],[20.86,24.14],[24.14,31.66],[31.66,37.0],[37.0,43.4],[43.4,58.64],[58.64,69.32],[69.32,81.031]]},"c1-commons":{"file":"assets/audio/c1-commons-v2.m4a","duration":100.498,"sentences":[[0.0,19.4],[19.4,26.04],[26.04,31.6],[31.6,44.42],[44.42,49.28],[49.28,62.64],[62.64,72.86],[72.86,85.3],[85.3,100.498]]},"b1-deep-sea":{"file":"assets/audio/b1-deep-sea-v2.m4a","duration":88.721,"sentences":[[0.0,5.32],[5.32,11.68],[11.68,18.3],[18.3,24.4],[24.4,31.2],[31.2,39.68],[39.68,47.18],[47.18,52.08],[52.08,59.96],[59.96,67.16],[67.16,77.66],[77.66,88.721]]},"b2-restoration":{"file":"assets/audio/b2-restoration-v2.m4a","duration":112.422,"sentences":[[0.0,8.44],[8.44,24.18],[24.18,29.36],[29.36,41.3],[41.3,48.74],[48.74,51.68],[51.68,65.94],[65.94,73.1],[73.1,80.56],[80.56,90.24],[90.24,100.98],[100.98,112.422]]},"b1-bridges":{"file":"assets/audio/b1-bridges-v2.m4a","duration":48.721,"sentences":[[0.0,5.36],[5.36,9.84],[9.84,16.5],[16.5,22.76],[22.76,24.94],[24.94,30.0],[30.0,36.74],[36.74,41.72],[41.72,48.721]]},"b2-soil":{"file":"assets/audio/b2-soil-v2.m4a","duration":48.836,"sentences":[[0.0,6.52],[6.52,19.58],[19.58,22.58],[22.58,30.5],[30.5,37.24],[37.24,42.92],[42.92,48.836]]},"c1-ocean-measure":{"file":"assets/audio/c1-ocean-measure-v2.m4a","duration":53.965,"sentences":[[0.0,10.44],[10.44,16.64],[16.64,23.66],[23.66,28.4],[28.4,38.04],[38.04,42.74],[42.74,47.26],[47.26,53.965]]},"a2-frogs":{"file":"assets/audio/a2-frogs-v2.m4a","duration":45.855,"sentences":[[0.0,6.18],[6.18,12.42],[12.42,18.06],[18.06,23.02],[23.02,30.08],[30.08,35.36],[35.36,38.86],[38.86,45.855]]},"b1-seeds":{"file":"assets/audio/b1-seeds-v2.m4a","duration":44.15,"sentences":[[0.0,4.68],[4.68,10.3],[10.3,16.98],[16.98,20.2],[20.2,31.62],[31.62,34.88],[34.88,44.15]]},"c1-fire":{"file":"assets/audio/c1-fire-v2.m4a","duration":43.654,"sentences":[[0.0,6.84],[6.84,19.06],[19.06,26.14],[26.14,34.64],[34.64,43.654]]},"b1-pacing":{"file":"assets/audio/b1-pacing-v2.m4a","duration":46.34,"sentences":[[0.0,5.64],[5.64,14.1],[14.1,18.72],[18.72,22.64],[22.64,31.96],[31.96,36.5],[36.5,40.72],[40.72,46.34]]},"b2-losing":{"file":"assets/audio/b2-losing-v2.m4a","duration":43.778,"sentences":[[0.0,5.56],[5.56,12.86],[12.86,16.84],[16.84,19.56],[19.56,28.5],[28.5,33.6],[33.6,36.46],[36.46,43.778]]},"b1-maps-drawn":{"file":"assets/audio/b1-maps-drawn-v2.m4a","duration":43.816,"sentences":[[0.0,7.04],[7.04,16.34],[16.34,23.4],[23.4,30.92],[30.92,33.0],[33.0,43.816]]},"b2-translate":{"file":"assets/audio/b2-translate-v2.m4a","duration":46.629,"sentences":[[0.0,5.72],[5.72,17.26],[17.26,22.2],[22.2,34.02],[34.02,39.38],[39.38,46.629]]},"c1-standards":{"file":"assets/audio/c1-standards-v2.m4a","duration":44.009,"sentences":[[0.0,3.42],[3.42,15.66],[15.66,21.74],[21.74,31.36],[31.36,38.16],[38.16,44.009]]},"b1-ancient-roads":{"file":"assets/audio/b1-ancient-roads-v2.m4a","duration":43.864,"sentences":[[0.0,10.3],[10.3,19.9],[19.9,23.46],[23.46,32.06],[32.06,36.26],[36.26,43.864]]},"c1-slow-reading":{"file":"assets/audio/c1-slow-reading-v2.m4a","duration":45.787,"sentences":[[0.0,6.94],[6.94,10.84],[10.84,22.28],[22.28,24.96],[24.96,33.8],[33.8,38.58],[38.58,45.787]]},"a2-market-stalls":{"file":"assets/audio/a2-market-stalls-v2.m4a","duration":38.655,"sentences":[[0.0,7.68],[7.68,14.7],[14.7,20.32],[20.32,26.02],[26.02,32.12],[32.12,38.655]]},"a2-rainy-streets":{"file":"assets/audio/a2-rainy-streets-v2.m4a","duration":35.005,"sentences":[[0.0,9.46],[9.46,12.54],[12.54,16.3],[16.3,21.86],[21.86,28.4],[28.4,35.005]]},"a2-library-box":{"file":"assets/audio/a2-library-box-v2.m4a","duration":31.555,"sentences":[[0.0,4.44],[4.44,9.68],[9.68,15.78],[15.78,20.58],[20.58,31.555]]},"a2-football-basics":{"file":"assets/audio/a2-football-basics-v2.m4a","duration":34.055,"sentences":[[0.0,5.72],[5.72,10.64],[10.64,16.9],[16.9,23.82],[23.82,27.28],[27.28,34.055]]},"a2-bus-journey":{"file":"assets/audio/a2-bus-journey-v2.m4a","duration":34.105,"sentences":[[0.0,7.94],[7.94,12.48],[12.48,18.32],[18.32,24.18],[24.18,28.26],[28.26,34.105]]},"a2-garden-beds":{"file":"assets/audio/a2-garden-beds-v2.m4a","duration":32.655,"sentences":[[0.0,4.58],[4.58,11.64],[11.64,19.64],[19.64,22.52],[22.52,32.655]]},"a2-umbrella-weather":{"file":"assets/audio/a2-umbrella-weather-v2.m4a","duration":29.855,"sentences":[[0.0,5.52],[5.52,9.12],[9.12,14.62],[14.62,20.2],[20.2,24.48],[24.48,29.855]]},"a2-swimming-pool":{"file":"assets/audio/a2-swimming-pool-v2.m4a","duration":31.455,"sentences":[[0.0,4.3],[4.3,10.58],[10.58,13.24],[13.24,21.54],[21.54,25.46],[25.46,31.455]]},"a2-street-lamps":{"file":"assets/audio/a2-street-lamps-v2.m4a","duration":35.505,"sentences":[[0.0,4.52],[4.52,11.68],[11.68,16.96],[16.96,23.14],[23.14,30.7],[30.7,35.505]]},"a2-harbour-boats":{"file":"assets/audio/a2-harbour-boats-v2.m4a","duration":31.505,"sentences":[[0.0,4.82],[4.82,11.44],[11.44,15.54],[15.54,21.66],[21.66,27.16],[27.16,31.505]]},"a2-train-window":{"file":"assets/audio/a2-train-window-v2.m4a","duration":33.955,"sentences":[[0.0,6.08],[6.08,13.1],[13.1,16.7],[16.7,22.78],[22.78,26.64],[26.64,33.955]]},"a2-bus-route":{"file":"assets/audio/a2-bus-route-v2.m4a","duration":32.455,"sentences":[[0.0,5.82],[5.82,12.36],[12.36,17.94],[17.94,22.28],[22.28,26.2],[26.2,32.455]]},"a2-cooking-rice":{"file":"assets/audio/a2-cooking-rice-v2.m4a","duration":28.805,"sentences":[[0.0,5.74],[5.74,9.88],[9.88,15.62],[15.62,19.66],[19.66,22.9],[22.9,28.805]]},"a2-kite-wind":{"file":"assets/audio/a2-kite-wind-v2.m4a","duration":29.655,"sentences":[[0.0,4.58],[4.58,10.72],[10.72,14.5],[14.5,20.78],[20.78,29.655]]},"b1-quiet-evening":{"file":"assets/audio/b1-quiet-evening-v2.m4a","duration":36.15,"sentences":[[0.0,5.04],[5.04,13.56],[13.56,21.04],[21.04,26.7],[26.7,36.15]]},"b1-running-plan":{"file":"assets/audio/b1-running-plan-v2.m4a","duration":35.34,"sentences":[[0.0,6.7],[6.7,13.86],[13.86,17.42],[17.42,23.74],[23.74,29.96],[29.96,35.34]]},"b1-letter-archive":{"file":"assets/audio/b1-letter-archive-v2.m4a","duration":36.769,"sentences":[[0.0,4.9],[4.9,13.58],[13.58,20.64],[20.64,24.6],[24.6,29.78],[29.78,36.769]]},"b1-marathon-course":{"file":"assets/audio/b1-marathon-course-v2.m4a","duration":34.293,"sentences":[[0.0,6.9],[6.9,12.72],[12.72,16.62],[16.62,23.96],[23.96,29.96],[29.96,34.293]]},"b1-moving-boxes":{"file":"assets/audio/b1-moving-boxes-v2.m4a","duration":33.626,"sentences":[[0.0,4.16],[4.16,13.18],[13.18,15.7],[15.7,24.04],[24.04,33.626]]},"b1-observatory-night":{"file":"assets/audio/b1-observatory-night-v2.m4a","duration":38.055,"sentences":[[0.0,4.52],[4.52,13.94],[13.94,21.86],[21.86,26.84],[26.84,32.66],[32.66,38.055]]},"b1-clock-tower":{"file":"assets/audio/b1-clock-tower-v2.m4a","duration":35.388,"sentences":[[0.0,7.46],[7.46,14.08],[14.08,20.68],[20.68,25.82],[25.82,35.388]]},"b1-weather-satellites":{"file":"assets/audio/b1-weather-satellites-v2.m4a","duration":33.245,"sentences":[[0.0,5.78],[5.78,12.34],[12.34,18.74],[18.74,24.92],[24.92,33.245]]},"b2-lighthouse-light":{"file":"assets/audio/b2-lighthouse-light-v2.m4a","duration":39.227,"sentences":[[0.0,6.4],[6.4,15.3],[15.3,20.88],[20.88,25.74],[25.74,35.32],[35.32,39.227]]},"b2-violin-sound":{"file":"assets/audio/b2-violin-sound-v2.m4a","duration":40.928,"sentences":[[0.0,3.14],[3.14,14.24],[14.24,18.56],[18.56,28.64],[28.64,33.24],[33.24,40.928]]},"b2-rice-terraces":{"file":"assets/audio/b2-rice-terraces-v2.m4a","duration":39.594,"sentences":[[0.0,5.82],[5.82,14.74],[14.74,19.52],[19.52,27.76],[27.76,39.594]]},"b2-learning-projects":{"file":"assets/audio/b2-learning-projects-v2.m4a","duration":41.709,"sentences":[[0.0,14.26],[14.26,20.92],[20.92,27.94],[27.94,33.56],[33.56,41.709]]},"b2-flood-defences":{"file":"assets/audio/b2-flood-defences-v2.m4a","duration":40.422,"sentences":[[0.0,3.36],[3.36,15.16],[15.16,19.86],[19.86,30.12],[30.12,35.24],[35.24,40.422]]},"c1-city-quiet":{"file":"assets/audio/c1-city-quiet-v2.m4a","duration":44.676,"sentences":[[0.0,7.66],[7.66,16.8],[16.8,20.76],[20.76,28.96],[28.96,33.5],[33.5,44.676]]},"c1-submarine-design":{"file":"assets/audio/c1-submarine-design-v2.m4a","duration":45.165,"sentences":[[0.0,6.04],[6.04,17.14],[17.14,20.58],[20.58,31.48],[31.48,36.32],[36.32,45.165]]}};
 PASSAGE_AUDIO["news-2026-12-26-ecuador-floods"]={"file": "assets/audio/news-2026-12-26-ecuador-floods.m4a", "duration": 40.952, "sentences": [[0, 9.43], [9.78, 17.61], [17.96, 27.15], [27.5, 40.6]]};PASSAGE_AUDIO["news-2026-12-26-korea-submarines"]={"file": "assets/audio/news-2026-12-26-korea-submarines.m4a", "duration": 39.075, "sentences": [[0, 11.5], [11.85, 18.12], [18.47, 23.51], [23.86, 38.72]]};PASSAGE_AUDIO["news-2026-12-26-chad-attack"]={"file": "assets/audio/news-2026-12-26-chad-attack.m4a", "duration": 29.581, "sentences": [[0, 7.45], [7.8, 15.84], [16.19, 22.52], [22.87, 29.23]]};
-var SOUND_AUDIO={"file":"assets/audio/sounds-v2.m4a","duration":140.868,"segments":{"θ":[0.0,2.407],"ð":[2.757,5.259],"v":[5.609,8.204],"w":[8.554,10.774],"ʃ":[11.124,13.154],"ʒ":[13.504,15.818],"ʧ":[16.168,18.387],"ʤ":[18.737,21.427],"ŋ":[21.777,24.184],"æ":[24.534,27.13],"ɪ":[27.48,29.793],"i":[30.143,32.174],"ʊ":[32.524,34.46],"u":[34.81,37.124],"ʌ":[37.474,39.928],"ɑ":[40.278,43.909],"ɔ":[44.259,46.572],"ɛ":[46.922,49.33],"ə":[49.68,52.228],"ɚ":[52.578,55.033],"aɪ":[55.383,57.837],"aʊ":[58.187,60.406],"eɪ":[60.756,63.069],"oʊ":[63.419,65.027],"ɔɪ":[65.377,67.784],"ɹ":[68.134,70.306],"r":[70.656,72.828],"p":[73.178,75.256],"b":[75.606,77.543],"t":[77.893,80.536],"d":[80.886,83.199],"k":[83.549,85.58],"ɡ":[85.93,87.537],"g":[87.887,89.495],"f":[89.845,92.064],"s":[92.414,96.092],"z":[96.442,98.331],"h":[98.681,100.854],"m":[101.204,103.799],"n":[104.149,105.992],"l":[106.342,108.608],"j":[108.958,111.789],"ɒ":[112.139,114.452],"ɜ":[114.802,117.915],"eə":[118.265,120.579],"ɪə":[120.929,123.007],"ʊə":[123.357,125.717],"ɑː":[126.067,129.698],"ɔː":[130.048,132.361],"iː":[132.711,134.742],"uː":[135.092,137.405],"ɜː":[137.755,140.868]}};
-var tts={audio:null,seq:0,status:"",segmentEnd:null,kind:"",timer:0,currentSentence:-1,loopToken:0};
+var SOUND_AUDIO={"file":"assets/audio/sounds-v3.m4a","duration":77.608,"segments":{"θ":[0.0,0.93],"ð":[1.28,2.394],"v":[2.744,4.046],"w":[4.396,5.321],"ʃ":[5.671,6.782],"ʒ":[7.132,8.521],"ʧ":[8.871,9.941],"ʤ":[10.291,11.538],"ŋ":[11.888,13.081],"æ":[13.431,14.425],"ɪ":[14.775,15.797],"i":[16.147,17.258],"ʊ":[17.608,18.685],"u":[19.035,20.1],"ʌ":[20.45,21.475],"ɑ":[21.825,23.163],"ɔ":[23.513,24.867],"ɛ":[25.217,26.451],"ə":[26.801,27.901],"ɚ":[28.251,29.721],"aɪ":[30.071,31.183],"aʊ":[31.533,32.769],"eɪ":[33.119,34.12],"oʊ":[34.47,35.681],"ɔɪ":[36.031,37.225],"ɹ":[37.575,38.851],"r":[39.201,40.476],"p":[40.826,42.062],"b":[42.412,43.489],"t":[43.839,44.88],"d":[45.23,46.231],"k":[46.581,47.596],"ɡ":[47.946,49.156],"g":[49.506,50.717],"f":[51.067,52.224],"s":[52.574,53.548],"z":[53.898,54.904],"h":[55.254,56.178],"m":[56.528,57.74],"n":[58.09,59.052],"l":[59.402,60.74],"j":[61.09,62.34],"ɒ":[62.69,63.711],"ɜ":[64.061,65.345],"eə":[65.695,66.814],"ɪə":[67.164,68.212],"ʊə":[68.562,69.707],"ɑː":[70.057,71.395],"ɔː":[71.745,73.098],"iː":[73.448,74.56],"uː":[74.91,75.974],"ɜː":[76.324,77.608]}};
+var tts={audio:null,seq:0,generation:0,status:"",segmentEnd:null,kind:"",timer:0,currentSentence:-1,loopToken:0,lastAudioKey:"",lastAudioAt:0};
 function setTtsStatus(msg,isError,failedText){
   tts.status=msg||"";
   var bar=document.getElementById("ttsbar");
@@ -913,11 +1461,23 @@ function setTtsStatus(msg,isError,failedText){
     el.className="tts-status small"+(isError?" tts-err":"");
   });
 }
+
+/* --- button/audio responsiveness ---
+   Every new audio request bumps tts.generation and cancels the previous
+   clip immediately. Delayed chains (drill words, A-then-B, sentence loop)
+   capture the generation and abort if it changed, so rapid clicks can
+   never queue up repeats. Identical requests within 600 ms are ignored. */
+function audioDedupe(key){
+  var now=Date.now();
+  if(key&&key===tts.lastAudioKey&&now-tts.lastAudioAt<600)return true;
+  tts.lastAudioKey=key||"";tts.lastAudioAt=now;
+  return false;
+}
 function browserSpeak(text,label,rate){
-  /* Guarded fallback only. Some phone browsers have no speech synthesis at
-     all; never reference the bare globals, never throw, never show raw errors. */
   try{
+    if(audioDedupe("browser|"+text+"|"+(rate||"")))return true;
     stopSpeak();
+    var generation=tts.generation;
     if(!ttsSupported()){
       setTtsStatus("This browser has no built-in voice, so that word can't be "
         +"read aloud here. The pre-recorded sample audio still works — tap "
@@ -927,8 +1487,10 @@ function browserSpeak(text,label,rate){
     var u=new window.SpeechSynthesisUtterance(String(text||""));u.lang="en-GB";
     u.rate=rate||state.prefs.rate||1.02;
     var v=pickVoice();if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
-    u.onend=function(){setTtsStatus("Finished (browser voice).")};
-    u.onerror=function(){setTtsStatus("The browser voice couldn't play that. "
+    u.onend=function(){if(generation===tts.generation)
+      setTtsStatus("Finished (browser voice).")};
+    u.onerror=function(){if(generation===tts.generation)
+      setTtsStatus("The browser voice couldn't play that. "
       +"The pre-recorded sample audio still works.",true)};
     window.speechSynthesis.speak(u);
     setTtsStatus((label?label+" · ":"")+"Browser voice.");
@@ -940,11 +1502,17 @@ function browserSpeak(text,label,rate){
   }
 }
 function stopSpeak(){
-  tts.seq++;tts.loopToken++;tts.segmentEnd=null;tts.kind="";
+  tts.seq++;tts.generation++;tts.loopToken++;tts.segmentEnd=null;tts.kind="";
+  if(typeof kokoroCancel==="function")kokoroCancel();
   if(tts.timer){clearInterval(tts.timer);tts.timer=0}
-  if(tts.audio){try{tts.audio.pause()}catch(e){}tts.audio=null}
+  if(tts.audio){try{tts.audio.pause()}catch(e){}
+    try{tts.audio.removeAttribute("src");tts.audio.load()}catch(e){}
+    tts.audio=null}
+  var own=document.getElementById("own-audio");
+  if(own){try{own.pause()}catch(e){}}
   try{if(ttsSupported())window.speechSynthesis.cancel()}catch(e){}
-  document.querySelectorAll(".sent.playing").forEach(function(el){el.classList.remove("playing")});
+  document.querySelectorAll(".sent.playing,button.audio-playing").forEach(
+    function(el){el.classList.remove("playing");el.classList.remove("audio-playing")});
   setTtsStatus("");
 }
 function splitSentences(text){
@@ -1024,7 +1592,10 @@ function drawWaveform(canvas,url){
 }
 function playAudioFile(rel,opts){
   opts=opts||{};
+  if(audioDedupe("file|"+rel+"|"+(opts.start||0)+"|"+(opts.end||"")+"|"
+      +(opts.rate||opts.slow||"")+"|"+(opts.label||"")))return tts.audio;
   stopSpeak();
+  var generation=tts.generation;
   var mySeq=++tts.seq;
   var audio=new Audio();
   audio.preload="auto";
@@ -1086,14 +1657,14 @@ function playAudioFile(rel,opts){
       +(ttsSupported()?" You can use the browser voice instead.":""),true,opts.fallbackText||"");
   });
   setTtsStatus(opts.label||"Playing sample reading…");
-  function doPlay(){var pp=audio.play();if(pp&&pp.catch)pp.catch(function(){if(mySeq===tts.seq)setTtsStatus("Audio playback was blocked or failed. Tap again.",true,opts.fallbackText||"")})}
+  function doPlay(){if(mySeq!==tts.seq||generation!==tts.generation)return;var pp=audio.play();if(pp&&pp.catch)pp.catch(function(){if(mySeq===tts.seq)setTtsStatus("Audio playback was blocked or failed. Tap again.",true,opts.fallbackText||"")})}
   if(seekPending){
     var seeked=false;
     var doSeek=function(){if(seeked||mySeq!==tts.seq)return;seeked=true;
       try{audio.currentTime=opts.start}catch(e){}
       var onSeeked=function(){audio.removeEventListener("seeked",onSeeked);doPlay()};
       audio.addEventListener("seeked",onSeeked);
-      setTimeout(function(){audio.removeEventListener("seeked",onSeeked);if(audio.paused)doPlay()},600);};
+      setTimeout(function(){audio.removeEventListener("seeked",onSeeked);if(mySeq===tts.seq&&generation===tts.generation&&audio.paused)doPlay()},600);};
     if(audio.readyState>=1)doSeek();else audio.addEventListener("loadedmetadata",doSeek);
     setTimeout(function(){if(!seeked)doSeek()},1500);
   }else doPlay();
@@ -1108,7 +1679,7 @@ function playAudioFile(rel,opts){
 function speakPassage(p,slow){
   var meta=PASSAGE_AUDIO[p.id];
   if(!meta){
-    browserSpeak(p.paragraphs.join(" "),"Sample reading");
+    kokoroSpeakPassage(p,slow);
     return;
   }
   playAudioFile(meta.file,{
@@ -1120,9 +1691,7 @@ function speakPassage(p,slow){
 
 function playSentence(p,idx){
   var meta=PASSAGE_AUDIO[p.id];if(!meta||!meta.sentences||!meta.sentences.length){
-    var sents=splitSentences(p.paragraphs.join(" "));
-    idx=Math.max(0,Math.min(sents.length-1,idx));state.prefs.sentence=idx;
-    browserSpeak(sents[idx],"Sentence "+(idx+1));return;
+    kokoroSpeakSentence(p,idx);return;
   }
   idx=Math.max(0,Math.min(meta.sentences.length-1,idx));
   state.prefs.sentence=idx;tts.currentSentence=idx;savePrefs();
@@ -1168,11 +1737,15 @@ function findWordAudio(word){
   }
   return null;
 }
-var WORD_SPRITE_FILES=["assets/audio/words-sprite-0.m4a","assets/audio/words-sprite-1.m4a","assets/audio/words-sprite-2.m4a","assets/audio/words-sprite-3.m4a"];
-var WORD_SPRITE_MAP={"about":[0,0.0,0.754],"above":[0,1.054,1.772],"acheikh":[0,2.072,2.783],"across":[0,3.083,3.845],"adapted":[0,4.145,5.064],"after":[0,5.364,6.045],"again":[0,6.345,7.061],"ago":[0,7.361,8.07],"aims":[0,8.37,9.487],"air":[0,9.787,10.348],"aljazeera":[0,10.648,11.81],"all":[0,12.11,12.721],"alone":[0,13.021,13.815],"along":[0,14.115,15.194],"already":[0,15.494,16.324],"also":[0,16.624,17.384],"although":[0,17.684,18.518],"always":[0,18.818,20.039],"america":[0,20.339,21.163],"an":[0,21.463,21.971],"ancient":[0,22.271,23.186],"and":[0,23.486,24.041],"another":[0,24.341,25.05],"any":[0,25.35,25.936],"arab":[0,26.236,26.918],"arabnews":[0,27.218,28.307],"are":[0,28.607,29.094],"areas":[0,29.394,30.232],"argue":[0,30.532,31.274],"armed":[0,31.574,32.586],"army":[0,32.886,33.803],"around":[0,34.103,34.978],"arrive":[0,35.278,36.077],"articles":[0,36.377,37.351],"as":[0,37.651,38.209],"ask":[0,38.509,39.138],"asked":[0,39.438,40.12],"at":[0,40.42,40.903],"attack":[0,41.203,41.949],"attention":[0,42.249,43.203],"away":[0,43.503,44.258],"be":[0,44.558,45.252],"because":[0,45.552,46.338],"become":[0,46.638,47.403],"bed":[0,47.703,48.524],"been":[0,48.825,49.712],"bees":[0,50.012,51.015],"before":[0,51.315,52.051],"began":[0,52.351,53.116],"beginning":[0,53.416,54.31],"begun":[0,54.61,55.337],"behind":[0,55.637,56.54],"below":[0,56.84,57.547],"benefits":[0,57.847,58.741],"best":[0,59.041,59.681],"between":[0,59.981,60.886],"bird":[0,61.186,61.847],"birds":[0,62.147,63.168],"boko":[0,63.468,64.249],"book":[0,64.549,65.288],"books":[0,65.588,66.409],"border":[0,66.709,67.379],"boy":[0,67.679,68.307],"bridge":[0,68.607,69.292],"bringing":[0,69.592,70.735],"brother":[0,71.035,71.963],"budget":[0,72.263,73.024],"build":[0,73.324,74.208],"built":[0,74.508,75.373],"buried":[0,75.673,76.384],"but":[0,76.684,77.26],"by":[0,77.56,78.221],"call":[0,78.521,79.095],"can":[0,79.395,80.014],"cannot":[0,80.314,81.031],"capabilities":[0,81.331,82.553],"capable":[0,82.853,83.677],"care":[0,83.977,84.605],"carried":[0,84.905,85.591],"carry":[0,85.891,86.547],"cars":[0,86.847,87.589],"cat":[0,87.889,88.498],"caused":[0,88.798,89.518],"central":[0,89.818,90.625],"centuries":[0,90.925,91.93],"century":[0,92.23,93.503],"chad":[0,93.803,94.431],"chadian":[0,94.731,95.579],"chads":[0,95.879,96.621],"chair":[0,96.921,97.508],"challenge":[0,97.808,98.65],"chanane":[0,98.95,99.74],"change":[0,100.04,100.806],"changed":[0,101.106,101.99],"cheap":[0,102.29,103.058],"children":[0,103.358,104.178],"cities":[0,104.478,105.272],"city":[0,105.572,106.248],"clean":[0,106.548,107.285],"cleaning":[0,107.585,108.409],"coastal":[0,108.709,109.497],"cold":[0,109.797,110.486],"colour":[0,110.785,111.43],"comfortable":[0,111.73,112.584],"commander":[0,112.884,113.7],"common":[0,114.0,114.685],"commons":[0,114.985,115.782],"companies":[0,116.082,116.991],"confident":[0,117.291,118.288],"continents":[0,118.588,119.521],"conventionally":[0,119.821,120.916],"correct":[0,121.216,122.001],"could":[0,122.301,122.887],"critics":[0,123.187,124.006],"crossed":[0,124.306,125.01],"cup":[0,125.31,126.014],"curious":[0,126.314,127.161],"damage":[0,127.461,128.19],"daniel":[0,128.49,129.244],"data":[0,129.544,130.315],"dated":[0,130.615,131.422],"day":[0,131.722,132.35],"deadly":[0,132.65,133.401],"deal":[0,133.701,134.428],"december":[0,134.728,135.57],"decided":[0,135.87,136.746],"declared":[0,137.046,137.96],"deep":[0,138.261,138.887],"defense":[0,139.187,140.019],"depended":[0,140.319,141.286],"design":[0,141.586,142.444],"detailed":[0,142.744,143.718],"develop":[0,144.018,144.769],"developing":[0,145.069,146.017],"did":[0,146.317,146.906],"digital":[0,147.206,148.088],"dispatched":[0,148.388,149.326],"do":[0,149.626,150.18],"does":[0,150.48,151.137],"domestically":[0,151.437,152.493],"down":[0,152.793,153.533],"droughts":[0,153.833,154.574],"each":[0,154.874,155.515],"early":[0,155.815,156.499],"earth":[0,156.799,157.458],"easier":[0,157.758,158.491],"ecuador":[0,158.791,159.708],"ecuadors":[0,160.008,161.022],"emergency":[0,161.322,162.408],"empires":[0,162.708,163.707],"engineers":[0,164.007,165.078],"environment":[0,165.378,166.511],"esmeraldas":[0,166.811,167.926],"even":[1,0.0,0.73],"evening":[1,1.03,1.818],"every":[1,2.118,2.79],"everyone":[1,3.09,3.991],"everything":[1,4.291,5.206],"excerpt":[1,5.506,6.374],"excerpts":[1,6.674,7.579],"expensive":[1,7.879,8.916],"experience":[1,9.216,10.326],"fall":[1,10.626,11.275],"families":[1,11.575,12.417],"far":[1,12.717,13.355],"farmers":[1,13.655,14.874],"father":[1,15.174,15.826],"feel":[1,16.126,16.786],"fell":[1,17.086,17.665],"felt":[1,17.965,18.605],"few":[1,18.905,19.484],"field":[1,19.784,20.802],"fielded":[1,21.102,22.269],"fighters":[1,22.569,23.419],"fighting":[1,23.719,24.573],"final":[1,24.873,25.638],"finally":[1,25.938,26.764],"finished":[1,27.064,27.844],"fire":[1,28.144,28.803],"first":[1,29.103,29.797],"fish":[1,30.097,30.696],"five":[1,30.996,31.679],"flooding":[1,31.979,33.081],"floods":[1,33.381,34.156],"flowers":[1,34.456,35.266],"follow":[1,35.566,36.224],"food":[1,36.524,37.461],"for":[1,37.761,38.374],"found":[1,38.674,39.421],"free":[1,39.721,40.32],"friday":[1,40.62,41.43],"friends":[1,41.73,42.516],"from":[1,42.816,43.396],"full":[1,43.696,44.464],"further":[1,44.764,45.423],"future":[1,45.723,46.499],"general":[1,46.799,47.613],"give":[1,47.913,48.702],"go":[1,49.002,49.613],"good":[1,49.913,50.521],"government":[1,50.821,51.741],"ground":[1,52.041,52.83],"grow":[1,53.13,53.762],"had":[1,54.062,54.797],"hair":[1,55.097,55.675],"hand":[1,55.975,56.685],"happened":[1,56.985,57.828],"haram":[1,58.128,59.24],"hard":[1,59.54,60.212],"harder":[1,60.512,61.185],"has":[1,61.485,62.159],"hat":[1,62.459,63.056],"have":[1,63.356,63.944],"havoc":[1,64.244,64.924],"healthy":[1,65.224,65.96],"heavy":[1,66.26,66.879],"help":[1,67.179,67.942],"helped":[1,68.242,68.945],"here":[1,69.245,69.986],"history":[1,70.286,71.072],"homegrown":[1,71.372,72.278],"homes":[1,72.578,73.326],"honour":[1,73.626,74.235],"hot":[1,74.535,75.303],"hours":[1,75.603,76.373],"how":[1,76.673,77.242],"however":[1,77.542,78.325],"https":[1,78.625,80.064],"human":[1,80.364,81.503],"ideas":[1,81.803,82.716],"if":[1,83.016,83.474],"importance":[1,83.774,84.813],"important":[1,85.113,86.145],"in":[1,86.445,87.03],"including":[1,87.33,88.316],"infrastructure":[1,88.616,89.8],"injured":[1,90.1,90.882],"insects":[1,91.182,92.02],"institutions":[1,92.32,93.559],"intensifying":[1,93.859,95.137],"into":[1,95.437,96.085],"is":[1,96.385,96.943],"issakha":[1,97.243,98.018],"it":[1,98.318,98.801],"its":[1,99.101,99.675],"itself":[1,99.975,100.772],"jazeera":[1,101.072,102.044],"journey":[1,102.344,103.411],"journeys":[1,103.711,104.598],"judge":[1,104.898,105.57],"jumps":[1,105.87,106.64],"jus":[1,106.94,107.613],"just":[1,107.913,108.549],"key":[1,108.849,109.421],"kill":[1,109.721,110.299],"killed":[1,110.599,111.27],"knowledge":[1,111.57,112.374],"korea":[1,112.674,113.477],"labelled":[1,113.777,114.647],"lake":[1,114.947,115.651],"landslides":[1,115.951,117.052],"landslips":[1,117.352,118.338],"language":[1,118.638,119.461],"languages":[1,119.761,120.891],"large":[1,121.191,121.963],"lasted":[1,122.263,123.125],"late":[1,123.425,124.153],"latin":[1,124.453,125.297],"launched":[1,125.597,126.413],"law":[1,126.713,127.308],"least":[1,127.608,128.38],"leave":[1,128.68,129.408],"leaving":[1,129.708,130.796],"left":[1,131.096,131.752],"leg":[1,132.052,132.733],"length":[1,133.033,133.712],"less":[1,134.012,134.665],"lesson":[1,134.965,135.781],"level":[1,136.081,136.784],"library":[1,137.084,138.454],"life":[1,138.754,139.438],"light":[1,139.738,140.416],"like":[1,140.716,141.307],"link":[1,141.607,142.662],"linked":[1,142.962,143.712],"little":[1,144.012,144.74],"live":[1,145.04,145.777],"living":[1,146.077,146.859],"local":[1,147.159,147.957],"long":[1,148.257,148.969],"look":[1,149.269,149.884],"looks":[1,150.184,151.208],"lose":[1,151.508,152.685],"made":[1,152.985,154.041],"maintenance":[1,154.341,155.376],"make":[1,155.676,156.636],"makes":[1,156.936,157.68],"making":[1,157.98,159.203],"man":[1,159.503,160.149],"many":[1,160.449,161.426],"map":[1,161.726,162.335],"martyrs":[1,162.635,163.512],"matters":[1,163.812,165.111],"may":[1,165.411,166.361],"meaning":[1,166.661,167.442],"means":[2,0.0,0.777],"measure":[2,1.077,1.758],"medicine":[2,2.058,2.901],"memory":[2,3.201,4.322],"merely":[2,4.622,5.643],"military":[2,5.943,7.26],"millions":[2,7.56,8.469],"modern":[2,8.769,9.522],"month":[2,9.822,10.697],"months":[2,10.997,12.053],"moon":[2,12.353,13.39],"more":[2,13.69,14.394],"most":[2,14.694,15.404],"mourn":[2,15.704,16.406],"mouth":[2,16.706,17.623],"much":[2,17.923,18.586],"music":[2,18.886,19.672],"must":[2,19.972,20.592],"my":[2,20.892,21.574],"myung":[2,21.874,23.048],"narrow":[2,23.348,24.11],"national":[2,24.41,25.284],"naturally":[2,25.584,26.573],"near":[2,26.873,27.869],"nearly":[2,28.169,29.282],"necessary":[2,29.582,30.599],"need":[2,30.899,31.937],"needs":[2,32.237,33.431],"neutral":[2,33.731,34.572],"never":[2,34.872,35.55],"new":[2,35.85,36.571],"news":[2,36.871,37.705],"next":[2,38.005,38.741],"niger":[2,39.041,39.865],"night":[2,40.165,40.846],"nino":[2,41.146,41.918],"no":[2,42.218,42.876],"noboa":[2,43.176,44.032],"northwestern":[2,44.333,45.412],"not":[2,45.712,46.353],"nothing":[2,46.653,47.729],"notice":[2,48.029,48.899],"now":[2,49.199,49.825],"nuclear":[2,50.125,51.008],"ocean":[2,51.308,52.088],"of":[2,52.388,52.896],"officials":[2,53.196,54.094],"often":[2,54.394,55.096],"old":[2,55.396,56.068],"on":[2,56.368,56.953],"once":[2,57.253,58.141],"one":[2,58.441,59.302],"only":[2,59.602,60.349],"open":[2,60.649,61.418],"opportunity":[2,61.718,62.808],"or":[2,63.108,63.616],"original":[2,63.916,64.921],"other":[2,65.221,65.806],"others":[2,66.106,66.826],"our":[2,67.126,67.728],"out":[2,68.028,68.646],"over":[2,68.946,69.621],"own":[2,69.921,70.597],"pacific":[2,70.897,71.786],"park":[2,72.086,72.751],"parks":[2,73.051,73.765],"part":[2,74.065,74.737],"passages":[2,75.037,76.047],"past":[2,76.347,77.026],"paths":[2,77.326,78.01],"pattern":[2,78.31,79.102],"paywall":[2,79.402,80.231],"pen":[2,80.531,81.145],"people":[2,81.445,82.206],"permanently":[2,82.506,83.526],"phenomenon":[2,83.826,84.764],"picked":[2,85.064,85.699],"places":[2,85.999,86.877],"planting":[2,87.177,88.095],"plants":[2,88.395,89.126],"plastic":[2,89.426,90.325],"played":[2,90.625,91.335],"please":[2,91.635,92.777],"pollution":[2,93.077,94.008],"popular":[2,94.308,95.114],"potential":[2,95.414,96.377],"powered":[2,96.677,97.439],"powerful":[2,97.739,98.521],"practice":[2,98.821,99.721],"president":[2,100.021,100.984],"pressure":[2,101.284,101.995],"problem":[2,102.295,103.48],"process":[2,103.78,104.645],"produce":[2,104.945,105.866],"product":[2,106.166,106.952],"project":[2,107.252,108.147],"promised":[2,108.447,109.271],"propelled":[2,109.571,110.531],"provide":[2,110.831,111.701],"questions":[2,112.001,112.943],"quickly":[2,113.243,113.99],"quiet":[2,114.29,115.031],"quietly":[2,115.331,116.202],"quite":[2,116.502,117.199],"rain":[2,117.499,118.194],"rains":[2,118.494,119.301],"rarely":[2,119.601,120.672],"rather":[2,120.972,121.932],"read":[2,122.232,123.261],"reading":[2,123.561,124.713],"really":[2,125.013,126.064],"recent":[2,126.364,127.559],"recurring":[2,127.859,128.775],"red":[2,129.075,129.733],"reefs":[2,130.033,130.984],"region":[2,131.284,132.12],"regular":[2,132.42,133.278],"released":[2,133.578,134.401],"reliant":[2,134.701,135.605],"remarkable":[2,135.905,137.227],"replacement":[2,137.528,138.651],"requires":[2,138.951,139.926],"rescue":[2,140.226,141.014],"research":[2,141.314,142.168],"residents":[2,142.468,143.413],"resources":[2,143.713,144.692],"restraint":[2,144.992,145.978],"returns":[2,146.278,147.207],"right":[2,147.507,148.463],"rising":[2,148.763,149.591],"river":[2,149.891,150.774],"road":[2,151.074,151.771],"roads":[2,152.071,153.223],"robots":[2,153.523,154.373],"roots":[2,154.673,155.746],"routes":[2,156.046,157.12],"rules":[2,157.42,158.237],"safe":[2,158.537,159.164],"said":[2,159.464,160.034],"same":[2,160.334,161.238],"saturday":[2,161.538,162.413],"say":[2,162.713,163.276],"says":[2,163.576,164.218],"school":[2,164.518,165.221],"science":[2,165.521,166.306],"scientists":[2,166.606,167.703],"sea":[3,0.0,0.539],"section":[3,0.839,1.974],"securing":[3,2.274,3.281],"see":[3,3.581,4.119],"seeds":[3,4.419,5.209],"self":[3,5.509,6.39],"seoul":[3,6.69,7.357],"settlements":[3,7.657,8.606],"several":[3,8.906,9.653],"shape":[3,9.953,10.537],"shared":[3,10.837,11.519],"sheep":[3,11.819,12.558],"ship":[3,12.858,13.581],"shore":[3,13.881,14.506],"short":[3,14.806,15.421],"side":[3,15.721,16.416],"simple":[3,16.716,17.51],"sing":[3,17.81,18.615],"single":[3,18.915,19.634],"sink":[3,19.934,20.884],"sleep":[3,21.184,21.95],"slow":[3,22.25,22.871],"slowly":[3,23.171,23.979],"small":[3,24.279,24.926],"so":[3,25.226,25.967],"software":[3,26.267,27.09],"soil":[3,27.39,28.062],"soldiers":[3,28.362,29.309],"solved":[3,29.609,30.38],"some":[3,30.68,31.464],"sometimes":[3,31.764,32.809],"sound":[3,33.109,33.832],"source":[3,34.132,34.82],"south":[3,35.12,35.778],"speakup":[3,36.078,36.865],"species":[3,37.165,38.509],"speed":[3,38.809,39.535],"spread":[3,39.835,40.509],"state":[3,40.809,41.492],"statement":[3,41.792,42.714],"still":[3,43.014,43.644],"stone":[3,43.944,44.656],"story":[3,44.956,45.683],"streets":[3,45.983,46.733],"strength":[3,47.033,47.765],"strong":[3,48.065,49.166],"students":[3,49.466,50.443],"submarines":[3,50.743,51.812],"surface":[3,52.112,52.898],"surprisingly":[3,53.198,54.333],"survive":[3,54.633,55.458],"swept":[3,55.758,56.444],"system":[3,56.744,57.523],"systems":[3,57.823,58.732],"takes":[3,59.032,59.767],"tea":[3,60.067,60.651],"teacher":[3,60.951,61.68],"teams":[3,61.98,62.77],"technology":[3,63.07,64.052],"television":[3,64.352,65.323],"temperatures":[3,65.623,66.625],"test":[3,66.925,67.635],"texts":[3,67.935,68.729],"than":[3,69.029,69.622],"thank":[3,69.922,70.578],"thanks":[3,70.878,71.824],"that":[3,72.124,72.751],"the":[3,73.051,73.534],"their":[3,73.834,74.449],"them":[3,74.749,75.478],"then":[3,75.778,76.39],"there":[3,76.69,77.288],"therefore":[3,77.588,78.388],"these":[3,78.688,79.462],"they":[3,79.762,80.381],"think":[3,80.681,81.299],"this":[3,81.599,82.313],"those":[3,82.613,83.334],"thousands":[3,83.634,84.596],"three":[3,84.896,85.535],"through":[3,85.835,86.436],"thursday":[3,86.736,87.612],"time":[3,87.912,88.626],"tiny":[3,88.926,89.643],"to":[3,89.943,90.531],"today":[3,90.831,91.601],"todays":[3,91.901,92.784],"together":[3,93.084,93.862],"told":[3,94.162,95.083],"too":[3,95.383,95.995],"torrential":[3,96.295,97.245],"tour":[3,97.545,98.099],"town":[3,98.399,99.146],"trains":[3,99.446,100.272],"travel":[3,100.572,101.332],"travelled":[3,101.632,102.478],"travellers":[3,102.778,103.738],"tree":[3,104.038,104.674],"trees":[3,104.974,105.815],"trimmed":[3,106.115,106.881],"tropical":[3,107.181,108.001],"two":[3,108.3,108.912],"under":[3,109.212,109.879],"underscoring":[3,110.179,111.316],"understood":[3,111.616,112.631],"until":[3,112.931,113.742],"unveiled":[3,114.042,115.033],"up":[3,115.333,115.98],"us":[3,116.28,116.812],"using":[3,117.112,118.264],"vegetables":[3,118.564,119.625],"very":[3,119.925,120.835],"vessel":[3,121.135,121.846],"view":[3,122.146,122.845],"village":[3,123.145,123.872],"voice":[3,124.172,125.17],"volunteers":[3,125.47,126.581],"walk":[3,126.881,127.691],"walked":[3,127.991,128.718],"wanted":[3,129.018,130.217],"warms":[3,130.517,131.302],"wary":[3,131.602,132.61],"was":[3,132.91,133.507],"waste":[3,133.807,134.51],"watched":[3,134.81,135.511],"water":[3,135.811,136.535],"waters":[3,136.835,138.137],"way":[3,138.437,139.025],"we":[3,139.325,139.936],"weather":[3,140.236,140.877],"weeks":[3,141.177,142.169],"well":[3,142.469,143.048],"wen":[3,143.348,143.947],"were":[3,144.247,144.903],"what":[3,145.203,145.914],"when":[3,146.214,146.948],"where":[3,147.248,148.172],"whether":[3,148.472,149.113],"which":[3,149.413,150.037],"while":[3,150.337,151.021],"who":[3,151.321,151.999],"why":[3,152.299,152.978],"will":[3,153.278,153.896],"with":[3,154.196,154.943],"without":[3,155.243,155.993],"words":[3,156.293,157.401],"work":[3,157.701,158.336],"works":[3,158.636,159.592],"world":[3,159.892,160.962],"would":[3,161.262,161.856],"wrote":[3,162.156,162.813],"years":[3,163.113,164.308],"yes":[3,164.608,165.267],"yet":[3,165.567,166.128],"yonhap":[3,166.428,167.195],"you":[3,167.495,168.036],"young":[3,168.336,169.232],"zoo":[3,169.532,170.227]};
+var WORD_SPRITE_FILES=["assets/audio/words-sprite-v3-0.m4a", "assets/audio/words-sprite-v3-1.m4a", "assets/audio/words-sprite-v3-2.m4a", "assets/audio/words-sprite-v3-3.m4a"];
+var WORD_SPRITE_MAP={"about":[0,0.0,0.754],"above":[0,1.054,1.772],"acheikh":[0,2.072,2.783],"across":[0,3.083,3.845],"adapted":[0,4.145,5.064],"after":[0,5.364,6.045],"again":[0,6.345,7.061],"ago":[0,7.361,8.07],"aims":[0,8.37,9.488],"air":[0,9.788,10.348],"aljazeera":[0,10.648,11.81],"all":[0,12.11,12.721],"alone":[0,13.021,13.815],"along":[0,14.115,15.194],"already":[0,15.494,16.367],"also":[0,16.667,17.427],"although":[0,17.727,18.561],"always":[0,18.861,19.746],"america":[0,20.046,20.87],"an":[0,21.17,21.678],"ancient":[0,21.978,22.893],"and":[0,23.193,23.748],"another":[0,24.048,24.756],"any":[0,25.056,25.642],"arab":[0,25.942,26.624],"arabnews":[0,26.924,28.013],"are":[0,28.313,28.8],"areas":[0,29.1,29.939],"argue":[0,30.239,30.981],"armed":[0,31.281,32.293],"army":[0,32.593,33.51],"around":[0,33.81,34.635],"arrive":[0,34.935,35.734],"articles":[0,36.034,37.008],"as":[0,37.308,37.866],"ask":[0,38.166,38.89],"asked":[0,39.19,39.953],"at":[0,40.253,40.736],"attack":[0,41.036,41.782],"attention":[0,42.082,43.036],"away":[0,43.336,44.091],"be":[0,44.391,45.085],"because":[0,45.385,46.171],"become":[0,46.471,47.236],"bed":[0,47.536,48.255],"been":[0,48.555,49.443],"bees":[0,49.743,50.745],"before":[0,51.045,51.782],"began":[0,52.082,52.847],"beginning":[0,53.147,54.04],"begun":[0,54.34,55.067],"behind":[0,55.367,56.271],"below":[0,56.571,57.278],"benefits":[0,57.578,58.471],"best":[0,58.771,59.547],"between":[0,59.847,60.752],"bird":[0,61.052,61.713],"birds":[0,62.013,63.034],"boko":[0,63.334,64.115],"book":[0,64.415,65.124],"books":[0,65.424,66.18],"border":[0,66.48,67.15],"boy":[0,67.45,68.078],"bridge":[0,68.378,69.063],"bringing":[0,69.363,70.506],"brother":[0,70.806,71.569],"budget":[0,71.869,72.63],"build":[0,72.93,73.814],"built":[0,74.114,74.979],"buried":[0,75.279,75.99],"but":[0,76.29,76.866],"by":[0,77.166,77.827],"call":[0,78.127,78.833],"can":[0,79.133,79.753],"cannot":[0,80.053,80.77],"capabilities":[0,81.07,82.291],"capable":[0,82.591,83.416],"care":[0,83.716,84.344],"carried":[0,84.644,85.329],"carry":[0,85.629,86.286],"cars":[0,86.586,87.327],"cat":[0,87.627,88.236],"caused":[0,88.536,89.256],"central":[0,89.556,90.363],"centuries":[0,90.663,91.669],"century":[0,91.969,93.242],"chad":[0,93.542,94.169],"chadian":[0,94.469,95.317],"chads":[0,95.617,96.359],"chair":[0,96.659,97.246],"challenge":[0,97.546,98.388],"chanane":[0,98.688,99.478],"change":[0,99.778,100.545],"changed":[0,100.845,101.728],"cheap":[0,102.028,102.796],"children":[0,103.096,103.917],"cities":[0,104.217,105.011],"city":[0,105.311,105.987],"clean":[0,106.287,107.024],"cleaning":[0,107.324,108.147],"coastal":[0,108.447,109.235],"cold":[0,109.535,110.321],"colour":[0,110.621,111.266],"comfortable":[0,111.566,112.414],"commander":[0,112.714,113.531],"common":[0,113.831,114.516],"commons":[0,114.816,115.613],"companies":[0,115.913,116.822],"confident":[0,117.122,118.119],"continents":[0,118.419,119.352],"conventionally":[0,119.652,120.747],"correct":[0,121.047,121.877],"could":[0,122.177,122.763],"critics":[0,123.063,123.882],"crossed":[0,124.182,124.886],"cup":[0,125.186,125.89],"curious":[0,126.19,127.037],"damage":[0,127.337,128.066],"daniel":[0,128.366,129.121],"data":[0,129.421,130.191],"dated":[0,130.491,131.299],"day":[0,131.599,132.304],"deadly":[0,132.604,133.355],"deal":[0,133.655,134.382],"december":[0,134.682,135.524],"decided":[0,135.824,136.747],"declared":[0,137.047,137.962],"deep":[0,138.262,138.889],"defense":[0,139.189,140.021],"depended":[0,140.321,141.288],"design":[0,141.588,142.446],"detailed":[0,142.746,143.72],"develop":[0,144.02,144.842],"developing":[0,145.142,146.09],"did":[0,146.39,146.978],"digital":[0,147.278,148.161],"dispatched":[0,148.461,149.399],"do":[0,149.699,150.253],"does":[0,150.553,151.209],"domestically":[0,151.509,152.565],"down":[0,152.865,153.605],"droughts":[0,153.905,154.647],"each":[0,154.947,155.588],"early":[0,155.888,156.572],"earth":[0,156.872,157.53],"easier":[0,157.83,158.563],"ecuador":[0,158.863,159.78],"ecuadors":[0,160.08,161.094],"emergency":[0,161.394,162.48],"empires":[0,162.78,163.78],"engineers":[0,164.08,165.15],"environment":[0,165.45,166.514],"esmeraldas":[0,166.814,167.929],"even":[0,168.229,168.96],"evening":[0,169.26,170.079],"every":[0,170.379,171.152],"everyone":[0,171.452,172.353],"everything":[0,172.653,173.568],"excerpt":[0,173.868,174.736],"excerpts":[0,175.036,175.942],"expensive":[0,176.242,177.278],"experience":[1,0.0,1.11],"fall":[1,1.41,2.059],"families":[1,2.359,3.201],"far":[1,3.501,4.139],"farmers":[1,4.439,5.658],"father":[1,5.958,6.61],"feel":[1,6.91,7.657],"fell":[1,7.957,8.536],"felt":[1,8.836,9.476],"few":[1,9.776,10.355],"field":[1,10.655,11.674],"fielded":[1,11.974,13.14],"fighters":[1,13.44,14.29],"fighting":[1,14.59,15.444],"final":[1,15.744,16.529],"finally":[1,16.829,17.655],"finished":[1,17.955,18.764],"fire":[1,19.064,19.723],"first":[1,20.023,20.811],"fish":[1,21.111,21.71],"five":[1,22.01,22.693],"flooding":[1,22.993,24.095],"floods":[1,24.395,25.17],"flowers":[1,25.47,26.28],"follow":[1,26.58,27.237],"food":[1,27.537,28.474],"for":[1,28.774,29.387],"found":[1,29.687,30.434],"free":[1,30.734,31.334],"friday":[1,31.634,32.444],"friends":[1,32.744,33.579],"from":[1,33.879,34.459],"full":[1,34.759,35.527],"further":[1,35.827,36.486],"future":[1,36.786,37.562],"general":[1,37.862,38.676],"give":[1,38.976,39.766],"go":[1,40.066,40.677],"good":[1,40.977,41.585],"government":[1,41.885,42.805],"ground":[1,43.105,43.893],"grow":[1,44.193,44.825],"had":[1,45.125,45.86],"hair":[1,46.16,46.739],"hand":[1,47.039,47.749],"happened":[1,48.049,48.891],"haram":[1,49.191,50.303],"hard":[1,50.603,51.276],"harder":[1,51.576,52.249],"has":[1,52.549,53.222],"hat":[1,53.522,54.12],"have":[1,54.42,55.008],"havoc":[1,55.308,55.988],"healthy":[1,56.288,57.121],"heavy":[1,57.421,58.04],"help":[1,58.34,59.088],"helped":[1,59.388,60.151],"here":[1,60.451,61.192],"history":[1,61.492,62.278],"homegrown":[1,62.578,63.483],"homes":[1,63.783,64.531],"honour":[1,64.831,65.441],"hot":[1,65.741,66.509],"hours":[1,66.809,67.579],"how":[1,67.879,68.448],"however":[1,68.748,69.531],"https":[1,69.831,71.27],"human":[1,71.57,72.709],"ideas":[1,73.009,73.922],"if":[1,74.222,74.68],"importance":[1,74.98,76.019],"important":[1,76.319,77.283],"in":[1,77.583,78.167],"including":[1,78.467,79.453],"infrastructure":[1,79.753,80.937],"injured":[1,81.237,82.02],"insects":[1,82.32,83.157],"institutions":[1,83.457,84.697],"intensifying":[1,84.997,86.275],"into":[1,86.575,87.222],"is":[1,87.522,88.08],"issakha":[1,88.38,89.155],"it":[1,89.455,89.938],"its":[1,90.238,90.812],"itself":[1,91.112,91.909],"jazeera":[1,92.209,93.182],"journey":[1,93.482,94.548],"journeys":[1,94.848,95.736],"judge":[1,96.036,96.708],"jumps":[1,97.008,97.829],"jus":[1,98.129,98.886],"just":[1,99.186,99.945],"key":[1,100.245,100.817],"kill":[1,101.117,101.695],"killed":[1,101.995,102.666],"knowledge":[1,102.966,103.77],"korea":[1,104.07,104.873],"labelled":[1,105.173,106.043],"lake":[1,106.343,107.047],"landslides":[1,107.347,108.448],"landslips":[1,108.748,109.734],"language":[1,110.034,110.857],"languages":[1,111.157,112.287],"large":[1,112.587,113.359],"lasted":[1,113.659,114.521],"late":[1,114.821,115.549],"latin":[1,115.849,116.693],"launched":[1,116.993,117.809],"law":[1,118.109,118.705],"least":[1,119.005,119.777],"leave":[1,120.077,120.877],"leaving":[1,121.177,122.265],"left":[1,122.565,123.221],"leg":[1,123.521,124.202],"length":[1,124.502,125.18],"less":[1,125.48,126.134],"lesson":[1,126.434,127.25],"level":[1,127.55,128.253],"library":[1,128.553,129.469],"life":[1,129.769,130.453],"light":[1,130.753,131.49],"like":[1,131.79,132.381],"link":[1,132.681,133.736],"linked":[1,134.036,134.786],"little":[1,135.086,135.858],"live":[1,136.158,136.977],"living":[1,137.277,138.059],"local":[1,138.359,139.157],"long":[1,139.457,140.168],"look":[1,140.468,141.083],"looks":[1,141.383,142.407],"lose":[1,142.707,143.885],"made":[1,144.185,145.24],"maintenance":[1,145.54,146.576],"make":[1,146.876,147.836],"makes":[1,148.136,148.88],"making":[1,149.18,150.403],"man":[1,150.703,151.348],"many":[1,151.648,152.626],"map":[1,152.926,153.534],"martyrs":[1,153.834,154.712],"matters":[1,155.012,156.31],"may":[1,156.61,157.561],"meaning":[1,157.861,158.642],"means":[1,158.942,159.719],"measure":[1,160.019,160.7],"medicine":[1,161.0,161.843],"memory":[1,162.143,163.264],"merely":[1,163.564,164.586],"military":[1,164.886,166.202],"millions":[1,166.502,167.411],"modern":[1,167.711,168.464],"month":[1,168.764,169.639],"months":[1,169.939,170.752],"moon":[1,171.052,172.088],"more":[1,172.388,173.092],"most":[1,173.392,174.103],"mourn":[1,174.403,175.105],"mouth":[1,175.405,176.168],"much":[1,176.468,177.131],"music":[2,0.0,0.786],"must":[2,1.086,1.706],"my":[2,2.006,2.688],"myung":[2,2.988,4.161],"narrow":[2,4.461,5.224],"national":[2,5.524,6.398],"naturally":[2,6.698,7.686],"near":[2,7.986,8.983],"nearly":[2,9.283,10.396],"necessary":[2,10.696,11.695],"need":[2,11.995,12.736],"needs":[2,13.036,13.848],"neutral":[2,14.148,14.989],"never":[2,15.289,15.966],"new":[2,16.266,16.988],"news":[2,17.288,18.122],"next":[2,18.422,19.231],"niger":[2,19.531,20.355],"night":[2,20.655,21.336],"nino":[2,21.636,22.408],"no":[2,22.708,23.366],"noboa":[2,23.666,24.522],"northwestern":[2,24.822,25.902],"not":[2,26.202,26.843],"nothing":[2,27.143,28.219],"notice":[2,28.519,29.389],"now":[2,29.689,30.315],"nuclear":[2,30.615,31.498],"ocean":[2,31.798,32.578],"of":[2,32.878,33.386],"officials":[2,33.686,34.584],"often":[2,34.884,35.586],"old":[2,35.886,36.558],"on":[2,36.858,37.443],"once":[2,37.743,38.631],"one":[2,38.931,39.792],"only":[2,40.092,40.839],"open":[2,41.139,41.908],"opportunity":[2,42.208,43.238],"or":[2,43.538,44.046],"original":[2,44.346,45.35],"other":[2,45.65,46.236],"others":[2,46.536,47.256],"our":[2,47.556,48.158],"out":[2,48.458,49.076],"over":[2,49.376,50.128],"own":[2,50.428,51.105],"pacific":[2,51.405,52.293],"park":[2,52.593,53.258],"parks":[2,53.558,54.273],"part":[2,54.573,55.244],"passages":[2,55.544,56.554],"past":[2,56.854,57.533],"paths":[2,57.833,58.517],"pattern":[2,58.817,59.609],"paywall":[2,59.909,60.738],"pen":[2,61.038,61.652],"people":[2,61.952,62.739],"permanently":[2,63.039,64.059],"phenomenon":[2,64.359,65.297],"picked":[2,65.597,66.232],"places":[2,66.532,67.41],"planting":[2,67.71,68.627],"plants":[2,68.927,69.659],"plastic":[2,69.959,70.858],"played":[2,71.158,71.912],"please":[2,72.212,73.044],"pollution":[2,73.344,74.274],"popular":[2,74.574,75.38],"potential":[2,75.68,76.644],"powered":[2,76.944,77.705],"powerful":[2,78.005,78.788],"practice":[2,79.088,79.987],"president":[2,80.287,81.25],"pressure":[2,81.55,82.261],"problem":[2,82.561,83.419],"process":[2,83.719,84.584],"produce":[2,84.884,85.804],"product":[2,86.104,86.89],"project":[2,87.19,88.086],"promised":[2,88.386,89.21],"propelled":[2,89.51,90.47],"provide":[2,90.77,91.64],"questions":[2,91.94,92.882],"quickly":[2,93.182,93.928],"quiet":[2,94.228,95.0],"quietly":[2,95.3,96.171],"quite":[2,96.471,97.242],"rain":[2,97.542,98.238],"rains":[2,98.538,99.345],"rarely":[2,99.645,100.716],"rather":[2,101.016,101.976],"read":[2,102.276,103.304],"reading":[2,103.604,104.391],"really":[2,104.691,105.464],"recent":[2,105.764,106.959],"recurring":[2,107.259,108.176],"red":[2,108.476,109.134],"reefs":[2,109.434,110.385],"region":[2,110.685,111.52],"regular":[2,111.82,112.666],"released":[2,112.966,113.788],"reliant":[2,114.088,114.992],"remarkable":[2,115.292,116.615],"replacement":[2,116.915,118.039],"requires":[2,118.339,119.313],"rescue":[2,119.613,120.401],"research":[2,120.701,121.555],"residents":[2,121.855,122.801],"resources":[2,123.101,124.08],"restraint":[2,124.38,125.366],"returns":[2,125.666,126.595],"right":[2,126.895,127.645],"rising":[2,127.945,128.773],"river":[2,129.073,129.812],"road":[2,130.112,130.875],"roads":[2,131.175,132.327],"robots":[2,132.627,133.476],"roots":[2,133.776,134.85],"routes":[2,135.15,136.223],"rules":[2,136.523,137.341],"safe":[2,137.641,138.267],"said":[2,138.567,139.138],"same":[2,139.438,140.342],"saturday":[2,140.642,141.517],"say":[2,141.817,142.379],"says":[2,142.679,143.321],"school":[2,143.621,144.443],"science":[2,144.743,145.528],"scientists":[2,145.828,146.925],"sea":[2,147.225,147.764],"section":[2,148.064,149.199],"securing":[2,149.499,150.506],"see":[2,150.806,151.345],"seeds":[2,151.645,152.434],"self":[2,152.734,153.615],"seoul":[2,153.915,154.583],"settlements":[2,154.883,155.831],"several":[2,156.131,156.879],"shape":[2,157.179,157.762],"shared":[2,158.062,158.744],"sheep":[2,159.044,159.805],"ship":[2,160.105,160.851],"shore":[2,161.151,161.777],"short":[2,162.077,162.692],"side":[2,162.992,163.687],"simple":[2,163.987,164.781],"sing":[2,165.081,165.886],"single":[2,166.186,166.905],"sink":[2,167.205,167.968],"sleep":[2,168.268,169.065],"slow":[2,169.365,169.986],"slowly":[2,170.286,171.094],"small":[2,171.394,172.041],"so":[2,172.341,173.082],"software":[2,173.382,174.205],"soil":[2,174.505,175.177],"soldiers":[2,175.477,176.424],"solved":[2,176.724,177.495],"some":[3,0.0,0.783],"sometimes":[3,1.083,2.129],"sound":[3,2.429,3.151],"source":[3,3.451,4.139],"south":[3,4.439,5.098],"speakup":[3,5.398,6.184],"species":[3,6.484,7.828],"speed":[3,8.128,8.855],"spread":[3,9.155,9.828],"state":[3,10.128,10.812],"statement":[3,11.112,12.034],"still":[3,12.334,12.964],"stone":[3,13.264,13.975],"story":[3,14.275,15.003],"streets":[3,15.303,16.053],"strength":[3,16.353,17.212],"strong":[3,17.512,18.613],"students":[3,18.913,19.821],"submarines":[3,20.121,21.19],"surface":[3,21.49,22.276],"surprisingly":[3,22.576,23.712],"survive":[3,24.012,24.836],"swept":[3,25.136,25.822],"system":[3,26.122,26.901],"systems":[3,27.201,28.111],"takes":[3,28.411,29.146],"tea":[3,29.446,30.03],"teacher":[3,30.33,31.16],"teams":[3,31.46,32.25],"technology":[3,32.55,33.584],"television":[3,33.884,34.855],"temperatures":[3,35.155,36.158],"test":[3,36.458,37.167],"texts":[3,37.467,38.333],"than":[3,38.633,39.226],"thank":[3,39.526,40.264],"thanks":[3,40.564,41.373],"that":[3,41.673,42.299],"the":[3,42.599,43.082],"their":[3,43.382,43.998],"them":[3,44.298,45.026],"then":[3,45.326,45.938],"there":[3,46.238,46.837],"therefore":[3,47.137,47.937],"these":[3,48.237,49.011],"they":[3,49.311,49.974],"think":[3,50.274,51.01],"this":[3,51.31,52.023],"those":[3,52.323,53.045],"thousands":[3,53.345,54.307],"three":[3,54.607,55.369],"through":[3,55.669,56.406],"thursday":[3,56.706,57.583],"time":[3,57.883,58.597],"tiny":[3,58.897,59.613],"to":[3,59.913,60.502],"today":[3,60.802,61.572],"todays":[3,61.872,62.755],"together":[3,63.055,63.832],"told":[3,64.132,64.89],"too":[3,65.19,65.801],"torrential":[3,66.101,67.051],"tour":[3,67.351,67.906],"town":[3,68.206,68.952],"trains":[3,69.252,70.078],"travel":[3,70.378,71.14],"travelled":[3,71.44,72.286],"travellers":[3,72.586,73.546],"tree":[3,73.846,74.597],"trees":[3,74.897,75.738],"trimmed":[3,76.038,76.803],"tropical":[3,77.103,77.923],"two":[3,78.223,78.835],"under":[3,79.135,79.801],"underscoring":[3,80.101,81.238],"understood":[3,81.538,82.554],"until":[3,82.854,83.664],"unveiled":[3,83.964,84.956],"up":[3,85.256,85.902],"us":[3,86.202,86.735],"using":[3,87.035,88.187],"vegetables":[3,88.487,89.548],"very":[3,89.848,90.602],"vessel":[3,90.902,91.614],"view":[3,91.914,92.613],"village":[3,92.913,93.738],"voice":[3,94.038,94.836],"volunteers":[3,95.136,96.246],"walk":[3,96.546,97.295],"walked":[3,97.595,98.401],"wanted":[3,98.701,99.564],"warms":[3,99.864,100.649],"wary":[3,100.949,101.712],"was":[3,102.012,102.609],"waste":[3,102.909,103.612],"watched":[3,103.912,104.744],"water":[3,105.044,105.768],"waters":[3,106.068,107.369],"way":[3,107.669,108.258],"we":[3,108.558,109.169],"weather":[3,109.469,110.193],"weeks":[3,110.493,111.485],"well":[3,111.785,112.473],"wen":[3,112.773,113.448],"were":[3,113.748,114.405],"what":[3,114.705,115.416],"when":[3,115.716,116.449],"where":[3,116.749,117.673],"whether":[3,117.973,118.697],"which":[3,118.997,119.622],"while":[3,119.922,120.605],"who":[3,120.905,121.583],"why":[3,121.883,122.562],"will":[3,122.862,123.549],"with":[3,123.849,124.595],"without":[3,124.895,125.645],"words":[3,125.945,126.777],"work":[3,127.077,127.712],"works":[3,128.012,128.968],"world":[3,129.268,130.056],"would":[3,130.356,130.95],"wrote":[3,131.25,131.907],"years":[3,132.207,133.402],"yes":[3,133.702,134.361],"yet":[3,134.661,135.222],"yonhap":[3,135.522,136.289],"you":[3,136.589,137.129],"young":[3,137.429,138.325],"zoo":[3,138.625,139.321],"bad":[3,139.621,140.36],"coal":[3,140.66,141.377],"collect":[3,141.677,142.489],"corn":[3,142.789,143.53],"crisp":[3,143.83,144.609],"crisps":[3,144.909,145.747],"develop-wrongstress":[3,146.047,146.874],"feen":[3,147.174,147.934],"fill":[3,148.234,148.944],"friend":[3,149.244,150.042],"glass":[3,150.342,151.125],"grass":[3,151.425,152.251],"hell":[3,152.551,153.237],"important-wrongstress":[3,153.537,154.549],"jump":[3,154.849,155.599],"load":[3,155.899,156.684],"mouse":[3,156.984,157.784],"neck":[3,158.084,158.828],"photograph":[3,159.128,160.135],"photograph-wrongstress":[3,160.435,161.367],"play":[3,161.667,162.382],"pool":[3,162.682,163.422],"pull":[3,163.722,164.443],"strenth":[3,164.743,165.589],"tank":[3,165.889,166.627],"tol":[3,166.927,167.644],"veil":[3,167.944,168.668],"vest":[3,168.968,169.719],"vine":[3,170.019,170.757],"wail":[3,171.057,171.78],"want":[3,172.08,172.829],"west":[3,173.129,173.879],"win":[3,174.179,174.865],"wine":[3,175.165,175.905]};
 function speakWord(word,slow){
   try{
     var clean=normWord(word).replace(/'/g,"");
+    /* Minimal-pair wrong-stress forms (IMportant, DEvelop, phoTOgraph)
+       have their own clips so the contrast can actually be heard. */
+    if(/^[A-Z]{2,}/.test(String(word))||/[a-z][A-Z]{2,}/.test(String(word)))
+      clean=clean+"-wrongstress";
     var hit=clean&&WORD_SPRITE_MAP[clean];
     if(hit){
       playAudioFile(WORD_SPRITE_FILES[hit[0]],{kind:"word",rate:slow?0.65:1.0,
@@ -1210,10 +1783,14 @@ function speak(text,opts){
     if(parts.length>1&&parts.every(function(w){return /^[^\s]+$/.test(w)})){
       /* Drill word list: chain pre-generated clips where we have them. */
       var idx=0;
+      var chainGeneration=null;
       var next=function(){
+        if(chainGeneration!=null&&chainGeneration!==tts.generation)return;
         if(idx>=parts.length){setTtsStatus("Drill words finished.");return}
         var w=parts[idx++];
-        if(speakWord(w,!!opts.slow)){
+        var spoke=speakWord(w,!!opts.slow);
+        if(chainGeneration==null)chainGeneration=tts.generation;
+        if(spoke){
           setTimeout(next,Math.max(1100,w.length*220));return;
         }
         else if(browserSpeak(w,"Word: "+w,opts.slow?0.72:0.95)){
@@ -1224,7 +1801,7 @@ function speak(text,opts){
       next();return true;
     }
     /* Longer text: current passage sample if it matches, else guarded TTS. */
-    if(state.passage&&PASSAGE_AUDIO[state.passage.id]
+    if(state.passage
        &&normWord(clean)===normWord(state.passage.paragraphs.join(" "))){
       speakPassage(state.passage,!!opts.slow);return true;
     }
@@ -1252,8 +1829,216 @@ function speakSound(ipa){
   var example=SOUND_EXAMPLES[clean];
   browserSpeak(example||clean,"/"+clean+"/"+(example?" as in "+example:""));
 }
+/* ---------- Kokoro neural voice for custom / unrecorded passages ----------
+   Lazy: nothing downloads until a passage without pre-recorded audio is
+   played. The kokoro-js library loads from the jsDelivr CDN and the
+   q8 Kokoro-82M model (~92 MB) from Hugging Face on first use; the browser
+   caches both (Transformers.js Cache API), so later plays start offline.
+   Voice bf_emma matches the sample readings. Generation runs in a Blob
+   module worker so synthesis does not freeze the page; if the worker, CDN
+   or model fails for any reason, the guarded browser-voice fallback is
+   offered instead — custom passages never end up silent. */
+var KOKORO_CDN="https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js";
+var KOKORO_MODEL="onnx-community/Kokoro-82M-v1.0-ONNX";
+var KOKORO_VOICE="bf_emma";
+var kokoro={worker:null,ready:false,loading:false,seq:0,pending:{},
+  cache:{},failed:false};
+function kokoroStatus(msg,pct){
+  setTtsStatus(msg);
+  var bar=document.getElementById("ttsbar");
+  if(bar&&pct!=null&&isFinite(pct)){
+    var wrap=document.createElement("div");wrap.className="kokoro-prog";
+    var fill=document.createElement("i");
+    fill.style.width=Math.max(2,Math.min(100,Math.round(pct)))+"%";
+    wrap.appendChild(fill);bar.appendChild(wrap);
+  }
+}
+function kokoroWorkerCode(){
+  return "import { KokoroTTS } from "+JSON.stringify(KOKORO_CDN)+";\n"
+    +"let loading=null;\n"
+    +"async function ensure(){\n"
+    +"  if(!loading){\n"
+    +"    const device=(typeof navigator!=='undefined'&&navigator.gpu)?'webgpu':'wasm';\n"
+    +"    loading=KokoroTTS.from_pretrained("+JSON.stringify(KOKORO_MODEL)+",{\n"
+    +"      dtype:device==='webgpu'?'q8f16':'q8',device:device,\n"
+    +"      progress_callback:function(p){postMessage({type:'progress',progress:p})}\n"
+    +"    }).catch(async function(err){\n"
+    +"      if(device!=='webgpu')throw err;\n"
+    +"      postMessage({type:'progress',progress:{status:'WebGPU failed, retrying on WASM'}});\n"
+    +"      return KokoroTTS.from_pretrained("+JSON.stringify(KOKORO_MODEL)+",{\n"
+    +"        dtype:'q8',device:'wasm',\n"
+    +"        progress_callback:function(p){postMessage({type:'progress',progress:p})}});\n"
+    +"    });\n"
+    +"  }\n"
+    +"  return loading;\n"
+    +"}\n"
+    +"onmessage=async function(e){\n"
+    +"  const d=e.data||{};\n"
+    +"  try{\n"
+    +"    const tts=await ensure();\n"
+    +"    if(d.type==='warmup'){postMessage({type:'ready',id:d.id});return}\n"
+    +"    const audio=await tts.generate(d.text,{voice:d.voice||'bf_emma',speed:d.speed||1});\n"
+    +"    const blob=audio.toBlob();\n"
+    +"    postMessage({type:'audio',id:d.id,blob:blob});\n"
+    +"  }catch(err){\n"
+    +"    loading=null;\n"
+    +"    postMessage({type:'error',id:d.id,message:String((err&&err.message)||err)});\n"
+    +"  }\n"
+    +"};\n";
+}
+function kokoroEnsureWorker(){
+  if(kokoro.worker)return kokoro.worker;
+  var blob=new Blob([kokoroWorkerCode()],{type:"text/javascript"});
+  var url=URL.createObjectURL(blob);
+  var worker=new Worker(url,{type:"module"});
+  kokoro.worker=worker;
+  worker.onmessage=function(e){
+    var d=e.data||{};
+    if(d.type==="progress"){
+      var p=d.progress||{};
+      var pct=(p.total&&p.loaded!=null)?(100*p.loaded/p.total)
+        :(p.progress!=null?p.progress:null);
+      var label=p.status==="download"||p.status==="progress"
+        ?"Downloading Kokoro voice (bf_emma) once — it is cached after this"
+        :(p.status||"Loading Kokoro voice");
+      if(p.file)label+=" · "+String(p.file).split("/").pop();
+      kokoroStatus(label+(pct!=null?" · "+Math.round(pct)+"%":""),pct);
+      return;
+    }
+    var pending=kokoro.pending[d.id];
+    if(d.type==="ready"){kokoro.ready=true;kokoro.loading=false}
+    if(!pending)return;
+    delete kokoro.pending[d.id];
+    if(d.type==="audio")pending.resolve(d.blob);
+    else if(d.type==="ready")pending.resolve(null);
+    else pending.reject(new Error(d.message||"Kokoro failed"));
+  };
+  worker.onerror=function(err){
+    kokoro.failed=true;kokoro.loading=false;
+    Object.keys(kokoro.pending).forEach(function(id){
+      kokoro.pending[id].reject(new Error(
+        "Kokoro worker failed: "+((err&&err.message)||"CDN or model blocked")));
+      delete kokoro.pending[id];
+    });
+    try{worker.terminate()}catch(e){}
+    if(kokoro.worker===worker)kokoro.worker=null;
+    kokoro.ready=false;
+  };
+  return worker;
+}
+function kokoroGenerate(text,speed){
+  var key=KOKORO_VOICE+"|"+(speed||1)+"|"+text;
+  if(kokoro.cache[key])return Promise.resolve(kokoro.cache[key]);
+  return new Promise(function(resolve,reject){
+    var worker;
+    try{worker=kokoroEnsureWorker()}
+    catch(e){reject(e);return}
+    var id=++kokoro.seq;
+    kokoro.pending[id]={resolve:function(blob){
+        if(blob)kokoro.cache[key]=blob;
+        resolve(blob)},
+      reject:reject};
+    if(!kokoro.ready&&!kokoro.loading){
+      kokoro.loading=true;
+      kokoroStatus("Loading Kokoro neural voice (bf_emma) — first use downloads "
+        +"about 92 MB, then it is cached on this device…",2);
+    }
+    worker.postMessage({type:"generate",id:id,text:text,
+      voice:KOKORO_VOICE,speed:speed||1});
+  });
+}
+function kokoroCancel(){
+  /* Invalidate in-flight sentence chains. The worker keeps the cached model
+     warm; a clip that finishes late is ignored by the generation check. */
+  kokoro.seq++;
+}
+function kokoroSpeakSentences(sentences,opts){
+  opts=opts||{};
+  stopSpeak();
+  var generation=tts.generation;
+  var idx=opts.startIdx||0;
+  var speed=opts.slow?0.85:1;
+  function playNext(){
+    if(generation!==tts.generation)return;
+    if(idx>=sentences.length){
+      document.querySelectorAll(".sent.playing").forEach(function(el){
+        el.classList.remove("playing")});
+      setTtsStatus(opts.doneLabel||"Finished (Kokoro bf_emma).");
+      if(opts.onDone)opts.onDone();
+      return;
+    }
+    var current=idx;
+    document.querySelectorAll(".sent").forEach(function(el){
+      el.classList.toggle("playing",+el.dataset.sent===current)});
+    var sl=document.getElementById("sentlabel");
+    if(sl)sl.textContent="Sentence "+(current+1)+" of "+sentences.length;
+    kokoroStatus((opts.label||"Kokoro voice (bf_emma)")
+      +" · sentence "+(current+1)+" of "+sentences.length
+      +(kokoro.ready?"":" · loading voice…"),kokoro.ready?null:2);
+    kokoroGenerate(sentences[current],speed).then(function(blob){
+      if(generation!==tts.generation)return;
+      if(!blob)throw new Error("Kokoro returned no audio");
+      var url=URL.createObjectURL(blob);
+      var audio=new Audio(url);
+      audio.playbackRate=opts.rate||1;
+      try{audio.preservesPitch=true}catch(e){}
+      tts.audio=audio;tts.kind="kokoro";
+      audio.addEventListener("ended",function(){
+        URL.revokeObjectURL(url);
+        if(generation!==tts.generation)return;
+        idx++;
+        if(opts.single){
+          document.querySelectorAll(".sent.playing").forEach(function(el){
+            el.classList.remove("playing")});
+          setTtsStatus(opts.doneLabel||"Sentence finished (Kokoro bf_emma).");
+          if(opts.onDone)opts.onDone();
+          return;
+        }
+        playNext();
+      });
+      audio.addEventListener("error",function(){
+        URL.revokeObjectURL(url);
+        if(generation!==tts.generation)return;
+        kokoroFallback(sentences.join(" "),new Error("Kokoro audio could not play"));
+      });
+      var pp=audio.play();
+      if(pp&&pp.catch)pp.catch(function(){
+        if(generation===tts.generation)
+          kokoroFallback(sentences.join(" "),new Error("Playback was blocked"));
+      });
+    }).catch(function(err){
+      if(generation!==tts.generation)return;
+      kokoroFallback(sentences.join(" "),err);
+    });
+  }
+  playNext();
+  return true;
+}
+function kokoroFallback(text,err){
+  kokoro.failed=true;
+  setTtsStatus("The Kokoro neural voice could not load here ("
+    +String((err&&err.message)||err).slice(0,140)
+    +"). You can use the browser voice instead, or tap Hear again to retry Kokoro.",
+    true,text);
+}
+function kokoroSpeakPassage(p,slow){
+  var sentences=splitSentences(p.paragraphs.join(" "));
+  if(!sentences.length)return false;
+  return kokoroSpeakSentences(sentences,{slow:slow,
+    label:"Sample reading · Kokoro bf_emma",
+    doneLabel:"Finished. Tap Hear the passage to listen again, or record a reading below."});
+}
+function kokoroSpeakSentence(p,idx){
+  var sentences=splitSentences(p.paragraphs.join(" "));
+  idx=Math.max(0,Math.min(sentences.length-1,idx));
+  state.prefs.sentence=idx;savePrefs();
+  return kokoroSpeakSentences(sentences,{startIdx:idx,single:true,
+    label:"Sentence "+(idx+1)+" of "+sentences.length+" · Kokoro bf_emma",
+    doneLabel:"Sentence "+(idx+1)+" finished (Kokoro bf_emma)."});
+}
+
 /* ---------- recorder ---------- */
-var rec={status:"idle",error:"",secs:0,level:0,stream:null,recorder:null,chunks:[],timer:null,raf:0,ctx:null,startedAt:0,sr:null,segments:[],liveText:"",srError:"",wantSr:false,pendingScore:null,micNote:"",gumError:"",finalized:false,permState:"",ctxTitle:"",ctxText:"",ctxDisplay:"",devices:[],testStatus:"",levelHint:"",peakSeen:0};
+var rec={status:"idle",error:"",secs:0,level:0,stream:null,recorder:null,chunks:[],timer:null,raf:0,ctx:null,startedAt:0,sr:null,segments:[],liveText:"",srError:"",wantSr:false,pendingScore:null,micNote:"",gumError:"",finalized:false,permState:"",ctxTitle:"",ctxText:"",ctxDisplay:"",devices:[],testStatus:"",levelHint:"",peakSeen:0,highlightIdx:-1};
 function micSupported(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&typeof MediaRecorder!=="undefined")}
 function mimePick(){var cands=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/mpeg",""];
   for(var i=0;i<cands.length;i++){try{if(!cands[i]||MediaRecorder.isTypeSupported(cands[i]))return cands[i]}catch(e){}}return ""}
@@ -1319,6 +2104,7 @@ function startRecognition(){
       rec.liveText=(rec.segments.map(function(x){return x.text}).join(" ")+" "+interim).trim();
       var el=document.getElementById("livetext");
       if(el)el.textContent=rec.liveText||"Listening…";
+      if(typeof updateRecHighlight==="function")updateRecHighlight();
     };
     sr.onerror=function(e){
       if(e.error==="no-speech"||e.error==="aborted")return;
@@ -1340,6 +2126,7 @@ function startRecognition(){
 function stopRecognition(){rec.wantSr=false;if(rec.sr){try{rec.sr.stop()}catch(e){}}}
 function finalizeRec(blob){
   if(rec.finalized)return;rec.finalized=true;
+  document.body.classList.remove("is-recording");rec.highlightIdx=-1;
   stopTracks();clearInterval(rec.timer);cancelAnimationFrame(rec.raf);
   if(rec.ctx){try{rec.ctx.close()}catch(e){}rec.ctx=null}
   rec.status="idle";var secs=rec.secs;
@@ -1471,11 +2258,18 @@ function startRec(){
   }
   /* Phoneme scoring needs the recorded audio itself. Recognition runs only
      for the live "heard so far" display and a labelled fallback. */
+  stopSpeak();
   rec.status="recording";rec.secs=0;rec.startedAt=Date.now();rec.recorder=null;rec.chunks=[];
+  rec.highlightIdx=-1;
+  document.body.classList.add("is-recording");
   startRecognition();
   render();
+  var reading=document.getElementById("rec-reading");
+  if(reading)reading.scrollIntoView({block:"start",behavior:"smooth"});
+  updateRecHighlight();
   rec.timer=setInterval(function(){rec.secs=(Date.now()-rec.startedAt)/1000;
     var t=document.getElementById("rectime");if(t)t.textContent=fmtTime(rec.secs);
+    updateRecHighlight();
     if(rec.secs>=600)stopRec()},250);
   if(!micSupported()){
     rec.micNote="Microphone recording is not supported in this browser, so phoneme scoring has no audio to hear. Upload audio, or use the own-tab phoneme recorder.";
@@ -1536,7 +2330,8 @@ function startRec(){
 function stopTracks(){if(rec.stream){rec.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});rec.stream=null}}
 function stopRec(){
   if(rec.status!=="recording")return;
-  rec.status="stopping";stopRecognition();clearInterval(rec.timer);render();
+  rec.status="stopping";stopRecognition();clearInterval(rec.timer);
+  document.body.classList.remove("is-recording");render();
   if(rec.recorder&&rec.recorder.state!=="inactive"){
     try{rec.recorder.stop();return}catch(e){}
   }
@@ -1602,7 +2397,11 @@ function ownTabHtml(title,text,display){
     +'.wrap{max-width:820px;margin:0 auto;padding:22px 16px 48px}'
     +'h1{font-size:26px;margin:4px 0 6px}.sub{color:var(--mut);line-height:1.5;margin:0 0 16px}'
     +'.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:14px}'
-    +'.passage{font-family:Georgia,"Times New Roman",serif;font-size:20px;line-height:1.8;white-space:pre-wrap}'
+    +'.passage{font-family:Georgia,"Times New Roman",serif;font-size:24px;line-height:1.9;white-space:pre-wrap}'
+    +'.sent{border-radius:6px;padding:1px 2px}.sent.rec-current{background:var(--amberbg);box-shadow:0 0 0 3px var(--amberbg)}'
+    +'body.is-recording{padding-bottom:180px}.stickybar{position:sticky;bottom:12px;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.20)}'
+    +'body.is-recording .stickybar{position:fixed;left:12px;right:12px;bottom:12px;max-width:796px;margin:0 auto}'
+    +'.btn.rec-big{min-height:64px;font-size:19px;padding:16px 28px;flex:1;justify-content:center}.rectime{font-size:22px}'
     +'.btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:14px;padding:14px 22px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;min-height:52px;background:var(--coral);color:#fff}'
     +'.btn.ghost{background:var(--chip);color:var(--ink)}.btn:disabled{opacity:.55}'
     +'.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}'
@@ -1647,20 +2446,43 @@ function ownTabMain(){
     if(t)t.textContent=busy;if(b)b.style.width=Math.max(4,busyPct)+"%";
     if(!t)render();
   }
+  function sentencesOf(text){
+    var clean=String(text||"").replace(/\s+/g," ").trim();
+    return clean.match(/[^.!?…]+(?:[.!?…]+["”)]*)?\s*/g)||[clean];
+  }
+  function updateHighlight(){
+    if(!recording)return;
+    var sents=sentencesOf(D.text);
+    var counts=sents.map(function(x){return Math.max(1,x.split(/\s+/).filter(Boolean).length)});
+    var total=counts.reduce(function(a,b){return a+b},0);
+    var recognised=(live||"").split(/\s+/).filter(Boolean).length;
+    var read=recognised>=3?recognised:Math.floor(secs*130/60);
+    read=Math.max(0,Math.min(total-1,read));
+    var idx=0,acc=0;
+    while(idx<counts.length-1&&read>=acc+counts[idx]){acc+=counts[idx];idx++}
+    document.querySelectorAll("[data-rec-sent]").forEach(function(el){
+      el.classList.toggle("rec-current",+el.dataset.recSent===idx)});
+  }
   function render(){
     var report=lastReport;
+    document.body.classList.toggle("is-recording",recording);
+    var passageHtml=sentencesOf(D.display).map(function(sent,i){
+      return '<span class="sent" data-rec-sent="'+i+'">'+esc(sent.trim())+'</span>'}).join(" ");
     var h="<h1>"+esc(D.title)+"</h1>"
       +'<p class="sub">Phoneme recorder tab, opened fresh from SpeakUp. Tap Record, allow the microphone when Chrome asks, read the whole passage, then tap Stop. A DistilHuBERT model on this device scores every sound; audio is not uploaded. First score loads the embedded model pieces from SpeakUp (about 44 MB), then it stays ready in this tab.</p>'
-      +'<div class="card"><div class="passage">'+esc(D.display)+"</div></div>"
-      +'<div class="card"><div class="row">'
-      +(recording?'<button class="btn" id="rec">■ Stop recording</button><span class="rectime" id="t">'+fmt(secs)+"</span>"
-                 :'<button class="btn" id="rec" '+(busy?"disabled":"")+'>● Record</button>')
+      +'<div class="card"><div class="passage">'+passageHtml+"</div>"
+      +(recording?'<p class="note">Highlight follows recognised words when available, otherwise elapsed time at about 130 words per minute. It is a guide only — scoring uses the recording.</p>':"")
+      +'</div>'
+      +'<div class="card"><div class="stickybar"><div class="row">'
+      +(recording?'<button class="btn rec-big" id="rec">■ Stop recording</button><span class="rectime" id="t">'+fmt(secs)+"</span>"
+                 :'<button class="btn rec-big" id="rec" '+(busy?"disabled":"")+'>● Record</button>')
       +'<button class="btn ghost" id="prepare" '+(busy||recording?"disabled":"")+'>Prepare phoneme model</button>'
       +'<label class="btn ghost" for="upload" style="cursor:pointer">Upload audio</label>'
       +'<input id="upload" type="file" accept="audio/*" style="display:none">'
       +"</div>";
-    if(recording)h+='<div class="meter"><i id="meterfill"></i></div><p class="note">Level: <strong id="levelhint">Listening…</strong></p>'
-      +'<div class="detail"><strong>Heard so far</strong><p id="live" style="margin:4px 0">'
+    if(recording)h+='<div class="meter" role="meter" aria-label="Microphone level"><i id="meterfill"></i></div><p class="note">Level: <strong id="levelhint">Listening…</strong></p>';
+    h+="</div>";
+    if(recording)h+='<div class="detail"><strong>Heard so far</strong><p id="live" style="margin:4px 0">'
       +esc(live||"Listening…")+"</p></div>";
     if(busy)h+='<p class="note" id="busytxt">'+esc(busy)+'</p><div class="bar"><i id="busybar" style="width:'
       +Math.max(4,busyPct)+'%"></i></div>';
@@ -1747,7 +2569,8 @@ function wordDetail(w){
           if(res.isFinal){if(res[0].transcript.trim())segs.push(res[0].transcript.trim())}
           else interim+=res[0].transcript}
         live=(segs.join(" ")+" "+interim).trim();
-        var el=document.getElementById("live");if(el)el.textContent=live||"Listening…"};
+        var el=document.getElementById("live");if(el)el.textContent=live||"Listening…";
+        updateHighlight()};
       sr.onerror=function(){};
       sr.onend=function(){if(wantSr&&recording){try{sr.start()}catch(e){}}};
       sr.start();
@@ -1761,7 +2584,9 @@ function wordDetail(w){
     }
     recording=true;secs=0;started=Date.now();render();
     timer=setInterval(function(){secs=(Date.now()-started)/1000;
-      var t=document.getElementById("t");if(t)t.textContent=fmt(secs);if(secs>=600)stop()},250);
+      var t=document.getElementById("t");if(t)t.textContent=fmt(secs);
+      updateHighlight();if(secs>=600)stop()},250);
+    updateHighlight();
     startRecognition();
     var mic=D.mic||{},a={echoCancellation:mic.echo!==false,noiseSuppression:mic.noise!==false,
       autoGainControl:mic.agc!==false,channelCount:1};
@@ -1896,6 +2721,16 @@ window.addEventListener("message",function(e){
   }
   function num(v){v=Math.round(+v);return isFinite(v)?Math.max(0,Math.min(100,v)):0}
   var title=String(d.title||"Own-tab reading").slice(0,120);
+  if(d.kind==="diagnostic"&&state.diag){
+    var step=DIAGNOSTIC_STEPS[state.diag.step];
+    state.diag.results.push({level:step.level,title:step.title,
+      overall:num(d.overall),accuracy:num(d.accuracy),fluency:num(d.fluency),
+      completeness:num(d.completeness),
+      problemWords:(Array.isArray(d.problemWords)?d.problemWords:[]).slice(0,12),
+      soundScores:(Array.isArray(d.soundScores)?d.soundScores:[]).slice(0,12)});
+    advanceDiagnostic();
+    return;
+  }
   if(d.passageId)state.readIds[d.passageId]=true;
   state.sessions.push({title:title,kind:d.kind==="drill"?"drill":"passage",overall:num(d.overall),
     accuracy:num(d.accuracy),fluency:num(d.fluency),completeness:num(d.completeness),
@@ -1911,23 +2746,72 @@ window.addEventListener("message",function(e){
   render();
 });
 
+function recSentences(){
+  return splitSentences(rec.ctxText||"");
+}
+function recReadingHtml(){
+  if(rec.status!=="recording"&&rec.status!=="stopping")return "";
+  var sents=recSentences();
+  var body=sents.length
+    ?sents.map(function(s,i){
+        return '<span class="sent" data-rec-sent="'+i+'">'+esc(s)+'</span>'})
+        .join(" ")
+    :esc(rec.ctxDisplay||rec.ctxText||"");
+  var follow=srCtor()
+    ?"Highlight follows the words the browser recognises, or elapsed time if recognition is unavailable."
+    :"Highlight is approximate, based on elapsed time at about 130 words per minute.";
+  return '<div class="rec-reading" id="rec-reading"><h3>Read this aloud</h3>'
+    +'<div class="passage">'+body+'</div>'
+    +'<p class="small">'+follow+' It is only a guide — your score comes from the recording itself.</p></div>';
+}
+function updateRecHighlight(){
+  if(rec.status!=="recording")return;
+  var sents=recSentences();if(!sents.length)return;
+  var counts=sents.map(function(s){
+    return Math.max(1,s.split(/\s+/).filter(Boolean).length)});
+  var total=counts.reduce(function(a,b){return a+b},0);
+  var recognised=(rec.liveText||"").split(/\s+/).filter(Boolean).length;
+  var wordsRead=recognised>=3?recognised:Math.floor(rec.secs*130/60);
+  wordsRead=Math.max(0,Math.min(total-1,wordsRead));
+  var idx=0,acc=0;
+  while(idx<counts.length-1&&wordsRead>=acc+counts[idx]){
+    acc+=counts[idx];idx++}
+  if(idx===rec.highlightIdx)return;
+  rec.highlightIdx=idx;
+  document.querySelectorAll("[data-rec-sent]").forEach(function(el){
+    el.classList.toggle("rec-current",+el.dataset.recSent===idx)});
+  document.querySelectorAll("#passage .sent").forEach(function(el){
+    el.classList.toggle("rec-current",+el.dataset.sent===idx)});
+  var cur=document.querySelector('[data-rec-sent="'+idx+'"]');
+  if(cur)cur.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
 function recorderHtml(analyseLabel){
-  var h='<div class="row">';
-  if(rec.status==="recording")h+='<button class="btn coral" id="recbtn"><span class="rec-dot"></span> Stop recording</button><span class="rectime" id="rectime">0:00</span>';
-  else if(rec.status==="stopping")h+='<button class="btn coral" id="recbtn" disabled>Scoring…</button>';
-  else if(rec.status==="requesting")h+='<button class="btn coral" id="recbtn" disabled>Waiting for the microphone…</button>';
-  else h+='<button class="btn coral" id="recbtn">● Record</button>';
+  var h=recReadingHtml();
+  h+='<div class="sticky-recbar" id="sticky-recbar"><div class="row">';
+  if(rec.status==="recording")
+    h+='<button class="btn coral rec-big" id="recbtn" type="button"><span class="rec-dot"></span> ■ Stop recording</button>'
+      +'<span class="rectime" id="rectime">'+fmtTime(rec.secs)+'</span>';
+  else if(rec.status==="stopping")
+    h+='<button class="btn coral rec-big" id="recbtn" type="button" disabled>Scoring…</button>';
+  else if(rec.status==="requesting")
+    h+='<button class="btn coral rec-big" id="recbtn" type="button" disabled>Waiting for the microphone…</button>';
+  else
+    h+='<button class="btn coral rec-big" id="recbtn" type="button">● Record</button>';
   if(rec.status!=="recording"&&rec.status!=="stopping")
-    h+='<button class="btn ghost" id="owntab">↗ Optional fallback: recorder in its own tab</button>';
+    h+='<button class="btn ghost" id="owntab" type="button">↗ Optional fallback: recorder in its own tab</button>';
+  h+='</div>';
+  if(rec.status==="recording"){
+    h+='<div class="meter" role="meter" aria-label="Microphone level"><i id="meterfill"></i></div>'
+      +'<p class="small" style="margin:2px 0">Speak now — the bar should move with your voice. '
+      +'<strong id="levelhint">'+esc(rec.levelHint||"Listening…")+'</strong></p>';
+  }
   h+='</div>';
   h+=micSettingsHtml();
   h+='<p class="note">True phoneme scoring runs on this device from the recording itself. The first score loads the embedded phoneme model from this page (about 44 MB in small pieces, then kept ready for this visit) — use Wi-Fi the first time. Record works right here on this page — no other tab needed. The own-tab recorder is only an optional fallback if the microphone prompt never appears.</p>';
   if(state.ownTabUrl)
     h+='<div class="row"><a class="btn" href="'+state.ownTabUrl+'" target="_blank" rel="noopener">Tap to open the recorder tab</a></div>';
   if(rec.status==="recording"){
-    h+='<div class="meter" aria-hidden="true"><i id="meterfill"></i></div>'
-      +'<p class="small">Speak now — the bar should move with your voice. <strong id="levelhint">Listening…</strong> Tap Stop when you finish.</p>'
-      +'<div class="warn" '+(rec.micNote?'':'hidden')+'><span id="micnote">'+esc(rec.micNote)+'</span></div>'
+    h+='<div class="warn" '+(rec.micNote?'':'hidden')+'><span id="micnote">'+esc(rec.micNote)+'</span></div>'
       +'<div class="detail"><strong>Heard so far</strong><p id="livetext" style="margin:4px 0">'+esc(rec.liveText||"Listening…")+'</p></div>';
   }
   if(rec.srError)h+='<div class="err" role="alert" id="srerror">'+esc(rec.srError)+'</div>';
@@ -1939,7 +2823,7 @@ function recorderHtml(analyseLabel){
     +'</div>'
     +'<p class="note">On a phone this opens the device recorder; on a computer it opens a file picker. Uploaded audio gets the same phoneme scoring as a live recording, on this device.</p>'
     +'<p class="small" id="micdiag">'+esc(micDiagText())+'</p>'
-    +'<div class="row"><button class="btn ghost" id="prepare" '+(state.busy?'disabled':'')+'>Prepare phoneme model (first score)</button></div>';
+    +'<div class="row"><button class="btn ghost" id="prepare" type="button" '+(state.busy?'disabled':'')+'>Prepare phoneme model (first score)</button></div>';
   if(state.audioUrl){
     h+='<div class="recwrap"><strong>'+esc(state.audioName)+'</strong>'
       +'<canvas class="wave" id="ownwave" aria-label="Waveform of your recording"></canvas>'
@@ -1952,9 +2836,8 @@ function recorderHtml(analyseLabel){
         +'<button class="btn" id="ab-both" type="button">A then B</button></div>'
         +'<canvas class="wave" id="samplewave" aria-label="Waveform of the sample reading"></canvas>'
         +'<p class="small">Top waveform: you. Bottom: sample. Compare where the strong beats and pauses fall.</p>';
-    h+='<div class="row"><button class="btn" id="analyse" '+(state.busy?"disabled":"")+'>'+esc(analyseLabel)+'</button>'
-      +'<button class="btn ghost" id="prepare" '+(state.busy?"disabled":"")+'>Prepare phoneme model</button>'
-      +'<button class="btn ghost" id="clearaudio">Discard</button></div></div>';
+    h+='<div class="row"><button class="btn" id="analyse" type="button" '+(state.busy?"disabled":"")+'>'+esc(analyseLabel)+'</button>'
+      +'<button class="btn ghost" id="clearaudio" type="button">Discard</button></div></div>';
   }
   if(state.error)h+='<div class="err" role="alert">'+esc(state.error)+'</div>';
   if(state.busy)h+='<div id="busy"><p class="note" id="busytxt">'+esc(state.busy)+'</p><div class="bar"><i id="busybar" style="width:4%"></i></div></div>';
@@ -1987,15 +2870,18 @@ function wireRecorder(onAnalyse,ctx){
   if(sw&&state.passage&&PASSAGE_AUDIO[state.passage.id])
     drawWaveform(sw,audioAssetUrl(PASSAGE_AUDIO[state.passage.id].file));
   function playMine(){var a=document.getElementById("own-audio");
-    if(a){stopSpeak();a.currentTime=0;a.play().catch(function(){})}}
+    if(a){if(audioDedupe("mine|"+state.audioUrl))return;
+      stopSpeak();a.currentTime=0;var pp=a.play();if(pp&&pp.catch)pp.catch(function(){})}}
   var abS=document.getElementById("ab-sample"),abM=document.getElementById("ab-mine"),abB=document.getElementById("ab-both");
   if(abS)abS.onclick=function(){if(state.passage)speakPassage(state.passage,false)};
   if(abM)abM.onclick=playMine;
   if(abB)abB.onclick=function(){
     var p=state.passage,meta=p&&PASSAGE_AUDIO[p.id];if(!meta)return;
+    var abGeneration=null;
     playAudioFile(meta.file,{kind:"passage",rate:state.prefs.speed,timings:meta.sentences,
       label:"A · sample, then B · you",fallbackText:p.paragraphs.join(" "),
-      onDone:function(){setTimeout(playMine,500)}});
+      onDone:function(){var g=tts.generation;
+        setTimeout(function(){if(g===tts.generation)playMine()},500)}});
   };
 }
 function setBusy(txt,pct){state.busy=txt;var t=document.getElementById("busytxt"),b=document.getElementById("busybar");
@@ -2023,6 +2909,11 @@ function preparePhoneme(){
 }
 function finishReport(report,title,kind,passageId,done){
   state.report=report;state.busy="";
+  if(kind==="diagnostic"){
+    saveProgress();render();
+    if(done)done(report);
+    return;
+  }
   if(passageId)state.readIds[passageId]=true;
   state.sessions.push({title:title,kind:kind||"passage",overall:report.overall,accuracy:report.accuracy,
     fluency:report.fluency,completeness:report.completeness,when:new Date().toISOString(),
@@ -2076,7 +2967,8 @@ var ICONS={
 var TABS=[["home","Passages"],["practice","Practice"],["words","Words"],["progress","Progress"]];
 function renderTabs(){
   tabsEl.innerHTML=TABS.map(function(t){
-    var on=state.view===t[0]||(t[0]==="home"&&state.view==="read");
+    var on=state.view===t[0]||(t[0]==="home"&&state.view==="read")
+      ||(t[0]==="progress"&&state.view==="diagnostic");
     return '<button data-tab="'+t[0]+'" class="'+(on?"on":"")+'" aria-label="'+t[1]+'">'+ICONS[t[0]]+t[1]+'</button>'}).join("");
   tabsEl.querySelectorAll("button").forEach(function(b){b.onclick=function(){
     if(rec.status==="recording")stopRec();
@@ -2100,7 +2992,7 @@ function recommendations(){
     return ["a2-moon","a2-bees","b1-trees"].map(findPassage).filter(Boolean)
       .map(function(p){return{p:p,why:"A good starting mix of levels and topics"}});
   }
-  var a=avg(), target=a<55?"A2":a<70?"B1":a<85?"B2":"C1";
+  var a=avg(), target=state.diagResult?state.diagResult.cefr:(a<55?"A2":a<70?"B1":a<85?"B2":"C1");
   var problems={};state.sessions.forEach(function(s){(s.problemWords||[]).forEach(function(w){problems[w]=1})});
   var weak=weakestSounds()[0];
   var scored=unread.map(function(p){
@@ -2120,13 +3012,14 @@ function recommendations(){
 /* ---------- home ---------- */
 function passageCard(p,why){
   var w=E.passageWords(p);
-  var tags='<span class="tag lvl">'+p.level+'</span>'
+  var tags='<span class="tag lvl" title="'+esc(p.levelReason||("Level "+p.level))+'">'+p.level+'</span>'
     +'<span class="tag">'+esc(p.category)+'</span>';
   if(p.source)tags+='<span class="tag">'+esc(p.source)+(p.date?' · '+esc(p.date):'')+'</span>';
   tags+='<span class="tag">'+w+' words · ~'+E.estMinutes(p)+' min</span>'
     +(state.readIds[p.id]?'<span class="tag done">✓ read</span>':'');
   return '<button class="pcard" data-p="'+esc(p.id)+'"><h3>'+esc(p.title)+'</h3><p>'+esc(p.paragraphs[0])+'</p>'
     +'<div class="meta">'+tags+'</div>'
+    +(p.levelReason?'<div class="levelreason">'+esc(p.levelReason)+'</div>':'')
     +(why?'<div class="why">'+esc(why)+'</div>':'')+'</button>';
 }
 function home(){
@@ -2142,6 +3035,14 @@ function home(){
   var h='<h1>SpeakUp <span class="live">Live</span></h1>'
     +'<p class="sub">Read a passage aloud. Get word-by-word feedback — including words people understand but that are not quite accurate yet.</p>';
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
+  h+=accountHtml();
+  h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic test</h2>'
+    +'<p class="note">Read A2 → B1 → B2 → C1 passages plus minimal pairs. '
+    +'Get an estimated CEFR level, your weakest sounds, and recommended passages — '
+    +'saved to '+esc(state.accountName)+'\'s progress.'
+    +(state.diagResult?' Last result: <strong>'+esc(state.diagResult.cefr)+'</strong>.':'')
+    +'</p><div class="row"><button class="btn" id="diag-open" type="button">'
+    +(state.diagResult?'Retake diagnostic':'Start diagnostic')+'</button></div></div>';
   h+='<div class="hero"><h2>How it works</h2><p>Pick a passage, record or upload your reading, and a DistilHuBERT phoneme model on this device hears the actual sounds — think vs sink, sheep vs ship — then scores every phoneme. First score loads the embedded model from this page (about 44 MB in pieces); audio is not uploaded. Record works right here; own-tab is only an optional fallback.</p>'
     +'<div class="stats"><div class="stat"><b>'+allPassages().length+'</b><span>passages</span></div>'
     +'<div class="stat"><b>'+state.sessions.length+'</b><span>readings done</span></div>'
@@ -2176,7 +3077,10 @@ function home(){
   h+='<div class="grid">'+list.map(function(p){return passageCard(p)}).join("")+'</div>';
   if(!list.length)h+='<div class="empty">No passages match. Try clearing the search or filters.</div>';
   app.innerHTML=h;
-  document.getElementById("q").oninput=function(e){state.q=e.target.value;var pos=e.target.selectionStart;home();
+  wireAccount();
+  var diagOpen=document.getElementById("diag-open");
+  if(diagOpen)diagOpen.onclick=startDiagnostic;
+  document.getElementById("q").oninput=function(e){state.q=e.target.value;var pos=e.target.selectionStart;render();
     var q=document.getElementById("q");q.focus();try{q.setSelectionRange(pos,pos)}catch(err){}};
   app.querySelectorAll("#levels button").forEach(function(b){b.onclick=function(){state.level=b.dataset.l;render()}});
   app.querySelectorAll("#cats button").forEach(function(b){b.onclick=function(){state.cat=b.dataset.c;render()}});
@@ -2192,7 +3096,8 @@ function home(){
     var paras=text.split(/\n\s*\n/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean);
     var p={id:"custom-"+Date.now(),title:title,level:"B1",category:"Custom",
       source:url?"Imported by you":"Written by you",date:new Date().toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"}),
-      url:url||"",note:"Your custom passage.",paragraphs:paras};
+      url:url||"",note:"Your custom passage. Hear it in the Kokoro bf_emma neural voice — the voice downloads once (about 92 MB) and is then cached on this device.",paragraphs:paras};
+    applyReadability(p);
     E.PASSAGES.unshift(p);saveProgress();openPassage(p);
   };
 }
@@ -2216,9 +3121,10 @@ function passageHtml(p){
 function read(){
   var p=state.passage;if(!p){state.view="home";return home()}
   var h='<button class="back" id="back">← All passages</button>'
-    +'<h1 style="font-size:25px">'+esc(p.title)+'</h1><div class="meta" style="margin:0 0 14px"><span class="tag lvl">'+p.level+'</span>'
+    +'<h1 style="font-size:25px">'+esc(p.title)+'</h1><div class="meta" style="margin:0 0 6px"><span class="tag lvl" title="'+esc(p.levelReason||"")+'">'+p.level+'</span>'
     +'<span class="tag">'+esc(p.category)+'</span><span class="tag">'+E.passageWords(p)+' words</span>'
     +(p.source?'<span class="tag">'+esc(p.source)+(p.date?' · '+esc(p.date):'')+'</span>':'')+'</div>'
+    +(p.levelReason?'<p class="levelreason" style="margin:0 0 10px">'+esc(p.levelReason)+'</p>':'')
     +(p.note?'<p class="note">'+esc(p.note)+(p.url?' <a href="'+esc(p.url)+'" target="_blank" rel="noopener">Read original ↗</a>':'')+'</p>':'')
     +'<div class="card"><div class="passage" id="passage">'+passageHtml(p)+'</div>'
     +'<p class="note">Tap any word to hear it and see how it should sound.</p><div id="wordbox"></div></div>'
@@ -2294,7 +3200,7 @@ function soundKeyFor(score){
   for(var i=0;i<keys.length;i++)if(E.SOUND_INFO[keys[i]].label===score.label)return keys[i];
   return null;
 }
-function queueDone(){try{return JSON.parse(localStorage.getItem("speakupQueueDone")||"{}")}catch(e){return{}}}
+function queueDone(){return state.queueDone||{}}
 function practiceQueueHtml(scores,title){
   var q=(scores||[]).slice().sort(function(a,b){return a.score-b.score})
     .filter(function(x){return soundKeyFor(x)}).slice(0,5);
@@ -2323,7 +3229,7 @@ function wirePracticeQueue(){
   app.querySelectorAll("[data-queue-done]").forEach(function(b){
     b.onclick=function(){var d=queueDone(),k=b.dataset.queueDone,today=new Date().toDateString();
       if(d[k]===today)delete d[k];else d[k]=today;
-      try{localStorage.setItem("speakupQueueDone",JSON.stringify(d))}catch(e){}
+      state.queueDone=d;saveProgress();
       render()}});
 }
 function reportHtml(r){
@@ -2380,7 +3286,9 @@ function wordDetail(w){
   var mine=document.getElementById("wd-mine");
   if(mine)mine.onclick=function(){playMyWord(w)};
   var ab=document.getElementById("wd-ab");
-  if(ab)ab.onclick=function(){speakWord(w.expected,false);setTimeout(function(){playMyWord(w)},1300)};
+  if(ab)ab.onclick=function(){speakWord(w.expected,false);
+    var g=tts.generation;
+    setTimeout(function(){if(g===tts.generation)playMyWord(w)},1300)};
   document.getElementById("wd-slow").onclick=function(){speakWord(w.expected,true)};
   var ms=document.getElementById("wd-mine-slow");if(ms)ms.onclick=function(){playMyWord(w,0.65)};
   box.querySelectorAll("[data-sound]").forEach(function(b){b.onclick=function(){speakSound(b.dataset.sound)}});
@@ -2520,7 +3428,7 @@ function words(){
     +'</div>';
   if(!list.length)h+='<div class="empty">No words match the search.</div>';
   app.innerHTML=h;
-  document.getElementById("wq").oninput=function(e){state.wordQ=e.target.value;var pos=e.target.selectionStart;words();
+  document.getElementById("wq").oninput=function(e){state.wordQ=e.target.value;var pos=e.target.selectionStart;render();
     var q=document.getElementById("wq");q.focus();try{q.setSelectionRange(pos,pos)}catch(err){}};
   document.getElementById("addword").onclick=function(){
     var w=document.getElementById("newword").value.trim().toLowerCase().replace(/[^a-z'-]/g,"");
@@ -2534,11 +3442,29 @@ function words(){
 
 /* ---------- progress ---------- */
 function progress(){
-  var h='<h1>Progress</h1><p class="sub">Your saved history on this device — attempts, trend and weakest sounds.</p>';
+  var h='<h1>Progress</h1><p class="sub">'+esc(state.accountName)+'\'s saved history on this device — attempts, trend, diagnostic level and weakest sounds. Device-local only, not cloud.</p>';
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
+  h+=accountHtml();
+  h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic level</h2>'
+    +(state.diagResult
+      ?'<p class="note">Estimated CEFR <strong style="font-size:22px">'+esc(state.diagResult.cefr)+'</strong>'
+        +(state.diagResult.nextLevel?' · working towards '+esc(state.diagResult.nextLevel):'')
+        +' · '+esc(new Date(state.diagResult.when).toLocaleString())
+        +'<br>A2 '+(state.diagResult.levelScores.A2!=null?state.diagResult.levelScores.A2:'—')
+        +' · B1 '+(state.diagResult.levelScores.B1!=null?state.diagResult.levelScores.B1:'—')
+        +' · B2 '+(state.diagResult.levelScores.B2!=null?state.diagResult.levelScores.B2:'—')
+        +' · C1 '+(state.diagResult.levelScores.C1!=null?state.diagResult.levelScores.C1:'—')
+        +' · pairs '+(state.diagResult.pairScore!=null?state.diagResult.pairScore:'—')+'</p>'
+        +((state.diagResult.weakestSounds||[]).length
+          ?'<p class="note">Weakest: '+state.diagResult.weakestSounds.map(function(w){return esc(w.label)+' ('+w.score+')'}).join(' · ')+'</p>':'')
+      :'<p class="note">No diagnostic yet. Five short readings estimate your CEFR level and weakest sounds.</p>')
+    +'<div class="row"><button class="btn" id="diag-open" type="button">'
+    +(state.diagResult?'Retake diagnostic':'Start diagnostic')+'</button></div></div>';
   if(!state.sessions.length){
     h+='<div class="card empty">No readings yet.<br><br><button class="btn" id="go">Choose a passage</button></div>';
-    app.innerHTML=h;document.getElementById("go").onclick=function(){state.view="home";render()};return;
+    app.innerHTML=h;wireAccount();
+    var d0=document.getElementById("diag-open");if(d0)d0.onclick=startDiagnostic;
+    document.getElementById("go").onclick=function(){state.view="home";render()};return;
   }
   var best=Math.max.apply(null,state.sessions.map(function(s){return s.overall}));
   h+='<div class="hero"><div class="stats" style="margin-top:0">'
@@ -2567,8 +3493,250 @@ if(state.sessions.length>=2){var half=Math.floor(state.sessions.length/2);
         +((s.problemWords&&s.problemWords.length)?' · practise: '+s.problemWords.slice(0,5).map(esc).join(", "):'')
         +'</small></span><strong>'+s.overall+'</strong></div>'}).join("")+'</div>';
   app.innerHTML=h;
+  wireAccount();
+  var diagOpen2=document.getElementById("diag-open");
+  if(diagOpen2)diagOpen2.onclick=startDiagnostic;
   var gp=document.getElementById("go-practice");
   if(gp)gp.onclick=function(){state.view="practice";render();window.scrollTo(0,0)};
+}
+
+/* ---------- diagnostic test ----------
+   Read one passage at each level A2 → B1 → B2 → C1, then a minimal-pair
+   list. Every step is phoneme-scored from the recording (same engine as
+   normal readings). The CEFR estimate, weakest sounds and recommended
+   passages are saved into the current profile's progress. */
+var DIAGNOSTIC_STEPS=[
+  {kind:"passage",level:"A2",passageId:"a2-cat",title:"A2 passage"},
+  {kind:"passage",level:"B1",passageId:"b1-trees",title:"B1 passage"},
+  {kind:"passage",level:"B2",passageId:"b2-ocean",title:"B2 passage"},
+  {kind:"passage",level:"C1",passageId:"c1-language",title:"C1 passage"},
+  {kind:"pairs",level:"Pairs",title:"Minimal pairs",
+   text:"think sink sheep ship very wary right light feel fill three tree mouth mouse",
+   display:"Read each pair slowly, making the two words sound different:\n\n"
+     +"think — sink\nsheep — ship\nvery — wary\nright — light\n"
+     +"feel — fill\nthree — tree\nmouth — mouse"}
+];
+function diagnosticStepData(step){
+  if(step.kind==="pairs")
+    return {title:"Diagnostic · minimal pairs",text:step.text,
+      display:step.display,passage:null};
+  var p=findPassage(step.passageId);
+  if(!p)return {title:"Diagnostic · "+step.level,text:"",display:"",passage:null};
+  return {title:"Diagnostic · "+step.level+" · "+p.title,
+    text:p.paragraphs.join(" "),display:p.paragraphs.join("\n\n"),passage:p};
+}
+function assignCefr(levelScores,pairScore){
+  /* Transparent progression rule: each level earns credit
+     clamp((score-55)/30) — 55 or below earns nothing at that level,
+     85+ earns full credit. Total credit maps to A2 (<0.8), B1 (<1.8),
+     B2 (<2.8) or C1, nudged by the minimal-pair score, so a level is
+     only assigned when the passages up to it are handled solidly.
+     It is an estimate for choosing practice material, not an exam result. */
+  var levels=["A2","B1","B2","C1"],credit=0,detail={};
+  levels.forEach(function(l){
+    var s=levelScores&&levelScores[l]!=null?levelScores[l]:null;
+    var c=s==null?0:Math.max(0,Math.min(1,(s-55)/30));
+    detail[l]={score:s,credit:Math.round(c*100)/100};
+    credit+=c;
+  });
+  if(pairScore!=null)credit+=pairScore>=75?0.25:(pairScore<45?-0.25:0);
+  credit=Math.max(0,Math.min(4,credit));
+  var idx=credit<0.8?0:credit<1.8?1:credit<2.8?2:3;
+  return {cefr:levels[idx],credit:Math.round(credit*100)/100,detail:detail,
+    nextLevel:idx<3?levels[idx+1]:null};
+}
+function diagnosticRecommendations(cefr,problemWords,weakKeys){
+  var target=cefr;
+  var problems={};
+  (problemWords||[]).forEach(function(w){problems[String(w).toLowerCase()]=1});
+  var scored=allPassages().filter(function(p){
+      return p.category!=="Custom"&&!state.readIds[p.id]})
+    .map(function(p){
+      var text=p.paragraphs.join(" ").toLowerCase(),score=0,reasons=[];
+      if(p.level===target){score+=4;reasons.push(target+" level, matched to your diagnostic")}
+      else if(LEVEL_ORDER.indexOf(p.level)===LEVEL_ORDER.indexOf(target)+1){
+        score+=1;reasons.push("one level up, for stretch")}
+      var hits=Object.keys(problems).filter(function(w){
+        return text.indexOf(w)>=0});
+      if(hits.length){score+=hits.length*2;
+        reasons.push("contains practise words: "+hits.slice(0,3).join(", "))}
+      (weakKeys||[]).forEach(function(k){
+        var info=E.SOUND_INFO[k];
+        if(info&&info.drillWords.some(function(w){return text.indexOf(w)>=0})){
+          score+=2;reasons.push("practises "+info.label)}});
+      if(!reasons.length)reasons.push("unread "+p.level+" passage");
+      return {p:p,score:score,why:"Why this: "+reasons.join(" · ")};
+    }).sort(function(a,b){return b.score-a.score});
+  return scored.slice(0,3);
+}
+function startDiagnostic(){
+  state.diag={step:0,results:[],startedAt:new Date().toISOString()};
+  state.diagResult=null;state.report=null;state.error="";
+  clearAudio();state.view="diagnostic";render();window.scrollTo(0,0);
+}
+function finishDiagnostic(){
+  var diag=state.diag||{results:[]};
+  var levelScores={},pairScore=null,problemWords=[],soundAgg={};
+  diag.results.forEach(function(r){
+    if(r.level==="Pairs")pairScore=r.overall;
+    else if(r.level)levelScores[r.level]=r.overall;
+    (r.problemWords||[]).forEach(function(w){
+      if(problemWords.indexOf(w)<0)problemWords.push(w)});
+    (r.soundScores||[]).forEach(function(s){
+      if(!soundAgg[s.label])soundAgg[s.label]={label:s.label,key:s.key||"",
+        weak:0,attempts:0};
+      soundAgg[s.label].weak+=s.weak;soundAgg[s.label].attempts+=s.attempts;
+      if(s.key)soundAgg[s.label].key=s.key;
+    });
+  });
+  var weakest=Object.keys(soundAgg).map(function(k){
+      var a=soundAgg[k];
+      a.score=a.attempts?Math.round(100*(1-a.weak/a.attempts)):100;return a})
+    .filter(function(a){return a.attempts>=2})
+    .sort(function(a,b){return a.score-b.score}).slice(0,5);
+  var assigned=assignCefr(levelScores,pairScore);
+  var recs=diagnosticRecommendations(assigned.cefr,problemWords,
+    weakest.map(function(w){return w.key}).filter(Boolean));
+  var result={when:new Date().toISOString(),account:state.accountName,
+    cefr:assigned.cefr,credit:assigned.credit,nextLevel:assigned.nextLevel,
+    levelScores:levelScores,pairScore:pairScore,
+    steps:diag.results.map(function(r){
+      return {level:r.level,title:r.title,overall:r.overall,
+        accuracy:r.accuracy,fluency:r.fluency,completeness:r.completeness,
+        skipped:!!r.skipped}}),
+    weakestSounds:weakest,problemWords:problemWords.slice(0,12),
+    recommended:recs.map(function(r){return r.p.id})};
+  state.diagnostics.push(result);
+  state.diagResult=result;
+  state.diag=null;
+  problemWords.slice(0,12).forEach(addWord);
+  saveProgress();
+  state.notice="Diagnostic saved to "+state.accountName
+    +"'s progress: estimated CEFR "+result.cefr+".";
+  render();window.scrollTo(0,0);
+}
+function diagnosticHtml(){
+  var h='<button class="back" id="diag-back">← Passages</button>'
+    +'<h1>Diagnostic test</h1>'
+    +'<p class="sub">Read a short passage at each level — A2, B1, B2, then C1 — '
+    +'and a list of minimal pairs. Each reading is phoneme-scored on this device. '
+    +'At the end you get an estimated CEFR level (A2–C1), your weakest sounds, '
+    +'and passages to practise next. The result is saved to '
+    +esc(state.accountName)+'\'s progress on this device.</p>';
+  if(state.diagResult&&!state.diag){
+    var r=state.diagResult;
+    h+='<div class="card"><div class="row" style="align-items:flex-start">'
+      +'<div><div class="cefr-big">'+esc(r.cefr)+'</div>'
+      +'<p class="note" style="margin:4px 0">Estimated CEFR level'
+      +(r.nextLevel?" · working towards "+esc(r.nextLevel):"")
+      +'<br>'+esc(new Date(r.when).toLocaleString())
+      +' · saved for '+esc(r.account||state.accountName)+'</p></div>'
+      +'<div style="flex:1;min-width:220px">'
+      +(r.steps||[]).map(function(s){
+        return '<div class="soundrow"><span>'+esc(s.level)+' · '+esc(s.title)
+          +'</span><strong>'+(s.skipped?"skipped":s.overall)+'</strong></div>'}).join("")
+      +'</div></div>';
+    if(r.weakestSounds&&r.weakestSounds.length)
+      h+='<h3>Weakest sounds</h3>'+r.weakestSounds.map(function(w){
+        return '<div class="soundrow"><span>'+esc(w.label)+'</span><strong>'
+          +w.score+' · '+w.weak+'/'+w.attempts+' weak</strong></div>'}).join("");
+    if(r.problemWords&&r.problemWords.length)
+      h+='<p class="note">Words added to Words: '
+        +r.problemWords.map(esc).join(", ")+'</p>';
+    h+='<p class="note">This is a practice estimate from five short readings, '
+      +'not an official exam level. Retake it after a few weeks of practice.</p>'
+      +'<div class="row"><button class="btn" id="diag-again" type="button">Retake diagnostic</button>'
+      +'<button class="btn ghost" id="diag-progress" type="button">See progress</button></div></div>';
+    var recs=diagnosticRecommendations(r.cefr,r.problemWords||[],
+      (r.weakestSounds||[]).map(function(w){return w.key}).filter(Boolean));
+    if(recs.length)h+='<h2 class="sec">Recommended passages for '+esc(r.cefr)
+      +'</h2><div class="grid">'
+      +recs.map(function(x){return passageCard(x.p,x.why)}).join("")+'</div>';
+    return h;
+  }
+  if(!state.diag){
+    h+='<div class="card"><p class="note">Five short readings, about five minutes. '
+      +'Find a quiet place, hold the microphone close, and read each text once at a natural pace — '
+      +'do not worry if the later passages feel hard; that is how the level is found.</p>'
+      +'<div class="row"><button class="btn coral rec-big" id="diag-start" type="button">Start diagnostic</button></div></div>';
+    return h;
+  }
+  var step=DIAGNOSTIC_STEPS[state.diag.step];
+  var data=diagnosticStepData(step);
+  h+='<div class="diag-steps">'+DIAGNOSTIC_STEPS.map(function(s,i){
+      var cls=i<state.diag.step?"done":(i===state.diag.step?"on":"");
+      return '<span class="'+cls+'">'+(i+1)+'. '+esc(s.level)+'</span>'}).join("")
+    +'</div>';
+  if(state.diag.results.length)
+    h+='<p class="small">So far: '+state.diag.results.map(function(x){
+      return esc(x.level)+" "+(x.skipped?"skipped":x.overall)}).join(" · ")+'</p>';
+  h+='<div class="card"><h2 class="sec" style="margin-top:0">Step '
+    +(state.diag.step+1)+' of '+DIAGNOSTIC_STEPS.length+' · '+esc(step.title)
+    +'</h2><div class="passage" id="passage">'
+    +(data.passage?passageHtml(data.passage)
+      :esc(data.display).replace(/\n/g,"<br>"))
+    +'</div>'
+    +(data.passage?'<div class="row" style="margin-top:10px">'
+      +'<button class="btn ghost" id="diag-listen" type="button">▶ Hear it first</button></div>':"")
+    +'<h2 class="sec">Record your reading</h2>'
+    +recorderHtml("Score this step")
+    +'<div class="row" style="margin-top:12px">'
+    +'<button class="btn ghost" id="diag-skip" type="button">Skip this step</button></div>'
+    +'</div>';
+  if(state.report)h+=reportHtml(state.report);
+  return h;
+}
+function diagnostic(){
+  app.innerHTML=diagnosticHtml();
+  var back=document.getElementById("diag-back");
+  if(back)back.onclick=function(){
+    if(rec.status==="recording")stopRec();
+    state.view="home";render();window.scrollTo(0,0)};
+  var start=document.getElementById("diag-start");
+  if(start)start.onclick=startDiagnostic;
+  var again=document.getElementById("diag-again");
+  if(again)again.onclick=startDiagnostic;
+  var prog=document.getElementById("diag-progress");
+  if(prog)prog.onclick=function(){state.view="progress";render();window.scrollTo(0,0)};
+  app.querySelectorAll("[data-p]").forEach(function(b){
+    b.onclick=function(){var p=findPassage(b.dataset.p);if(p)openPassage(p)}});
+  if(!state.diag)return;
+  var step=DIAGNOSTIC_STEPS[state.diag.step];
+  var data=diagnosticStepData(step);
+  var listen=document.getElementById("diag-listen");
+  if(listen&&data.passage)listen.onclick=function(){
+    speakPassage(data.passage,false)};
+  var skip=document.getElementById("diag-skip");
+  if(skip)skip.onclick=function(){
+    rec.pendingScore=null;rec.finalized=true;
+    if(rec.status==="recording")stopRec();
+    rec.status="idle";document.body.classList.remove("is-recording");
+    state.diag.results.push({level:step.level,title:step.title,overall:0,
+      accuracy:0,fluency:0,completeness:0,skipped:true,
+      problemWords:[],soundScores:[]});
+    advanceDiagnostic();
+  };
+  wireRecorder(function(){
+    scoreAgainst(data.text,data.title,"diagnostic",
+      data.passage?data.passage.id:null,function(report){
+        state.diag.results.push({level:step.level,title:step.title,
+          overall:report.overall,accuracy:report.accuracy,
+          fluency:report.fluency,completeness:report.completeness,
+          problemWords:(report.problemWords||[]).slice(0,12),
+          soundScores:(report.soundScores||[]).map(function(s){
+            return {key:s.key||"",label:s.label,score:s.score,
+              weak:s.weak,attempts:s.attempts}})});
+        advanceDiagnostic();
+      });
+  },{title:data.title,text:data.text,display:data.display,
+     kind:"diagnostic",passageId:data.passage?data.passage.id:null});
+  wireReport();
+}
+function advanceDiagnostic(){
+  state.report=null;clearAudio();state.error="";
+  if(state.diag.step+1>=DIAGNOSTIC_STEPS.length){finishDiagnostic();return}
+  state.diag.step++;
+  render();window.scrollTo(0,0);
 }
 
 /* ---------- router ---------- */
@@ -2578,9 +3746,56 @@ function render(){
   else if(state.view==="practice")practice();
   else if(state.view==="words")words();
   else if(state.view==="progress")progress();
+  else if(state.view==="diagnostic")diagnostic();
   else home();
   if(state.notice&&state.view!=="home"&&state.view!=="progress")state.notice="";
 }
+
+/* Instant visual feedback on every tap, and brief disable of audio buttons
+   while playback starts so double-taps cannot queue repeats. A different
+   button still works immediately and cancels the previous clip. */
+document.addEventListener("pointerdown",function(e){
+  var el=e.target.closest?e.target.closest("button,.phrases span,.passage .w"):null;
+  if(!el||el.disabled)return;
+  el.classList.add("pressed");
+  setTimeout(function(){el.classList.remove("pressed")},180);
+},true);
+document.addEventListener("click",function(e){
+  var el=e.target.closest?e.target.closest("button"):null;
+  if(!el||el.disabled)return;
+  var audioIds=["listen","stop","sentprev","sentrepeat","sentnext","wb-hear",
+    "wb-slow","wd-hear","wd-mine","wd-ab","wd-slow","wd-mine-slow",
+    "ab-sample","ab-mine","ab-both","hear-drill","pair-hear","quiz-hear",
+    "diag-listen"];
+  var isAudio=audioIds.indexOf(el.id)>=0||el.hasAttribute("data-say")
+    ||el.hasAttribute("data-pair-say")||el.hasAttribute("data-hear")
+    ||el.hasAttribute("data-wi");
+  if(!isAudio)return;
+  el.classList.add("audio-playing");
+  el.setAttribute("aria-busy","true");
+  var wasDisabled=el.disabled;
+  el.disabled=true;
+  setTimeout(function(){
+    el.disabled=wasDisabled;
+    el.removeAttribute("aria-busy");
+    el.classList.remove("audio-playing");
+  },450);
+});
+/* Small, documented surface for automated checks of this page. */
+window.__SPEAKUP__={state:state,tts:tts,rec:rec,
+  levelChanges:LEVEL_CHANGES,computeReadability:computeReadability,
+  createAccount:createAccount,loginAccount:loginAccount,
+  exportAccountJson:exportAccountJson,importAccountJson:importAccountJson,
+  switchAccount:switchAccount,loadAccounts:loadAccounts,
+  assignCefr:assignCefr,diagnosticSteps:DIAGNOSTIC_STEPS,
+  startDiagnostic:startDiagnostic,finishDiagnostic:finishDiagnostic,
+  kokoro:{voice:KOKORO_VOICE,model:KOKORO_MODEL,cdn:KOKORO_CDN,state:kokoro},
+  speakWord:speakWord,stopSpeak:stopSpeak,playAudioFile:playAudioFile,
+  render:render,saveProgress:saveProgress,openPassage:openPassage,
+  updateRecHighlight:updateRecHighlight,findPassage:findPassage,
+  recorderHtml:recorderHtml,accountHtml:accountHtml,
+  passages:function(){return E.PASSAGES}};
+
 /* Restore the selected view from the fragment. */
 (function(){
   try{
@@ -2593,7 +3808,7 @@ function render(){
       var p=findPassage(params.passage);
       if(p){state.passage=p;state.view="read";return}
     }
-    if(params.view&&["home","practice","words","progress"].indexOf(params.view)>=0){
+    if(params.view&&["home","practice","words","progress","diagnostic"].indexOf(params.view)>=0){
       state.view=params.view;
       if(params.sound)state.drillSound=params.sound;
     }
