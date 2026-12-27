@@ -644,8 +644,8 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
         status:band==="accurate"?"correct":band==="amber"?"misread":"missed",band:band,
         score:wordScore,confidence:null,competitor:null,ipa:"/"+word.ipa+"/",risks:[],
         phoneme:worst?worst.ipa:null,phonemes:phones,diagnosis:diagnosis,stressOk:stressOk,
-        startMs:phones.length?Math.round(((chunk.offsetSec||0)*1000)+phones[0].startMs):null,
-        endMs:phones.length?Math.round(((chunk.offsetSec||0)*1000)+phones[phones.length-1].endMs):null})})});
+        startMs:phones.length?phones[0].startMs:null,
+        endMs:phones.length?phones[phones.length-1].endMs:null})})});
   var utt=uttSums.map(function(v){return uttWeight?v/uttWeight:0});
   var phoneMean100=phoneTotal?phoneScoreSum/phoneTotal/2*100:0;
   var wordMean=words.length?words.reduce(function(n,w){return n+w.score},0)/words.length:0;
