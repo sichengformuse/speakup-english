@@ -187,6 +187,20 @@ body.is-recording .sticky-recbar{position:fixed;left:12px;right:12px;bottom:calc
 .kokoro-prog{height:10px;background:var(--chip);border-radius:999px;overflow:hidden;margin:8px 0 2px}
 .kokoro-prog i{display:block;height:100%;background:var(--teal2);border-radius:999px;transition:width .25s}
 .zhcap{display:block;color:var(--mut);font-size:.82em;line-height:1.5;margin:2px 0 8px;font-family:system-ui,sans-serif}.zhtitle{color:var(--mut);font-size:16px;margin:-2px 0 8px}.toggle-row{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.toggle-row input{width:26px;height:26px;flex:0 0 auto}.vocab-q{padding:12px 0;border-bottom:1px solid var(--line)}.vocab-q .row{margin-top:8px}.vocab-opt.on{background:var(--teal);color:#fff}.secbtn.on{background:var(--teal);color:#fff}
+
+/* --- Scenes (VR-style roleplay, isolated) --- */
+.scene-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.scene-card{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:16px;text-align:left;cursor:pointer;font:inherit;color:var(--ink);min-height:110px}
+.scene-card .emo{font-size:34px}.scene-card b{display:block;font-size:17px;margin:6px 0 3px}
+.vr{position:relative;height:340px;border-radius:22px;overflow:hidden;border:1px solid var(--line);cursor:grab;touch-action:none;user-select:none;margin:12px 0}
+.vr:active{cursor:grabbing}
+.vr-world{position:absolute;inset:-40px -220px;background-size:220px 220px;will-change:transform}
+.vr-hud{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(10,25,30,.82);color:#fff;border-radius:16px;padding:14px 16px;backdrop-filter:blur(4px)}
+.vr-hud .who{font-weight:800;color:#ffd98a}.vr-hud .line{font-size:20px;line-height:1.45;margin:4px 0}
+.vr-hud .zhcap{color:#cfe8e2}
+.vr-badge{position:absolute;top:12px;left:12px;background:rgba(10,25,30,.75);color:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:700}
+.choice{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;min-height:52px}
+.choice.on{border-color:var(--teal);background:var(--chip);font-weight:700}
 </style>
 </head>
 <body>
@@ -910,7 +924,7 @@ var tts=AudioEngine;
 var AUDIO_LOCK_SELECTOR="#listen,#sentprev,#sentrepeat,#sentnext,#wb-hear,"
   +"#wb-slow,#wd-hear,#wd-mine,#wd-ab,#wd-slow,#wd-mine-slow,#ab-sample,"
   +"#ab-mine,#ab-both,#hear-drill,#pair-hear,#pair-start,#pair-next,"
-  +"#quiz-hear,#diag-listen,#drill-hear,#drill-hear-slow,#drill-pair-a,"
+  +"#scene-npc,#scene-line-hear,#quiz-hear,#diag-listen,#drill-hear,#drill-hear-slow,#drill-pair-a,"
   +"#drill-pair-b,[data-say],[data-pair-say],[data-hear],[data-sound]";
 function refreshAudioLocks(){
   try{
@@ -2817,9 +2831,10 @@ var ICONS={
  practice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
  words:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h14v16H5zM9 8h6M9 12h6"/></svg>',
  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>',
+ scenes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4l-3-3-3 3H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="11.5" r="1" fill="currentColor"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor"/></svg>',
  progress:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
 };
-var TABS=[["home","Passages"],["practice","Practice"],["words","Words"],["progress","Progress"],["settings","Settings"]];
+var TABS=[["home","Passages"],["scenes","Scenes"],["practice","Practice"],["words","Words"],["progress","Progress"],["settings","Settings"]];
 function renderTabs(){
   tabsEl.innerHTML=TABS.map(function(t){
     var on=state.view===t[0]||(t[0]==="home"&&state.view==="read")
@@ -3844,6 +3859,206 @@ function settings(){
   cloudBtn("cloud-out",function(){return SpeakUpSync.signOut()
     .then(function(){return "Signed out of cloud."})});
 }
+
+/* ---------- Scenes: VR-style roleplay (isolated) ----------
+   Self-contained: own state (state.scene), own render/wire, reuses only
+   the shared single-voice AudioEngine (speak/killAudio), the shared
+   recorder (recorderHtml/wireRecorder) and scoreAgainst for phoneme
+   scoring. No other tab's code is touched. WebXR is feature-detected;
+   without a headset it is a drag-look 360-style CSS scene. */
+var SCENES=[
+ {id:"cafe",emo:"☕",title:"At the café",zh:"在咖啡馆",level:"A2",npc:"Barista",
+  bg:"linear-gradient(180deg,#f7d9a8 0 45%,#b5763f 45% 62%,#7a4a26 62%),repeating-linear-gradient(90deg,transparent 0 90px,rgba(255,255,255,.25) 90px 96px)",
+  turns:[
+   {npc:"Good morning! What would you like to drink today?",zh:"早上好！你今天想喝什么？",
+    choices:[{t:"Could I have a hot chocolate, please?",zh:"请给我一杯热巧克力，好吗？"},
+             {t:"I would like a cup of tea with milk.",zh:"我想要一杯加奶的茶。"}]},
+   {npc:"Of course. Would you like anything to eat with that?",zh:"当然。你想配点吃的吗？",
+    choices:[{t:"Yes, a cheese sandwich, please.",zh:"好的，请给我一个奶酪三明治。"},
+             {t:"No thank you, that is all for now.",zh:"不用了，谢谢，暂时就这些。"}]},
+   {npc:"That will be six dollars. Cash or card?",zh:"一共六元。现金还是刷卡？",
+    choices:[{t:"By card, please. Thank you very much.",zh:"刷卡，谢谢你。"},
+             {t:"Here is ten dollars. Keep the change.",zh:"这是十元，不用找了。"}]}]},
+ {id:"school",emo:"🎒",title:"At school",zh:"在学校",level:"A2",npc:"Teacher",
+  bg:"linear-gradient(180deg,#bfe3c8 0 45%,#5f9e72 45% 62%,#3d6b4c 62%),repeating-linear-gradient(90deg,transparent 0 90px,rgba(255,255,255,.25) 90px 96px)",
+  turns:[
+   {npc:"You are a little late today. Is everything all right?",zh:"你今天有点迟到。一切都好吗？",
+    choices:[{t:"Sorry, my bus was late this morning.",zh:"对不起，我今早的巴士晚了。"},
+             {t:"I am fine, thank you. I overslept a little.",zh:"我没事，谢谢。我睡过头了一点。"}]},
+   {npc:"Please take out your homework. Did you finish it?",zh:"请拿出你的作业。你做完了吗？",
+    choices:[{t:"Yes, I finished it last night.",zh:"是的，我昨晚做完了。"},
+             {t:"I finished most of it, but question three was hard.",zh:"我做完了大部分，但第三题很难。"}]},
+   {npc:"Good. Who would like to read the first answer?",zh:"很好。谁想读第一个答案？",
+    choices:[{t:"I would like to try, please.",zh:"我想试一试。"},
+             {t:"Can I read the second answer instead?",zh:"我可以读第二个答案吗？"}]}]},
+ {id:"shop",emo:"🛍️",title:"In a shop",zh:"在商店",level:"B1",npc:"Shop assistant",
+  bg:"linear-gradient(180deg,#f3c6d3 0 45%,#c96f8f 45% 62%,#8a435e 62%),repeating-linear-gradient(90deg,transparent 0 90px,rgba(255,255,255,.25) 90px 96px)",
+  turns:[
+   {npc:"Hello, can I help you find anything?",zh:"你好，需要我帮你找什么吗？",
+    choices:[{t:"Yes, I am looking for a birthday present for my sister.",zh:"是的，我在给我姐姐找生日礼物。"},
+             {t:"I am just looking around, thank you.",zh:"我只是随便看看，谢谢。"}]},
+   {npc:"How about this scarf? It comes in three colours.",zh:"这条围巾怎么样？它有三种颜色。",
+    choices:[{t:"It looks nice. How much does it cost?",zh:"看起来不错。多少钱？"},
+             {t:"Do you have anything a little cheaper?",zh:"有便宜一点的吗？"}]},
+   {npc:"It is twenty dollars, and gift wrapping is free.",zh:"二十元，而且免费包装。",
+    choices:[{t:"Great, I will take the blue one, please.",zh:"太好了，我要蓝色的。"},
+             {t:"Let me think about it and come back later.",zh:"让我考虑一下，稍后再来。"}]}]},
+ {id:"airport",emo:"✈️",title:"At the airport",zh:"在机场",level:"B1",npc:"Check-in staff",
+  bg:"linear-gradient(180deg,#bcd9f7 0 45%,#6fa3d8 45% 62%,#41648f 62%),repeating-linear-gradient(90deg,transparent 0 90px,rgba(255,255,255,.3) 90px 96px)",
+  turns:[
+   {npc:"Good afternoon. May I see your passport, please?",zh:"下午好。请出示你的护照，好吗？",
+    choices:[{t:"Of course, here it is.",zh:"当然，给你。"},
+             {t:"Just a moment, it is in my bag.",zh:"稍等一下，它在我的包里。"}]},
+   {npc:"Are you checking in any bags today?",zh:"你今天有要托运的行李吗？",
+    choices:[{t:"Yes, one suitcase, please.",zh:"是的，一个行李箱。"},
+             {t:"No, I only have hand luggage.",zh:"没有，我只有手提行李。"}]},
+   {npc:"Your flight boards at gate twelve at three o'clock.",zh:"你的航班三点在十二号登机口登机。",
+    choices:[{t:"Thank you. Where is gate twelve, please?",zh:"谢谢。十二号登机口在哪里？"},
+             {t:"Perfect, I have plenty of time. Thank you.",zh:"太好了，我时间很充裕。谢谢。"}]}]},
+ {id:"interview",emo:"💼",title:"Job interview",zh:"面试",level:"B2",npc:"Interviewer",
+  bg:"linear-gradient(180deg,#d8d3f0 0 45%,#8d84c4 45% 62%,#554d85 62%),repeating-linear-gradient(90deg,transparent 0 90px,rgba(255,255,255,.25) 90px 96px)",
+  turns:[
+   {npc:"Thanks for coming in. Tell me a little about yourself.",zh:"感谢你来。请简单介绍一下你自己。",
+    choices:[{t:"I am a student who enjoys working with people and solving problems.",zh:"我是一名喜欢与人合作、解决问题的学生。"},
+             {t:"I have two years of experience helping customers in a busy shop.",zh:"我有两年在繁忙商店帮助顾客的经验。"}]},
+   {npc:"What would you say is your greatest strength?",zh:"你认为你最大的优势是什么？",
+    choices:[{t:"I stay calm under pressure and I learn new things quickly.",zh:"我在压力下保持冷静，学习新事物很快。"},
+             {t:"I am organised, and I always finish what I start.",zh:"我很有条理，总是完成我开始的事情。"}]},
+   {npc:"Do you have any questions for us?",zh:"你有什么问题想问我们吗？",
+    choices:[{t:"Yes, what training do new staff receive?",zh:"有，新员工会接受什么培训？"},
+             {t:"When will you let candidates know the result?",zh:"你们什么时候通知候选人结果？"}]}]}
+];
+function sceneState(){
+  if(!state.scene)state.scene={id:null,turn:0,choice:0,scores:{},done:false,yaw:0,pitch:0,xr:null};
+  return state.scene;
+}
+function findScene(id){return SCENES.filter(function(x){return x.id===id})[0]||null}
+function scenes(){
+  var sc=sceneState(),s=findScene(sc.id);
+  var h='<h1>Scenes 🎬</h1><p class="sub">Step into everyday situations. '
+    +'Listen to the other person, choose your line, then say it aloud for '
+    +'phoneme scoring. Drag to look around — or enter VR if your headset '
+    +'supports it.</p>';
+  if(state.error)h+='<div class="err" role="alert">'+esc(state.error)+'</div>';
+  if(!s){
+    h+='<div class="scene-grid">'+SCENES.map(function(x){
+      return '<button class="scene-card" data-scene="'+x.id+'" type="button">'
+        +'<span class="emo">'+x.emo+'</span><b>'+esc(x.title)+'</b>'
+        +'<span class="small">'+x.level+' · with the '+esc(x.npc.toLowerCase())
+        +(state.prefs.zhCaptions?' · <span lang="zh-CN">'+esc(x.zh)+'</span>':'')
+        +'</span></button>'}).join("")+'</div>'
+      +'<p class="note">Movie-clip style scenes are coming later — these are '
+      +'original everyday scenarios, so there are no copyright issues.</p>';
+    app.innerHTML=h;
+    app.querySelectorAll("[data-scene]").forEach(function(b){
+      b.onclick=function(){state.scene={id:b.dataset.scene,turn:0,choice:0,
+        scores:{},done:false,yaw:0,pitch:0,xr:null};
+        clearAudio();state.report=null;render();window.scrollTo(0,0)}});
+    return;
+  }
+  var turn=s.turns[Math.min(sc.turn,s.turns.length-1)];
+  var line=turn.choices[sc.choice]||turn.choices[0];
+  var scored=sc.scores[sc.turn];
+  h+='<div class="row"><button class="btn ghost" id="scene-back" type="button">← All scenes</button>'
+    +'<span class="tag lvl">'+s.level+'</span><span class="tag">Turn '
+    +(Math.min(sc.turn+1,s.turns.length))+' of '+s.turns.length+'</span></div>'
+    +'<div class="vr" id="vr" aria-label="Drag to look around the scene">'
+    +'<div class="vr-world" id="vr-world" style="background:'+s.bg+'"></div>'
+    +'<div class="vr-badge">'+s.emo+' '+esc(s.title)+' · drag to look around</div>'
+    +'<div class="vr-hud"><span class="who">'+esc(s.npc)+':</span>'
+    +'<p class="line">'+esc(turn.npc)+'</p>'
+    +(state.prefs.zhCaptions?'<span class="zhcap" lang="zh-CN">'+esc(turn.zh)+'</span>':'')
+    +'</div></div>'
+    +'<div class="row"><button class="btn" id="scene-npc" type="button">▶ Hear '
+    +esc(s.npc.toLowerCase())+'</button>'
+    +'<button class="btn ghost" id="scene-vr" type="button" hidden>🥽 Enter VR</button></div>'
+    +'<h2 class="sec">Your line — choose, then say it</h2>'
+    +turn.choices.map(function(c,i){
+      return '<button class="choice'+(i===sc.choice?" on":"")+'" data-choice="'+i
+        +'" type="button">'+esc(c.t)
+        +(state.prefs.zhCaptions?'<span class="zhcap" lang="zh-CN">'+esc(c.zh)+'</span>':'')
+        +'</button>'}).join("")
+    +'<div class="row"><button class="btn ghost" id="scene-line-hear" type="button">▶ Hear my line</button></div>';
+  if(scored!=null)
+    h+='<div class="ok" role="status">Line score: <strong>'+scored
+      +'/100</strong> — say it again to improve, or continue.</div>';
+  h+=recorderHtml("Score my line",true);
+  if(state.report&&state.report.words)
+    h+='<div class="card"><h2 class="sec" style="margin-top:0">Your line: '
+      +state.report.overall+'/100</h2><p class="note">'
+      +state.report.words.map(function(w){
+        return esc(w.word)+' '+w.score}).join(" · ")
+      +'</p></div>';
+  var last=sc.turn>=s.turns.length-1;
+  h+='<div class="row" style="margin-top:14px">'
+    +(last?'<button class="btn" id="scene-finish" type="button">Finish scene ✓</button>'
+          :'<button class="btn" id="scene-next" type="button">Next turn →</button>')
+    +'</div>';
+  if(sc.done){
+    var vals=Object.keys(sc.scores).map(function(k){return sc.scores[k]});
+    var avgS=vals.length?Math.round(vals.reduce(function(a,b){return a+b},0)/vals.length):null;
+    h+='<div class="ok" role="status">🎉 Scene complete!'
+      +(avgS!=null?' Average line score: <strong>'+avgS+'/100</strong>.':'')
+      +' Pick another scene above.</div>';
+  }
+  app.innerHTML=h;
+  document.getElementById("scene-back").onclick=function(){
+    if(rec.status==="recording")stopRec();stopSpeak();
+    state.scene=null;clearAudio();state.report=null;render()};
+  document.getElementById("scene-npc").onclick=function(){
+    speak(turn.npc,{label:s.npc})};
+  document.getElementById("scene-line-hear").onclick=function(){
+    speak(line.t,{label:"Your line"})};
+  app.querySelectorAll("[data-choice]").forEach(function(b){
+    b.onclick=function(){sc.choice=+b.dataset.choice;clearAudio();
+      state.report=null;render()}});
+  var nx=document.getElementById("scene-next");
+  if(nx)nx.onclick=function(){sc.turn++;sc.choice=0;clearAudio();
+    state.report=null;render();window.scrollTo(0,0)};
+  var fin=document.getElementById("scene-finish");
+  if(fin)fin.onclick=function(){sc.done=true;render();window.scrollTo(0,0)};
+  /* drag-look (pointer events; isolated listeners on the scene box) */
+  var vr=document.getElementById("vr"),world=document.getElementById("vr-world");
+  function applyLook(){
+    world.style.transform="translate("+(-sc.yaw)+"px,"+(-sc.pitch)+"px) scale(1.15)"}
+  applyLook();
+  var drag=null;
+  vr.addEventListener("pointerdown",function(e){
+    drag={x:e.clientX,y:e.clientY,yaw:sc.yaw,pitch:sc.pitch};
+    try{vr.setPointerCapture(e.pointerId)}catch(err){}});
+  vr.addEventListener("pointermove",function(e){
+    if(!drag)return;
+    sc.yaw=Math.max(-180,Math.min(180,drag.yaw-(e.clientX-drag.x)));
+    sc.pitch=Math.max(-40,Math.min(40,drag.pitch-(e.clientY-drag.y)*0.5));
+    applyLook()});
+  ["pointerup","pointercancel"].forEach(function(ev){
+    vr.addEventListener(ev,function(){drag=null})});
+  /* WebXR: only offer when a headset session is actually supported.
+     The scene is DOM/CSS, so entering VR presents an immersive session
+     shell; dialogue/scoring stay on this page. Never throws. */
+  var vrBtn=document.getElementById("scene-vr");
+  try{
+    if(navigator.xr&&navigator.xr.isSessionSupported){
+      navigator.xr.isSessionSupported("immersive-vr").then(function(ok){
+        if(ok&&document.body.contains(vrBtn))vrBtn.hidden=false;
+      }).catch(function(){});
+      vrBtn.onclick=function(){
+        navigator.xr.requestSession("immersive-vr",
+          {optionalFeatures:["local-floor"]}).then(function(session){
+            sc.xr=session;
+            session.addEventListener("end",function(){sc.xr=null});
+          }).catch(function(){
+            state.error="VR could not start here — drag-look still works.";
+            render()});
+      };
+    }
+  }catch(e){}
+  wireRecorder(function(){
+    scoreAgainst(line.t,s.title+" — turn "+(sc.turn+1),"scene",null,
+      function(report){sc.scores[sc.turn]=report.overall;render()});
+  },{title:s.title,text:line.t,display:line.t,kind:"scene"});
+}
+
 /* ---------- router ---------- */
 function render(){
   renderTabs();
@@ -3853,6 +4068,7 @@ function render(){
   else if(state.view==="progress")progress();
   else if(state.view==="diagnostic")diagnostic();
   else if(state.view==="settings")settings();
+  else if(state.view==="scenes")scenes();
   else home();
   refreshAudioLocks();
   if(state.notice&&state.view!=="home"&&state.view!=="progress")state.notice="";
@@ -3903,7 +4119,7 @@ window.__SPEAKUP__={state:state,tts:tts,AudioEngine:AudioEngine,stopSpeak:stopSp
       var p=findPassage(params.passage);
       if(p){state.passage=p;state.view="read";return}
     }
-    if(params.view&&["home","practice","words","progress","diagnostic","settings"].indexOf(params.view)>=0){
+    if(params.view&&["home","scenes","practice","words","progress","diagnostic","settings"].indexOf(params.view)>=0){
       state.view=params.view;
       if(params.sound)state.drillSound=params.sound;
     }
