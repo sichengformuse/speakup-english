@@ -4,7 +4,7 @@ English pronunciation practice: read a passage, hear sample reading, record or u
 
 Live site: https://sichengformuse.github.io/speakup-english/
 
-Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`, phoneme model pieces in `assets/phoneme/` load lazily on first score.
+Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`; the phoneme engine (`assets/phoneme/engine.js`), word map (`assets/audio/words-map.json`) and 44 MB model pieces load lazily only on Record/Score, then are cached by the service worker (`sw.js`) for instant repeat visits.
 
 ## Profiles, diagnostic and voices
 
@@ -13,9 +13,14 @@ Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`, ph
   separate in this browser's localStorage. They are not cloud accounts and
   do not sync. PINs are stored only as salted SHA-256 hashes. Profiles can
   be exported/imported as JSON files (no PIN included).
-- **Diagnostic test:** A2 → B1 → B2 → C1 passages plus minimal pairs, each
+- **Diagnostic test:** about 2 minutes — short B1 excerpt, short B2 excerpt
+  (skipped adaptively if B1 is very weak), then 6 sound words, each
   phoneme-scored, giving an estimated CEFR level, weakest sounds and
   recommended passages, saved to the current profile.
+- **Drills:** one word at a time — hear it, record it, instant phoneme
+  feedback, next. All playback goes through one global audio engine, so
+  voices can never overlap; audio buttons lock until playback ends and a
+  Stop button is always shown while anything plays.
 - **Custom passages:** heard in the Kokoro `bf_emma` neural voice, generated
   in the browser. The kokoro-js library and q8 model (~92 MB) download
   lazily from CDN/Hugging Face on first use and are then cached by the
