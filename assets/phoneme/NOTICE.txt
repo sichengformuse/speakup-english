@@ -1,0 +1,13 @@
+SpeakUp phoneme scoring components
+
+- OpenGOP DistilHuBERT selective-int8 encoder and Mini-GOPT scorer:
+  Apache License 2.0. See LICENSE-OpenGOP.txt and NOTICE-OpenGOP.txt.
+  SpeakUp stores convolution and scorer weights in FP16 inside the ONNX
+  graphs and casts them back to FP32 at runtime; no retraining was done.
+  The model files are gzip-compressed, base85-encoded and split into
+  chunk-*.js classic-script assets so they load only when scoring is used.
+- DistilHuBERT backbone (ntu-spml/distilhubert): Apache License 2.0.
+- CMU Pronouncing Dictionary subset: BSD-2-Clause. See CMUDICT_LICENSE.txt.
+- ONNX Runtime Web 1.31.1 runtime and WASM glue: MIT License.
+  ort.js and ort-glue.js are modified for classic-script, single-threaded,
+  no-dynamic-import loading; original licence headers are retained.
