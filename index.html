@@ -849,7 +849,7 @@ var SOUND_AUDIO={"file":"assets/audio/sounds-v3.m4a","duration":77.608,"segments
 var AudioEngine={audio:null,seq:0,generation:0,status:"",segmentEnd:null,
   kind:"",timer:0,currentSentence:-1,loopToken:0,lastAudioKey:"",
   lastAudioAt:0,playing:false,currentKey:"",currentPromise:null,
-  timers:{},intervals:{},nextTimerId:1,sourceNode:null,gainNode:null,
+  timers:{},intervals:{},nextTimerId:1,sourceNode:null,gainNode:null,bufferSource:null,
   finishCurrent:null,label:""};
 var tts=AudioEngine;
 var AUDIO_LOCK_SELECTOR="#listen,#sentprev,#sentrepeat,#sentnext,#wb-hear,"
@@ -941,6 +941,11 @@ function killAudio(){
   AudioEngine.currentKey="";AudioEngine.label="";
   clearAudioTimers();
   if(typeof kokoroCancel==="function")try{kokoroCancel()}catch(e){}
+  if(AudioEngine.bufferSource){
+    var bs=AudioEngine.bufferSource;AudioEngine.bufferSource=null;
+    try{bs.onended=null;bs.stop()}catch(e){}
+    try{bs.disconnect()}catch(e){}
+  }
   if(AudioEngine.audio){
     try{AudioEngine.audio.pause()}catch(e){}
     try{AudioEngine.audio.removeAttribute("src");AudioEngine.audio.load()}catch(e){}
@@ -1342,44 +1347,163 @@ function findWordAudio(word){
   return null;
 }
 var WORD_SPRITE_FILES=["assets/audio/words-sprite-v3-0.m4a", "assets/audio/words-sprite-v3-1.m4a", "assets/audio/words-sprite-v3-2.m4a", "assets/audio/words-sprite-v3-3.m4a"];
-var WORD_SPRITE_MAP=null,wordMapPromise=null;
-function loadWordMap(){
-  if(WORD_SPRITE_MAP)return Promise.resolve(WORD_SPRITE_MAP);
-  if(wordMapPromise)return wordMapPromise;
-  wordMapPromise=fetch(audioAssetUrl("assets/audio/words-map.json"))
-    .then(function(r){if(!r.ok)throw new Error("word map "+r.status);
-      return r.json()})
-    .then(function(map){WORD_SPRITE_MAP=map;return map})
-    .catch(function(err){wordMapPromise=null;throw err});
-  return wordMapPromise;
+/* Word map inlined (643 words, ~18 KB): zero fetch on first word tap.
+   assets/audio/words-map.json stays in the repo for compatibility but
+   the review path never waits for it. */
+var WORD_SPRITE_MAP={"about":[0,0.0,0.754],"above":[0,1.054,1.772],"acheikh":[0,2.072,2.783],"across":[0,3.083,3.845],"adapted":[0,4.145,5.064],"after":[0,5.364,6.045],"again":[0,6.345,7.061],"ago":[0,7.361,8.07],"aims":[0,8.37,9.488],"air":[0,9.788,10.348],"aljazeera":[0,10.648,11.81],"all":[0,12.11,12.721],"alone":[0,13.021,13.815],"along":[0,14.115,15.194],"already":[0,15.494,16.367],"also":[0,16.667,17.427],"although":[0,17.727,18.561],"always":[0,18.861,19.746],"america":[0,20.046,20.87],"an":[0,21.17,21.678],"ancient":[0,21.978,22.893],"and":[0,23.193,23.748],"another":[0,24.048,24.756],"any":[0,25.056,25.642],"arab":[0,25.942,26.624],"arabnews":[0,26.924,28.013],"are":[0,28.313,28.8],"areas":[0,29.1,29.939],"argue":[0,30.239,30.981],"armed":[0,31.281,32.293],"army":[0,32.593,33.51],"around":[0,33.81,34.635],"arrive":[0,34.935,35.734],"articles":[0,36.034,37.008],"as":[0,37.308,37.866],"ask":[0,38.166,38.89],"asked":[0,39.19,39.953],"at":[0,40.253,40.736],"attack":[0,41.036,41.782],"attention":[0,42.082,43.036],"away":[0,43.336,44.091],"be":[0,44.391,45.085],"because":[0,45.385,46.171],"become":[0,46.471,47.236],"bed":[0,47.536,48.255],"been":[0,48.555,49.443],"bees":[0,49.743,50.745],"before":[0,51.045,51.782],"began":[0,52.082,52.847],"beginning":[0,53.147,54.04],"begun":[0,54.34,55.067],"behind":[0,55.367,56.271],"below":[0,56.571,57.278],"benefits":[0,57.578,58.471],"best":[0,58.771,59.547],"between":[0,59.847,60.752],"bird":[0,61.052,61.713],"birds":[0,62.013,63.034],"boko":[0,63.334,64.115],"book":[0,64.415,65.124],"books":[0,65.424,66.18],"border":[0,66.48,67.15],"boy":[0,67.45,68.078],"bridge":[0,68.378,69.063],"bringing":[0,69.363,70.506],"brother":[0,70.806,71.569],"budget":[0,71.869,72.63],"build":[0,72.93,73.814],"built":[0,74.114,74.979],"buried":[0,75.279,75.99],"but":[0,76.29,76.866],"by":[0,77.166,77.827],"call":[0,78.127,78.833],"can":[0,79.133,79.753],"cannot":[0,80.053,80.77],"capabilities":[0,81.07,82.291],"capable":[0,82.591,83.416],"care":[0,83.716,84.344],"carried":[0,84.644,85.329],"carry":[0,85.629,86.286],"cars":[0,86.586,87.327],"cat":[0,87.627,88.236],"caused":[0,88.536,89.256],"central":[0,89.556,90.363],"centuries":[0,90.663,91.669],"century":[0,91.969,93.242],"chad":[0,93.542,94.169],"chadian":[0,94.469,95.317],"chads":[0,95.617,96.359],"chair":[0,96.659,97.246],"challenge":[0,97.546,98.388],"chanane":[0,98.688,99.478],"change":[0,99.778,100.545],"changed":[0,100.845,101.728],"cheap":[0,102.028,102.796],"children":[0,103.096,103.917],"cities":[0,104.217,105.011],"city":[0,105.311,105.987],"clean":[0,106.287,107.024],"cleaning":[0,107.324,108.147],"coastal":[0,108.447,109.235],"cold":[0,109.535,110.321],"colour":[0,110.621,111.266],"comfortable":[0,111.566,112.414],"commander":[0,112.714,113.531],"common":[0,113.831,114.516],"commons":[0,114.816,115.613],"companies":[0,115.913,116.822],"confident":[0,117.122,118.119],"continents":[0,118.419,119.352],"conventionally":[0,119.652,120.747],"correct":[0,121.047,121.877],"could":[0,122.177,122.763],"critics":[0,123.063,123.882],"crossed":[0,124.182,124.886],"cup":[0,125.186,125.89],"curious":[0,126.19,127.037],"damage":[0,127.337,128.066],"daniel":[0,128.366,129.121],"data":[0,129.421,130.191],"dated":[0,130.491,131.299],"day":[0,131.599,132.304],"deadly":[0,132.604,133.355],"deal":[0,133.655,134.382],"december":[0,134.682,135.524],"decided":[0,135.824,136.747],"declared":[0,137.047,137.962],"deep":[0,138.262,138.889],"defense":[0,139.189,140.021],"depended":[0,140.321,141.288],"design":[0,141.588,142.446],"detailed":[0,142.746,143.72],"develop":[0,144.02,144.842],"developing":[0,145.142,146.09],"did":[0,146.39,146.978],"digital":[0,147.278,148.161],"dispatched":[0,148.461,149.399],"do":[0,149.699,150.253],"does":[0,150.553,151.209],"domestically":[0,151.509,152.565],"down":[0,152.865,153.605],"droughts":[0,153.905,154.647],"each":[0,154.947,155.588],"early":[0,155.888,156.572],"earth":[0,156.872,157.53],"easier":[0,157.83,158.563],"ecuador":[0,158.863,159.78],"ecuadors":[0,160.08,161.094],"emergency":[0,161.394,162.48],"empires":[0,162.78,163.78],"engineers":[0,164.08,165.15],"environment":[0,165.45,166.514],"esmeraldas":[0,166.814,167.929],"even":[0,168.229,168.96],"evening":[0,169.26,170.079],"every":[0,170.379,171.152],"everyone":[0,171.452,172.353],"everything":[0,172.653,173.568],"excerpt":[0,173.868,174.736],"excerpts":[0,175.036,175.942],"expensive":[0,176.242,177.278],"experience":[1,0.0,1.11],"fall":[1,1.41,2.059],"families":[1,2.359,3.201],"far":[1,3.501,4.139],"farmers":[1,4.439,5.658],"father":[1,5.958,6.61],"feel":[1,6.91,7.657],"fell":[1,7.957,8.536],"felt":[1,8.836,9.476],"few":[1,9.776,10.355],"field":[1,10.655,11.674],"fielded":[1,11.974,13.14],"fighters":[1,13.44,14.29],"fighting":[1,14.59,15.444],"final":[1,15.744,16.529],"finally":[1,16.829,17.655],"finished":[1,17.955,18.764],"fire":[1,19.064,19.723],"first":[1,20.023,20.811],"fish":[1,21.111,21.71],"five":[1,22.01,22.693],"flooding":[1,22.993,24.095],"floods":[1,24.395,25.17],"flowers":[1,25.47,26.28],"follow":[1,26.58,27.237],"food":[1,27.537,28.474],"for":[1,28.774,29.387],"found":[1,29.687,30.434],"free":[1,30.734,31.334],"friday":[1,31.634,32.444],"friends":[1,32.744,33.579],"from":[1,33.879,34.459],"full":[1,34.759,35.527],"further":[1,35.827,36.486],"future":[1,36.786,37.562],"general":[1,37.862,38.676],"give":[1,38.976,39.766],"go":[1,40.066,40.677],"good":[1,40.977,41.585],"government":[1,41.885,42.805],"ground":[1,43.105,43.893],"grow":[1,44.193,44.825],"had":[1,45.125,45.86],"hair":[1,46.16,46.739],"hand":[1,47.039,47.749],"happened":[1,48.049,48.891],"haram":[1,49.191,50.303],"hard":[1,50.603,51.276],"harder":[1,51.576,52.249],"has":[1,52.549,53.222],"hat":[1,53.522,54.12],"have":[1,54.42,55.008],"havoc":[1,55.308,55.988],"healthy":[1,56.288,57.121],"heavy":[1,57.421,58.04],"help":[1,58.34,59.088],"helped":[1,59.388,60.151],"here":[1,60.451,61.192],"history":[1,61.492,62.278],"homegrown":[1,62.578,63.483],"homes":[1,63.783,64.531],"honour":[1,64.831,65.441],"hot":[1,65.741,66.509],"hours":[1,66.809,67.579],"how":[1,67.879,68.448],"however":[1,68.748,69.531],"https":[1,69.831,71.27],"human":[1,71.57,72.709],"ideas":[1,73.009,73.922],"if":[1,74.222,74.68],"importance":[1,74.98,76.019],"important":[1,76.319,77.283],"in":[1,77.583,78.167],"including":[1,78.467,79.453],"infrastructure":[1,79.753,80.937],"injured":[1,81.237,82.02],"insects":[1,82.32,83.157],"institutions":[1,83.457,84.697],"intensifying":[1,84.997,86.275],"into":[1,86.575,87.222],"is":[1,87.522,88.08],"issakha":[1,88.38,89.155],"it":[1,89.455,89.938],"its":[1,90.238,90.812],"itself":[1,91.112,91.909],"jazeera":[1,92.209,93.182],"journey":[1,93.482,94.548],"journeys":[1,94.848,95.736],"judge":[1,96.036,96.708],"jumps":[1,97.008,97.829],"jus":[1,98.129,98.886],"just":[1,99.186,99.945],"key":[1,100.245,100.817],"kill":[1,101.117,101.695],"killed":[1,101.995,102.666],"knowledge":[1,102.966,103.77],"korea":[1,104.07,104.873],"labelled":[1,105.173,106.043],"lake":[1,106.343,107.047],"landslides":[1,107.347,108.448],"landslips":[1,108.748,109.734],"language":[1,110.034,110.857],"languages":[1,111.157,112.287],"large":[1,112.587,113.359],"lasted":[1,113.659,114.521],"late":[1,114.821,115.549],"latin":[1,115.849,116.693],"launched":[1,116.993,117.809],"law":[1,118.109,118.705],"least":[1,119.005,119.777],"leave":[1,120.077,120.877],"leaving":[1,121.177,122.265],"left":[1,122.565,123.221],"leg":[1,123.521,124.202],"length":[1,124.502,125.18],"less":[1,125.48,126.134],"lesson":[1,126.434,127.25],"level":[1,127.55,128.253],"library":[1,128.553,129.469],"life":[1,129.769,130.453],"light":[1,130.753,131.49],"like":[1,131.79,132.381],"link":[1,132.681,133.736],"linked":[1,134.036,134.786],"little":[1,135.086,135.858],"live":[1,136.158,136.977],"living":[1,137.277,138.059],"local":[1,138.359,139.157],"long":[1,139.457,140.168],"look":[1,140.468,141.083],"looks":[1,141.383,142.407],"lose":[1,142.707,143.885],"made":[1,144.185,145.24],"maintenance":[1,145.54,146.576],"make":[1,146.876,147.836],"makes":[1,148.136,148.88],"making":[1,149.18,150.403],"man":[1,150.703,151.348],"many":[1,151.648,152.626],"map":[1,152.926,153.534],"martyrs":[1,153.834,154.712],"matters":[1,155.012,156.31],"may":[1,156.61,157.561],"meaning":[1,157.861,158.642],"means":[1,158.942,159.719],"measure":[1,160.019,160.7],"medicine":[1,161.0,161.843],"memory":[1,162.143,163.264],"merely":[1,163.564,164.586],"military":[1,164.886,166.202],"millions":[1,166.502,167.411],"modern":[1,167.711,168.464],"month":[1,168.764,169.639],"months":[1,169.939,170.752],"moon":[1,171.052,172.088],"more":[1,172.388,173.092],"most":[1,173.392,174.103],"mourn":[1,174.403,175.105],"mouth":[1,175.405,176.168],"much":[1,176.468,177.131],"music":[2,0.0,0.786],"must":[2,1.086,1.706],"my":[2,2.006,2.688],"myung":[2,2.988,4.161],"narrow":[2,4.461,5.224],"national":[2,5.524,6.398],"naturally":[2,6.698,7.686],"near":[2,7.986,8.983],"nearly":[2,9.283,10.396],"necessary":[2,10.696,11.695],"need":[2,11.995,12.736],"needs":[2,13.036,13.848],"neutral":[2,14.148,14.989],"never":[2,15.289,15.966],"new":[2,16.266,16.988],"news":[2,17.288,18.122],"next":[2,18.422,19.231],"niger":[2,19.531,20.355],"night":[2,20.655,21.336],"nino":[2,21.636,22.408],"no":[2,22.708,23.366],"noboa":[2,23.666,24.522],"northwestern":[2,24.822,25.902],"not":[2,26.202,26.843],"nothing":[2,27.143,28.219],"notice":[2,28.519,29.389],"now":[2,29.689,30.315],"nuclear":[2,30.615,31.498],"ocean":[2,31.798,32.578],"of":[2,32.878,33.386],"officials":[2,33.686,34.584],"often":[2,34.884,35.586],"old":[2,35.886,36.558],"on":[2,36.858,37.443],"once":[2,37.743,38.631],"one":[2,38.931,39.792],"only":[2,40.092,40.839],"open":[2,41.139,41.908],"opportunity":[2,42.208,43.238],"or":[2,43.538,44.046],"original":[2,44.346,45.35],"other":[2,45.65,46.236],"others":[2,46.536,47.256],"our":[2,47.556,48.158],"out":[2,48.458,49.076],"over":[2,49.376,50.128],"own":[2,50.428,51.105],"pacific":[2,51.405,52.293],"park":[2,52.593,53.258],"parks":[2,53.558,54.273],"part":[2,54.573,55.244],"passages":[2,55.544,56.554],"past":[2,56.854,57.533],"paths":[2,57.833,58.517],"pattern":[2,58.817,59.609],"paywall":[2,59.909,60.738],"pen":[2,61.038,61.652],"people":[2,61.952,62.739],"permanently":[2,63.039,64.059],"phenomenon":[2,64.359,65.297],"picked":[2,65.597,66.232],"places":[2,66.532,67.41],"planting":[2,67.71,68.627],"plants":[2,68.927,69.659],"plastic":[2,69.959,70.858],"played":[2,71.158,71.912],"please":[2,72.212,73.044],"pollution":[2,73.344,74.274],"popular":[2,74.574,75.38],"potential":[2,75.68,76.644],"powered":[2,76.944,77.705],"powerful":[2,78.005,78.788],"practice":[2,79.088,79.987],"president":[2,80.287,81.25],"pressure":[2,81.55,82.261],"problem":[2,82.561,83.419],"process":[2,83.719,84.584],"produce":[2,84.884,85.804],"product":[2,86.104,86.89],"project":[2,87.19,88.086],"promised":[2,88.386,89.21],"propelled":[2,89.51,90.47],"provide":[2,90.77,91.64],"questions":[2,91.94,92.882],"quickly":[2,93.182,93.928],"quiet":[2,94.228,95.0],"quietly":[2,95.3,96.171],"quite":[2,96.471,97.242],"rain":[2,97.542,98.238],"rains":[2,98.538,99.345],"rarely":[2,99.645,100.716],"rather":[2,101.016,101.976],"read":[2,102.276,103.304],"reading":[2,103.604,104.391],"really":[2,104.691,105.464],"recent":[2,105.764,106.959],"recurring":[2,107.259,108.176],"red":[2,108.476,109.134],"reefs":[2,109.434,110.385],"region":[2,110.685,111.52],"regular":[2,111.82,112.666],"released":[2,112.966,113.788],"reliant":[2,114.088,114.992],"remarkable":[2,115.292,116.615],"replacement":[2,116.915,118.039],"requires":[2,118.339,119.313],"rescue":[2,119.613,120.401],"research":[2,120.701,121.555],"residents":[2,121.855,122.801],"resources":[2,123.101,124.08],"restraint":[2,124.38,125.366],"returns":[2,125.666,126.595],"right":[2,126.895,127.645],"rising":[2,127.945,128.773],"river":[2,129.073,129.812],"road":[2,130.112,130.875],"roads":[2,131.175,132.327],"robots":[2,132.627,133.476],"roots":[2,133.776,134.85],"routes":[2,135.15,136.223],"rules":[2,136.523,137.341],"safe":[2,137.641,138.267],"said":[2,138.567,139.138],"same":[2,139.438,140.342],"saturday":[2,140.642,141.517],"say":[2,141.817,142.379],"says":[2,142.679,143.321],"school":[2,143.621,144.443],"science":[2,144.743,145.528],"scientists":[2,145.828,146.925],"sea":[2,147.225,147.764],"section":[2,148.064,149.199],"securing":[2,149.499,150.506],"see":[2,150.806,151.345],"seeds":[2,151.645,152.434],"self":[2,152.734,153.615],"seoul":[2,153.915,154.583],"settlements":[2,154.883,155.831],"several":[2,156.131,156.879],"shape":[2,157.179,157.762],"shared":[2,158.062,158.744],"sheep":[2,159.044,159.805],"ship":[2,160.105,160.851],"shore":[2,161.151,161.777],"short":[2,162.077,162.692],"side":[2,162.992,163.687],"simple":[2,163.987,164.781],"sing":[2,165.081,165.886],"single":[2,166.186,166.905],"sink":[2,167.205,167.968],"sleep":[2,168.268,169.065],"slow":[2,169.365,169.986],"slowly":[2,170.286,171.094],"small":[2,171.394,172.041],"so":[2,172.341,173.082],"software":[2,173.382,174.205],"soil":[2,174.505,175.177],"soldiers":[2,175.477,176.424],"solved":[2,176.724,177.495],"some":[3,0.0,0.783],"sometimes":[3,1.083,2.129],"sound":[3,2.429,3.151],"source":[3,3.451,4.139],"south":[3,4.439,5.098],"speakup":[3,5.398,6.184],"species":[3,6.484,7.828],"speed":[3,8.128,8.855],"spread":[3,9.155,9.828],"state":[3,10.128,10.812],"statement":[3,11.112,12.034],"still":[3,12.334,12.964],"stone":[3,13.264,13.975],"story":[3,14.275,15.003],"streets":[3,15.303,16.053],"strength":[3,16.353,17.212],"strong":[3,17.512,18.613],"students":[3,18.913,19.821],"submarines":[3,20.121,21.19],"surface":[3,21.49,22.276],"surprisingly":[3,22.576,23.712],"survive":[3,24.012,24.836],"swept":[3,25.136,25.822],"system":[3,26.122,26.901],"systems":[3,27.201,28.111],"takes":[3,28.411,29.146],"tea":[3,29.446,30.03],"teacher":[3,30.33,31.16],"teams":[3,31.46,32.25],"technology":[3,32.55,33.584],"television":[3,33.884,34.855],"temperatures":[3,35.155,36.158],"test":[3,36.458,37.167],"texts":[3,37.467,38.333],"than":[3,38.633,39.226],"thank":[3,39.526,40.264],"thanks":[3,40.564,41.373],"that":[3,41.673,42.299],"the":[3,42.599,43.082],"their":[3,43.382,43.998],"them":[3,44.298,45.026],"then":[3,45.326,45.938],"there":[3,46.238,46.837],"therefore":[3,47.137,47.937],"these":[3,48.237,49.011],"they":[3,49.311,49.974],"think":[3,50.274,51.01],"this":[3,51.31,52.023],"those":[3,52.323,53.045],"thousands":[3,53.345,54.307],"three":[3,54.607,55.369],"through":[3,55.669,56.406],"thursday":[3,56.706,57.583],"time":[3,57.883,58.597],"tiny":[3,58.897,59.613],"to":[3,59.913,60.502],"today":[3,60.802,61.572],"todays":[3,61.872,62.755],"together":[3,63.055,63.832],"told":[3,64.132,64.89],"too":[3,65.19,65.801],"torrential":[3,66.101,67.051],"tour":[3,67.351,67.906],"town":[3,68.206,68.952],"trains":[3,69.252,70.078],"travel":[3,70.378,71.14],"travelled":[3,71.44,72.286],"travellers":[3,72.586,73.546],"tree":[3,73.846,74.597],"trees":[3,74.897,75.738],"trimmed":[3,76.038,76.803],"tropical":[3,77.103,77.923],"two":[3,78.223,78.835],"under":[3,79.135,79.801],"underscoring":[3,80.101,81.238],"understood":[3,81.538,82.554],"until":[3,82.854,83.664],"unveiled":[3,83.964,84.956],"up":[3,85.256,85.902],"us":[3,86.202,86.735],"using":[3,87.035,88.187],"vegetables":[3,88.487,89.548],"very":[3,89.848,90.602],"vessel":[3,90.902,91.614],"view":[3,91.914,92.613],"village":[3,92.913,93.738],"voice":[3,94.038,94.836],"volunteers":[3,95.136,96.246],"walk":[3,96.546,97.295],"walked":[3,97.595,98.401],"wanted":[3,98.701,99.564],"warms":[3,99.864,100.649],"wary":[3,100.949,101.712],"was":[3,102.012,102.609],"waste":[3,102.909,103.612],"watched":[3,103.912,104.744],"water":[3,105.044,105.768],"waters":[3,106.068,107.369],"way":[3,107.669,108.258],"we":[3,108.558,109.169],"weather":[3,109.469,110.193],"weeks":[3,110.493,111.485],"well":[3,111.785,112.473],"wen":[3,112.773,113.448],"were":[3,113.748,114.405],"what":[3,114.705,115.416],"when":[3,115.716,116.449],"where":[3,116.749,117.673],"whether":[3,117.973,118.697],"which":[3,118.997,119.622],"while":[3,119.922,120.605],"who":[3,120.905,121.583],"why":[3,121.883,122.562],"will":[3,122.862,123.549],"with":[3,123.849,124.595],"without":[3,124.895,125.645],"words":[3,125.945,126.777],"work":[3,127.077,127.712],"works":[3,128.012,128.968],"world":[3,129.268,130.056],"would":[3,130.356,130.95],"wrote":[3,131.25,131.907],"years":[3,132.207,133.402],"yes":[3,133.702,134.361],"yet":[3,134.661,135.222],"yonhap":[3,135.522,136.289],"you":[3,136.589,137.129],"young":[3,137.429,138.325],"zoo":[3,138.625,139.321],"bad":[3,139.621,140.36],"coal":[3,140.66,141.377],"collect":[3,141.677,142.489],"corn":[3,142.789,143.53],"crisp":[3,143.83,144.609],"crisps":[3,144.909,145.747],"develop-wrongstress":[3,146.047,146.874],"feen":[3,147.174,147.934],"fill":[3,148.234,148.944],"friend":[3,149.244,150.042],"glass":[3,150.342,151.125],"grass":[3,151.425,152.251],"hell":[3,152.551,153.237],"important-wrongstress":[3,153.537,154.549],"jump":[3,154.849,155.599],"load":[3,155.899,156.684],"mouse":[3,156.984,157.784],"neck":[3,158.084,158.828],"photograph":[3,159.128,160.135],"photograph-wrongstress":[3,160.435,161.367],"play":[3,161.667,162.382],"pool":[3,162.682,163.422],"pull":[3,163.722,164.443],"strenth":[3,164.743,165.589],"tank":[3,165.889,166.627],"tol":[3,166.927,167.644],"veil":[3,167.944,168.668],"vest":[3,168.968,169.719],"vine":[3,170.019,170.757],"wail":[3,171.057,171.78],"want":[3,172.08,172.829],"west":[3,173.129,173.879],"win":[3,174.179,174.865],"wine":[3,175.165,175.905]};
+function loadWordMap(){return Promise.resolve(WORD_SPRITE_MAP)}
+function wordSpriteKey(word){
+  var clean=normWord(word).replace(/'/g,"");
+  if(/^[A-Z]{2,}/.test(String(word))||/[a-z][A-Z]{2,}/.test(String(word)))
+    clean=clean+"-wrongstress";
+  return clean;
+}
+function wordSpriteHit(word){
+  var clean=wordSpriteKey(word);
+  return (clean&&WORD_SPRITE_MAP[clean])||null;
+}
+/* Decoded sprite buffers: sprites are fetched + decodeAudioData'd in the
+   background when a report opens (only the sprites its words need), so a
+   Sample-word tap is just BufferSource.start(offset) — no network, no
+   media-element metadata/seek wait, no decode on the click path.
+   A dedicated 32 kHz context matches the sprite sample rate and keeps
+   each ~177 s mono buffer at ~23 MB instead of resampling to 48 kHz. */
+var wordCtx=null,wordGain=null,spriteBuffers={},spritePromises={};
+function ensureWordCtx(){
+  if(wordCtx)return wordCtx;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  try{wordCtx=new AC({sampleRate:32000})}catch(e){
+    try{wordCtx=new AC()}catch(e2){return null}}
+  try{
+    wordGain=wordCtx.createGain();wordGain.gain.value=1;
+    var comp=wordCtx.createDynamicsCompressor();
+    comp.threshold.value=-18;comp.ratio.value=4;
+    comp.attack.value=0.01;comp.release.value=0.2;
+    wordGain.connect(comp);comp.connect(wordCtx.destination);
+  }catch(e){wordGain=null}
+  return wordCtx;
+}
+function loadSpriteBuffer(idx){
+  if(spriteBuffers[idx])return Promise.resolve(spriteBuffers[idx]);
+  if(spritePromises[idx])return spritePromises[idx];
+  var ctx=ensureWordCtx();
+  if(!ctx||typeof fetch==="undefined")
+    return Promise.reject(new Error("no WebAudio"));
+  var t0=(window.performance&&performance.now)?performance.now():Date.now();
+  spritePromises[idx]=fetch(audioAssetUrl(WORD_SPRITE_FILES[idx]))
+    .then(function(r){if(!r.ok)throw new Error("sprite "+r.status);
+      return r.arrayBuffer()})
+    .then(function(buf){
+      return new Promise(function(resolve,reject){
+        var settled=false;
+        function ok(dec){if(!settled){settled=true;resolve(dec)}}
+        function bad(e){if(!settled){settled=true;reject(e||new Error("decode"))}}
+        try{
+          var pr=ctx.decodeAudioData(buf,ok,bad);
+          if(pr&&pr.then)pr.then(ok,bad);
+        }catch(e){bad(e)}
+      });
+    })
+    .then(function(dec){
+      spriteBuffers[idx]=dec;
+      try{console.debug("[SpeakUp] word sprite "+idx+" decoded in "
+        +Math.round(((window.performance&&performance.now)?performance.now():Date.now())-t0)
+        +" ms ("+dec.duration.toFixed(1)+" s @ "+dec.sampleRate+" Hz)")}catch(e){}
+      return dec;
+    })
+    .catch(function(err){delete spritePromises[idx];throw err});
+  return spritePromises[idx];
+}
+function preloadWordSprites(words){
+  /* Fire-and-forget background preload; never blocks UI or playback. */
+  try{
+    var needed={};
+    (words||[]).forEach(function(w){
+      var hit=wordSpriteHit(typeof w==="string"?w:(w&&(w.expected||w.display||w.word)));
+      if(hit)needed[hit[0]]=1;
+    });
+    Object.keys(needed).forEach(function(idx){
+      loadSpriteBuffer(+idx).catch(function(){});
+    });
+  }catch(e){}
+}
+function preloadReportWordSprites(report){
+  if(report&&report.words)preloadWordSprites(report.words);
+}
+function preloadWord(word){
+  var hit=wordSpriteHit(word);
+  if(hit)loadSpriteBuffer(hit[0]).catch(function(){});
+}
+function playSpriteSliceInternal(hit,word,slow,generation){
+  var t0=(window.performance&&performance.now)?performance.now():Date.now();
+  return loadSpriteBuffer(hit[0]).then(function(buffer){
+    if(generation!==AudioEngine.generation)return false;
+    var ctx=ensureWordCtx();
+    if(!ctx)throw new Error("no WebAudio");
+    if(ctx.state==="suspended"){try{ctx.resume()}catch(e){}}
+    return new Promise(function(resolve){
+      var done=false,src=null;
+      function finish(ok,msg){
+        if(done)return;done=true;
+        if(AudioEngine.finishCurrent===finish)AudioEngine.finishCurrent=null;
+        if(AudioEngine.bufferSource===src)AudioEngine.bufferSource=null;
+        resolve(msg?{ok:ok,msg:msg,isError:!ok,failedText:word}:ok);
+      }
+      AudioEngine.finishCurrent=finish;
+      AudioEngine.kind="word";AudioEngine.segmentEnd=null;
+      try{
+        src=ctx.createBufferSource();
+        src.buffer=buffer;
+        src.playbackRate.value=slow?0.65:1.0;
+        src.connect(wordGain||ctx.destination);
+        AudioEngine.bufferSource=src;
+        src.onended=function(){
+          if(generation===AudioEngine.generation)
+            finish(true,"\u201c"+word+"\u201d played.");
+          else finish(false);
+        };
+        setTtsStatus("\u201c"+word+"\u201d"+(slow?" slowly":"")+" — just the word");
+        src.start(0,hit[1],Math.max(0.05,hit[2]-hit[1]));
+        var ms=Math.round(((window.performance&&performance.now)?performance.now():Date.now())-t0);
+        try{window.__speakupLastWordMs=ms;
+          console.debug("[SpeakUp] sample word \u201c"+word+"\u201d started in "+ms+" ms")}catch(e){}
+        /* Safety cap if onended never fires. */
+        audioSchedule(function(){finish(true,"\u201c"+word+"\u201d played.")},
+          Math.max(1500,(hit[2]-hit[1])*1000/(slow?0.65:1)+2500),generation);
+      }catch(e){
+        finish(false,"The sample word could not be played. Tap again.");
+      }
+    });
+  });
 }
 function speakWordInternal(word,slow,generation){
-  return loadWordMap().then(function(map){
-    if(generation!==AudioEngine.generation)return false;
-    var clean="";
-    try{
-      clean=normWord(word).replace(/'/g,"");
-      if(/^[A-Z]{2,}/.test(String(word))||/[a-z][A-Z]{2,}/.test(String(word)))
-        clean=clean+"-wrongstress";
-      var hit=clean&&map[clean];
-      if(hit){
-        return playFileInternal(WORD_SPRITE_FILES[hit[0]],{kind:"word",
-          rate:slow?0.65:1.0,start:hit[1],end:hit[2],
-          label:"\u201c"+word+"\u201d"+(slow?" slowly":"")+" — just the word",
-          doneLabel:"\u201c"+word+"\u201d played.",fallbackText:word},
-          generation).then(function(r){
-            var ok=(r&&typeof r==="object")?r.ok:!!r;
-            if(!ok&&generation===AudioEngine.generation)
-              return browserSpeakInternal(word,"Word: "+word,slow?0.65:0.95,generation);
-            return r;
-          });
-      }
-    }catch(e){}
+  if(generation!==AudioEngine.generation)return Promise.resolve(false);
+  var hit=null;
+  try{hit=wordSpriteHit(word)}catch(e){}
+  if(!hit)
     return browserSpeakInternal(word,"Word: "+word,slow?0.65:0.95,generation);
-  }).catch(function(){
-    if(generation!==AudioEngine.generation)return false;
-    return browserSpeakInternal(word,"Word: "+word,slow?0.65:0.95,generation);
-  });
+  return playSpriteSliceInternal(hit,word,slow,generation)
+    .then(function(r){
+      var ok=(r&&typeof r==="object")?r.ok:!!r;
+      if(ok||generation!==AudioEngine.generation)return r;
+      /* Buffer path failed (old browser / decode error): media-element
+         sprite slice, then guarded browser voice. Never silent. */
+      return playFileInternal(WORD_SPRITE_FILES[hit[0]],{kind:"word",
+        rate:slow?0.65:1.0,start:hit[1],end:hit[2],
+        label:"\u201c"+word+"\u201d"+(slow?" slowly":"")+" — just the word",
+        doneLabel:"\u201c"+word+"\u201d played.",fallbackText:word},
+        generation).then(function(r2){
+          var ok2=(r2&&typeof r2==="object")?r2.ok:!!r2;
+          if(!ok2&&generation===AudioEngine.generation)
+            return browserSpeakInternal(word,"Word: "+word,slow?0.65:0.95,generation);
+          return r2;
+        });
+    })
+    .catch(function(){
+      if(generation!==AudioEngine.generation)return false;
+      return browserSpeakInternal(word,"Word: "+word,slow?0.65:0.95,generation);
+    });
 }
 function speakWord(word,slow){
   return runAudio("word|"+String(word).toLowerCase()+"|"+(slow?"slow":""),
@@ -2609,6 +2733,7 @@ function transcriptFallback(text,title,kind,passageId,done,reason){
 function scoreAgainst(text,title,kind,passageId,done){
   state.error="";
   if(state.audioBlob){
+    preloadWordSprites(splitSentences(text).join(" ").split(/\s+/));
     setBusy(phonemeReady?"Scoring…":"Loading phoneme model…",4);render();
     ensurePhoneme(phonemeProgress).then(function(){
       return window.PhonemeEngine.assessBlob(state.audioBlob,text,phonemeProgress);
@@ -2928,7 +3053,12 @@ function reportHtml(r){
 }
 function wireReport(){
   var r=state.report;if(!r)return;
-  app.querySelectorAll("[data-wi]").forEach(function(b){b.onclick=function(){wordDetail(r.words[+b.dataset.wi])}});
+  preloadReportWordSprites(r);
+  app.querySelectorAll("[data-wi]").forEach(function(b){
+    var w=r.words[+b.dataset.wi];
+    b.onclick=function(){wordDetail(w)};
+    b.onpointerenter=b.onfocus=function(){if(w)preloadWord(w.expected)};
+  });
   var a=document.getElementById("again");if(a)a.onclick=function(){state.report=null;clearAudio();render();window.scrollTo(0,0)};
   var n=document.getElementById("nextp");if(n)n.onclick=function(){state.view="home";clearAudio();render();window.scrollTo(0,0)};
   wirePracticeQueue();
@@ -2952,6 +3082,7 @@ function playMyWord(w,rate){
 }
 function wordDetail(w){
   var box=document.getElementById("worddetail");if(!box||!w)return;
+  preloadWord(w.expected);
   var h='<div class="detail"><h4>'+esc(w.display)+' <span style="color:var(--mut)">'+esc(w.ipa)+'</span> · '+w.score+'/100</h4>';
   if(w.heard&&w.status!=="correct")h+='<p style="margin:4px 0">Heard as “'+esc(w.heard)+'”.</p>';
   if(w.phonemes&&w.phonemes.length)h+='<div class="phonemes">'+w.phonemes.map(function(p){

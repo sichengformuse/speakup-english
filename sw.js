@@ -1,13 +1,12 @@
 /* SpeakUp service worker.
    - Page/index: network-first (updates land immediately), cache fallback offline.
-   - Assets (audio sprites, passage audio, word map, phoneme engine + model
+   - Assets (audio sprites, passage audio, phoneme engine + model
      chunks): cache-first runtime caching — each file downloads once, then
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the 44 MB model
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "speakup-v4";
-var SHELL = ["./", "./index.html", "assets/phoneme/engine.js",
-  "assets/audio/words-map.json"];
+var VERSION = "speakup-v5";
+var SHELL = ["./", "./index.html", "assets/phoneme/engine.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
