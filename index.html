@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <meta name="description" content="Sonoro EN — read English passages aloud and get word-by-word pronunciation feedback.">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<meta name="theme-color" content="#0b5563">
+<meta name="theme-color" content="#ff4d6d">
 <meta http-equiv="Permissions-Policy" content="microphone=(self)">
 <title>Sonoro EN — English pronunciation practice</title>
 <style>
@@ -214,6 +214,57 @@ body.is-recording .sticky-recbar{position:fixed;left:12px;right:12px;bottom:calc
 .vr-floor{position:absolute;left:-260px;right:-260px;bottom:-30px;height:120px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 2px,transparent 2px 90px),linear-gradient(180deg,rgba(255,255,255,.25),rgba(0,0,0,.28));transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
 .choice{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;min-height:52px}
 .choice.on{border-color:var(--teal);background:var(--chip);font-weight:700}
+
+/* --- Sonoro vibrant bold light redesign (27 Dec) --- */
+:root{color-scheme:light!important;--bg:#fff6e9;--card:#ffffff;--ink:#171321;--mut:#5d5570;--line:#171321;--teal:#5b2ee5;--teal2:#5b2ee5;--coral:#ff4d3d;--green:#087f3f;--greenbg:#c9f7d4;--amber:#8a5200;--amberbg:#ffe89a;--red:#c81e1e;--redbg:#ffd9d4;--chip:#efe9ff}
+@media(prefers-color-scheme:dark){:root{color-scheme:light!important;--bg:#fff6e9;--card:#ffffff;--ink:#171321;--mut:#5d5570;--line:#171321;--teal:#5b2ee5;--teal2:#5b2ee5;--coral:#ff4d3d;--green:#087f3f;--greenbg:#c9f7d4;--amber:#8a5200;--amberbg:#ffe89a;--red:#c81e1e;--redbg:#ffd9d4;--chip:#efe9ff}}
+body{background:linear-gradient(180deg,#ffe45e 0,#ffb3c7 180px,#fff6e9 420px);font-size:17px}
+.wrap{max-width:920px;padding:26px 18px 10px}
+h1{font-size:46px;font-weight:950;letter-spacing:-.04em;line-height:.95}
+h1 .live{color:#ff4d3d}
+.sub{font-size:18px;color:#332b45;font-weight:600}
+.hero{background:linear-gradient(135deg,#5b2ee5,#ff4d6d);border:3px solid #171321;border-radius:28px;box-shadow:7px 7px 0 #171321;padding:26px}
+.hero h2{font-size:28px}.hero p{font-size:16.5px}
+.card,.pcard,.accountbar,.accountpanel,.scene-card,.vword{border:2.5px solid #171321;border-radius:26px;box-shadow:5px 5px 0 #171321}
+.pcard h3{font-size:21px;font-weight:900}.pcard p{font-size:15px;color:#4d4562}
+.tag{font-size:12.5px;background:#ffe45e;border:1.5px solid #171321;color:#171321}
+.tag.lvl{background:#00c2a8;color:#171321}.tag.done{background:#7bf1a8;color:#171321}
+.btn{border:2.5px solid #171321;border-radius:999px;padding:15px 24px;font-size:17px;font-weight:900;min-height:56px;box-shadow:4px 4px 0 #171321;background:#5b2ee5}
+.btn.coral{background:#ff4d3d}.btn.ghost{background:#fff;color:#171321;box-shadow:3px 3px 0 #171321}
+.btn:active{box-shadow:1px 1px 0 #171321}
+.filters button,.chipbtn,.seg button{border:2px solid #171321;background:#fff;font-weight:800;min-height:46px}
+.filters button.on,.seg button.on,.secbtn.on,.vocab-opt.on{background:#171321;color:#ffe45e;border-color:#171321}
+.search,textarea.ta,select.sel,input.txt{border:2.5px solid #171321;border-radius:18px;font-size:17px}
+nav.tabs{background:#171321;border-top:3px solid #171321}
+nav.tabs button{color:#cfc7e8;font-weight:800}
+nav.tabs button.on{color:#ffe45e}
+.passage{font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;font-size:24px;line-height:1.75;font-weight:560}
+.passage .w:hover{background:#ffe45e}
+h2.sec{font-size:27px;font-weight:950;letter-spacing:-.02em}
+.note{font-size:15px;color:#4d4562}
+.detail,.micbox,.recwrap,.info{background:#efe9ff;border:2px solid #171321;border-radius:20px}
+.score{background:#ffe45e;border:2px solid #171321}.score b{font-size:36px}
+.primary-actions{display:grid;grid-template-columns:1fr;gap:14px;margin:16px 0}
+@media(min-width:620px){.primary-actions{grid-template-columns:1fr 1fr}}
+.primary-actions .btn,.btn.primary-big{min-height:72px;font-size:21px;justify-content:center;width:100%}
+#listen{background:#00c2a8;color:#171321}
+details.more{margin:14px 0;border:2px dashed #171321;border-radius:20px;background:rgba(255,255,255,.72);padding:6px 16px}
+details.more>summary{cursor:pointer;font-weight:900;font-size:16px;padding:12px 2px;list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"  ＋";color:#ff4d3d}
+details.more[open]>summary::after{content:"  −"}
+details.more .btn{min-height:48px;font-size:15px;padding:11px 17px;box-shadow:3px 3px 0 #171321}
+.sticky-recbar{border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;background:#fff}
+.btn.rec-big{min-height:72px;font-size:22px}
+body.is-recording .passage,.rec-reading .passage{font-size:27px}
+.rec-reading{border:3px solid #ff4d3d;box-shadow:6px 6px 0 #171321}
+.passage-title{font-size:38px!important;line-height:1.05;font-weight:950;letter-spacing:-.03em}
+.step-label{display:inline-block;background:#171321;color:#ffe45e;border-radius:999px;padding:6px 13px;font-weight:900;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.zhcap{color:#5b2ee5;font-weight:650}
+.choice{border:2.5px solid #171321;border-radius:18px;font-weight:700}
+.choice.on{background:#ffe45e}
+.drill-word{font-family:ui-rounded,system-ui,sans-serif;font-weight:950}
+.cefr-big{color:#5b2ee5}
 </style>
 </head>
 <body>
@@ -2613,8 +2664,6 @@ function recorderHtml(analyseLabel,compact){
     h+='<button class="btn coral rec-big" id="recbtn" type="button" disabled>Waiting for the microphone…</button>';
   else
     h+='<button class="btn coral rec-big" id="recbtn" type="button">● Record</button>';
-  if(rec.status!=="recording"&&rec.status!=="stopping")
-    h+='<button class="btn ghost" id="owntab" type="button">↗ Optional fallback: recorder in its own tab</button>';
   h+='</div>';
   if(rec.status==="recording"){
     h+='<div class="meter" role="meter" aria-label="Microphone level"><i id="meterfill"></i></div>'
@@ -2622,8 +2671,10 @@ function recorderHtml(analyseLabel,compact){
       +'<strong id="levelhint">'+esc(rec.levelHint||"Listening…")+'</strong></p>';
   }
   h+='</div>';
-  if(!compact)h+=micSettingsHtml();
-  if(!compact)h+='<p class="note">True phoneme scoring runs on this device from the recording itself. The phoneme model (about 44 MB) starts loading when you tap Record and is cached after the first time — use Wi-Fi first time. Record works right here on this page — no other tab needed. The own-tab recorder is only an optional fallback if the microphone prompt never appears.</p>';
+  if(!compact)h+='<details class="more"><summary>More recording options</summary>'
+    +'<div class="row" style="margin:8px 0"><button class="btn ghost" id="owntab" type="button">↗ Recorder in its own tab (fallback)</button></div>'
+    +micSettingsHtml()
+    +'<p class="note">True phoneme scoring runs on this device. The phoneme model (about 44 MB) loads when you tap Record and is cached after the first time.</p>';
   if(state.ownTabUrl)
     h+='<div class="row"><a class="btn" href="'+state.ownTabUrl+'" target="_blank" rel="noopener">Tap to open the recorder tab</a></div>';
   if(rec.status==="recording"){
@@ -2636,10 +2687,11 @@ function recorderHtml(analyseLabel,compact){
   h+='<div class="row" style="margin-top:12px">'
     +'<label class="btn ghost" for="devrec" style="cursor:pointer">🎙 Device recorder / upload audio</label>'
     +'<input id="devrec" type="file" accept="audio/*" capture style="display:none">'
+    +(compact&&rec.status!=="recording"&&rec.status!=="stopping"?'<button class="btn ghost" id="owntab" type="button">↗ Own-tab recorder</button>':"")
     +'</div>'
     +(compact?"":'<p class="note">On a phone this opens the device recorder; on a computer it opens a file picker. Uploaded audio gets the same phoneme scoring as a live recording, on this device.</p>')
     +(compact?"":'<p class="small" id="micdiag">'+esc(micDiagText())+'</p>'
-    +'<div class="row"><button class="btn ghost" id="prepare" type="button" '+(state.busy?'disabled':'')+'>Prepare phoneme model (first score)</button></div>')
+    +'<div class="row"><button class="btn ghost" id="prepare" type="button" '+(state.busy?'disabled':'')+'>Prepare phoneme model (first score)</button></div></details>')
     +'<div id="modelprog" class="small" aria-live="polite"></div>';
   if(state.audioUrl){
     h+='<div class="recwrap"><strong>'+esc(state.audioName)+'</strong>'
@@ -3031,15 +3083,16 @@ function sectionRecorderHtml(p){
 function read(){
   var p=state.passage;if(!p){state.view="home";return home()}
   var h='<button class="back" id="back">← All passages</button>'
-    +'<h1 style="font-size:25px">'+esc(p.title)+'</h1>'+((state.prefs.zhCaptions&&zhFor(p)&&zhFor(p).titleZh)?'<p class="zhtitle" lang="zh-CN">'+esc(zhFor(p).titleZh)+'</p>':"")+'<div class="meta" style="margin:0 0 6px"><span class="tag lvl" title="'+esc(p.levelReason||"")+'">'+p.level+'</span>'
+    +'<h1 class="passage-title">'+esc(p.title)+'</h1>'+((state.prefs.zhCaptions&&zhFor(p)&&zhFor(p).titleZh)?'<p class="zhtitle" lang="zh-CN">'+esc(zhFor(p).titleZh)+'</p>':"")+'<div class="meta" style="margin:0 0 6px"><span class="tag lvl" title="'+esc(p.levelReason||"")+'">'+p.level+'</span>'
     +'<span class="tag">'+esc(p.category)+'</span><span class="tag">'+E.passageWords(p)+' words</span>'
     +(p.source?'<span class="tag">'+esc(p.source)+(p.date?' · '+esc(p.date):'')+'</span>':'')+'</div>'
     +(p.levelReason?'<p class="levelreason" style="margin:0 0 10px">'+esc(p.levelReason)+'</p>':'')
     +(p.note?'<p class="note">'+esc(p.note)+(p.url?' <a href="'+esc(p.url)+'" target="_blank" rel="noopener">Read original ↗</a>':'')+'</p>':'')
     +'<div class="card"><div class="passage" id="passage">'+passageHtml(p)+'</div>'
     +'<p class="note">Tap any word to hear it and see how it should sound.</p><div id="wordbox"></div></div>'
-    +'<div class="card"><h2 class="sec" style="margin-top:0">1 · Listen, then read it aloud</h2>'
-    +'<div class="listenbar"><button class="btn" id="listen">▶ Hear the passage</button>'
+    +'<div class="card"><span class="step-label">Step 1 · Hear it</span>'
+    +'<div class="primary-actions"><button class="btn primary-big" id="listen" type="button">▶ Hear the passage</button></div>'
+    +'<details class="more"><summary>More listening options</summary><div class="listenbar">'
     +'<div class="seg small-seg" id="speedseg" role="group" aria-label="Sample reading speed">'
     +'<button data-speed="slow" class="'+(state.prefs.ttsSlow?"on":"")+'">Slow</button>'
     +'<button data-speed="normal" class="'+(state.prefs.ttsSlow?"":"on")+'">Normal</button></div>'
@@ -3053,12 +3106,13 @@ function read(){
     +'<button class="btn ghost" id="sentnext" type="button">Sentence →</button>'
     +'<label style="display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="sentloop" style="width:20px;height:20px" '+(state.prefs.loopSentence?"checked":"")+'> Loop sentence</label>'
     +'<span class="small" id="sentlabel"></span></div>'
-    +'<p class="note">Sample reading of exactly this passage, loudness-normalised, sentence by sentence with highlighting. Adjust speed 0.75–1.25× live, repeat or loop one sentence, or double-tap a sentence to hear just it.</p>' 
+    +'<p class="note">Speed, sentence repeat and loop. Double-tap a sentence in the passage to hear just it.</p></details>'
     +'<div class="tts-status small" aria-live="polite"></div>'
-    +'<h2 class="sec">2 · Record your reading</h2>'
-    +sectionRecorderHtml(p)
+    +'<span class="step-label">Step 2 · Say it</span>'
+    +'<details class="more"'+(state.recordMode==="section"?' open':'')+'><summary>More: record section by section</summary>'
+    +sectionRecorderHtml(p)+'</details>'
     +recorderHtml("Check pronunciation")
-    +'<p class="note">Read in one go, or switch to section by section above. Tap Stop for true phoneme scoring from the recording. First score loads the embedded phoneme model from this page; after that it stays ready for this visit. Record works right here on this page.</p></div>';
+    +'</div>';
   if(state.report)h+=reportHtml(state.report);
   app.innerHTML=h;
   document.getElementById("back").onclick=function(){if(rec.status==="recording")stopRec();state.view="home";render()};
