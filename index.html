@@ -860,7 +860,15 @@ function fmtTime(s){s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+":"+(
 function fmtSize(b){return b>1048576?(b/1048576).toFixed(1)+" MB":Math.round(b/1024)+" KB"}
 
 /* ---------- speech output / voice picker ---------- */
-function enVoices(){try{return speechSynthesis.getVoices().filter(function(v){return /^en[-_]/i.test(v.lang)})}catch(e){return[]}}
+function ttsSupported(){
+  try{return typeof window!=="undefined"&&"speechSynthesis" in window
+    &&typeof window.speechSynthesis!=="undefined"&&!!window.speechSynthesis
+    &&typeof window.speechSynthesis.speak==="function"
+    &&typeof window.speechSynthesis.cancel==="function"
+    &&typeof window.SpeechSynthesisUtterance==="function"}catch(e){return false}
+}
+function enVoices(){if(!ttsSupported())return[];
+  try{return (window.speechSynthesis.getVoices()||[]).filter(function(v){return /^en[-_]/i.test(v.lang)})}catch(e){return[]}}
 function pickVoice(){var vs=enVoices();
   return vs.filter(function(v){return /natural|neural/i.test(v.name)})[0]||vs[0]||null}
 /* ---------- sample reading audio ---------- */
@@ -872,7 +880,7 @@ function setTtsStatus(msg,isError,failedText){
   var bar=document.getElementById("ttsbar");
   if(bar){bar.hidden=!msg;bar.textContent=msg||"";
     bar.className="tts-status small"+(isError?" tts-err":"");
-    if(isError&&failedText){
+    if(isError&&failedText&&ttsSupported()){
       var bb=document.createElement("button");bb.className="btn ghost tts-fallback";
       bb.textContent="Use browser voice instead (not neural)";
       bb.onclick=function(){browserSpeak(failedText)};
@@ -884,22 +892,37 @@ function setTtsStatus(msg,isError,failedText){
     el.className="tts-status small"+(isError?" tts-err":"");
   });
 }
-function browserSpeak(text,label){
-  stopSpeak();
+function browserSpeak(text,label,rate){
+  /* Guarded fallback only. Some phone browsers have no speech synthesis at
+     all; never reference the bare globals, never throw, never show raw errors. */
   try{
-    var u=new SpeechSynthesisUtterance(text);u.lang="en-GB";
-    u.rate=state.prefs.rate||1.02;var v=pickVoice();if(v){u.voice=v;u.lang=v.lang}
+    stopSpeak();
+    if(!ttsSupported()){
+      setTtsStatus("This browser has no built-in voice, so that word can't be "
+        +"read aloud here. The pre-recorded sample audio still works — tap "
+        +"“Hear the passage”, a sentence, or a sound to listen.",true);
+      return false;
+    }
+    var u=new window.SpeechSynthesisUtterance(String(text||""));u.lang="en-GB";
+    u.rate=rate||state.prefs.rate||1.02;
+    var v=pickVoice();if(v){try{u.voice=v;u.lang=v.lang}catch(e){}}
     u.onend=function(){setTtsStatus("Finished (browser voice).")};
-    u.onerror=function(e){setTtsStatus("Browser voice failed: "+(e.error||"unknown error"),true)};
-    speechSynthesis.speak(u);
+    u.onerror=function(){setTtsStatus("The browser voice couldn't play that. "
+      +"The pre-recorded sample audio still works.",true)};
+    window.speechSynthesis.speak(u);
     setTtsStatus((label?label+" · ":"")+"Browser voice.");
-  }catch(e){setTtsStatus("Browser voice failed: "+e.message,true)}
+    return true;
+  }catch(e){
+    try{setTtsStatus("The browser voice couldn't play that. "
+      +"The pre-recorded sample audio still works.",true)}catch(_e){}
+    return false;
+  }
 }
 function stopSpeak(){
   tts.seq++;tts.loopToken++;tts.segmentEnd=null;tts.kind="";
   if(tts.timer){clearInterval(tts.timer);tts.timer=0}
   if(tts.audio){try{tts.audio.pause()}catch(e){}tts.audio=null}
-  try{speechSynthesis.cancel()}catch(e){}
+  try{if(ttsSupported())window.speechSynthesis.cancel()}catch(e){}
   document.querySelectorAll(".sent.playing").forEach(function(el){el.classList.remove("playing")});
   setTtsStatus("");
 }
@@ -1037,15 +1060,15 @@ function playAudioFile(rel,opts){
     tts.audio=null;tts.kind="";
     if(tts.timer){clearInterval(tts.timer);tts.timer=0}
     document.querySelectorAll(".sent.playing").forEach(function(el){el.classList.remove("playing")});
-    setTtsStatus("The sample audio could not be loaded. "+
-      "You can use the browser voice instead.",true,opts.fallbackText||"");
+    setTtsStatus("The sample audio could not be loaded. Check your connection, then tap again."
+      +(ttsSupported()?" You can use the browser voice instead.":""),true,opts.fallbackText||"");
   });
   setTtsStatus(opts.label||"Playing sample reading…");
   var playPromise=audio.play();
   if(playPromise&&playPromise.catch)playPromise.catch(function(err){
     if(mySeq!==tts.seq)return;
-    setTtsStatus("Audio playback was blocked or failed: "+((err&&err.message)||err)+
-      ". Tap Hear the passage again.",true,opts.fallbackText||"");
+    setTtsStatus("Audio playback was blocked or failed. Tap Hear the passage again.",
+      true,opts.fallbackText||"");
   });
   return audio;
 }
@@ -1057,7 +1080,7 @@ function speakPassage(p,slow){
   }
   playAudioFile(meta.file,{
     kind:"passage",
-    slow:slow,rate:state.prefs.speed,timings:meta.sentences,
+    slow:slow,rate:slow?0.82:(state.prefs.speed||1.15),timings:meta.sentences,
     label:"Sample reading (loudness-normalised)",
     fallbackText:p.paragraphs.join(" ")});
 }
@@ -1086,12 +1109,77 @@ function playSentence(p,idx){
         setTimeout(function(){if(token===tts.loopToken)playSentence(p,idx)},450);
     }});
 }
-function speak(text,opts){
-  opts=opts||{};
-  browserSpeak(text,opts.label||"");
+function normWord(w){return String(w||"").toLowerCase().replace(/[^a-z']/g,"").replace(/^'+|'+$/g,"")}
+function findWordAudio(word){
+  /* Pre-generated audio first: the sentence containing the word in the
+     current passage, then in any passage, then a sound-drill example. */
+  var target=normWord(word);if(!target)return null;
+  var ordered=[];
+  if(state.passage)ordered.push(state.passage);
+  allPassages().forEach(function(p){if(!state.passage||p.id!==state.passage.id)ordered.push(p)});
+  for(var i=0;i<ordered.length;i++){
+    var p=ordered[i],meta=PASSAGE_AUDIO[p.id];
+    if(!meta||!meta.sentences)continue;
+    var sents=splitSentences(p.paragraphs.join(" "));
+    for(var j=0;j<sents.length&&j<meta.sentences.length;j++){
+      var toks=sents[j].split(/\s+/).map(normWord);
+      if(toks.indexOf(target)>=0)
+        return {file:meta.file,start:meta.sentences[j][0],end:meta.sentences[j][1],
+          sentence:sents[j],passage:p};
+    }
+  }
+  for(var k in SOUND_EXAMPLES){
+    if(normWord(SOUND_EXAMPLES[k])===target&&SOUND_AUDIO.segments[k])
+      return {file:SOUND_AUDIO.file,start:SOUND_AUDIO.segments[k][0],
+        end:SOUND_AUDIO.segments[k][1],sentence:SOUND_EXAMPLES[k],passage:null};
+  }
+  return null;
 }
 function speakWord(word,slow){
-  browserSpeak(word,"Word: "+word);
+  try{
+    var hit=findWordAudio(word);
+    if(hit){
+      playAudioFile(hit.file,{kind:"word",rate:slow?0.72:1.0,
+        start:hit.start,end:hit.end,
+        label:"“"+word+"”"+(slow?" slowly":"")+" — in its sentence: "+hit.sentence,
+        doneLabel:"“"+word+"” played"+(slow?" slowly":"")+".",
+        fallbackText:word});
+      return true;
+    }
+  }catch(e){}
+  return browserSpeak(word,"Word: "+word,slow?0.72:0.95);
+}
+function speak(text,opts){
+  opts=opts||{};
+  try{
+    var clean=String(text||"").trim();
+    if(!clean)return false;
+    if(/^[^\s,]+$/.test(clean))return speakWord(clean,!!opts.slow);
+    var parts=clean.split(/\s*,\s*/).filter(Boolean);
+    if(parts.length>1&&parts.every(function(w){return /^[^\s]+$/.test(w)})){
+      /* Drill word list: chain pre-generated clips where we have them. */
+      var idx=0;
+      var next=function(){
+        if(idx>=parts.length){setTtsStatus("Drill words finished.");return}
+        var w=parts[idx++],hit=null;
+        try{hit=findWordAudio(w)}catch(e){}
+        if(hit)playAudioFile(hit.file,{kind:"word",rate:opts.slow?0.72:1.0,
+          start:hit.start,end:hit.end,label:"“"+w+"” — "+hit.sentence,
+          doneLabel:"“"+w+"” played.",fallbackText:w,onDone:next});
+        else if(browserSpeak(w,"Word: "+w,opts.slow?0.72:0.95)){
+          /* Browser voice has no reliable end hook here; move on shortly. */
+          setTimeout(next,Math.max(900,w.length*180));
+        }else next();
+      };
+      next();return true;
+    }
+    /* Longer text: current passage sample if it matches, else guarded TTS. */
+    if(state.passage&&PASSAGE_AUDIO[state.passage.id]
+       &&normWord(clean)===normWord(state.passage.paragraphs.join(" "))){
+      speakPassage(state.passage,!!opts.slow);return true;
+    }
+  }catch(e){}
+  return browserSpeak(text,opts.label||"",opts.slow?0.72:undefined);
 }
 var SOUND_EXAMPLES={"θ":"think","ð":"this","v":"very","w":"we","ʃ":"sheep","ʒ":"measure",
  "ʧ":"chair","ʤ":"judge","ŋ":"sing","æ":"cat","ɪ":"ship","i":"sheep","ʊ":"book","u":"too",
@@ -1155,7 +1243,10 @@ function recErrorText(err){
 }
 /* Live speech recognition is only the "heard so far" display and a labelled
    fallback. True scoring hears the recorded audio with the phoneme model. */
-function srCtor(){return window.SpeechRecognition||window.webkitSpeechRecognition||null}
+function srCtor(){try{
+  if(typeof window.SpeechRecognition==="function")return window.SpeechRecognition;
+  if(typeof window.webkitSpeechRecognition==="function")return window.webkitSpeechRecognition;
+}catch(e){}return null}
 function startRecognition(){
   rec.segments=[];rec.liveText="";rec.srError="";
   var C=srCtor();
@@ -1589,7 +1680,8 @@ function ownTabMain(){
     });
   }
   function startRecognition(){
-    var C=window.SpeechRecognition||window.webkitSpeechRecognition;
+    var C=(typeof window.SpeechRecognition==="function"&&window.SpeechRecognition)
+      ||(typeof window.webkitSpeechRecognition==="function"&&window.webkitSpeechRecognition)||null;
     if(!C)return;
     try{
       sr=new C();sr.lang="en-GB";sr.continuous=true;sr.interimResults=true;wantSr=true;segs=[];live="";
