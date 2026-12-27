@@ -265,6 +265,19 @@ body.is-recording .passage,.rec-reading .passage{font-size:27px}
 .choice.on{background:#ffe45e}
 .drill-word{font-family:ui-rounded,system-ui,sans-serif;font-weight:950}
 .cefr-big{color:#5b2ee5}
+
+
+/* Sound Garden — day streak, flowers wilt gently on missed days, recover on practice */
+.garden-bed.wilt-1{filter:saturate(.75)} .garden-bed.wilt-2{filter:saturate(.45) sepia(.25)} .garden-bed.wilt-3{filter:saturate(.2) sepia(.5)}
+.garden-streak{font-size:20px;font-weight:900} .garden-day.missed{background:#f3e8d8;opacity:.85}
+.garden-bed{font-size:26px;line-height:1.5;letter-spacing:2px;word-break:break-all;background:linear-gradient(180deg,#dff7e3,#fff6e9);border:2.5px solid #171321;border-radius:16px;padding:10px 14px;box-shadow:3px 3px 0 #171321}
+.garden-strip{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.garden-day{flex:1;min-width:38px;text-align:center;background:#fff;border:2px solid #171321;border-radius:12px;padding:6px 2px;font-size:20px}
+.garden-day small{display:block;font-size:10px;font-weight:800;color:#5d5570}
+.garden-day.rest{opacity:.75;background:#efe9ff}
+/* Nori mascot avatar */
+.nori-wrap{display:inline-flex;align-items:center;gap:10px;vertical-align:middle}.nori-svg{width:54px;height:54px;flex:0 0 auto;filter:drop-shadow(2px 3px 0 rgba(23,19,33,.25));animation:noriBob 2.4s ease-in-out infinite}.nori-svg.big{width:150px;height:150px}.nori-svg.small{width:38px;height:38px}@keyframes noriBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}@media(prefers-reduced-motion:reduce){.nori-svg{animation:none}}
+.nori-bubble{background:#fff;border:2.5px solid #171321;border-radius:18px;box-shadow:4px 4px 0 #171321;padding:10px 14px;font-weight:700;color:#171321;position:relative}.nori-home{display:flex;gap:14px;align-items:center}.nori-home .nori-svg{width:86px;height:86px}.nori-custom{display:flex;gap:18px;flex-wrap:wrap;align-items:center}.nori-options{display:grid;gap:12px;flex:1;min-width:240px}.nori-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.nori-row b{min-width:92px}.nori-choice{border:2.5px solid #171321;border-radius:999px;background:#fff;color:#171321;padding:7px 13px;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 #171321}.nori-choice.on{background:#ffd166}.nori-swatch{width:34px;height:34px;padding:0;border-radius:50%}.nori-swatch.on{outline:3px solid #171321;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -469,7 +482,7 @@ var state = { view:"home", level:"All", cat:"All", len:"All", sort:"recommended"
   drillSound:null, drill:null, quiz:null, pairQuiz:null, wordQ:"", diagnostics:[], queueDone:{},
   accountId:"guest", accountName:"Guest", accountPanel:false, accountMsg:"",
   diag:null, diagResult:null, recordMode:"whole", sectionIdx:0, sectionReports:{},
-  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false}, notice:"" };
+  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}}, notice:"" };
 var BASE_PASSAGES=E.PASSAGES.slice();
 var ACCOUNT_KEYS={accounts:"speakup.accounts.v1",session:"speakup.session.v1",
   device:"speakup.device.v1"};
@@ -495,7 +508,7 @@ function loadAccounts(){
 function saveAccounts(data){return lsSet(ACCOUNT_KEYS.accounts,data)}
 function defaultPrefs(){
   return {rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,
-    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false};
+    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
 }
 function emptyAccountData(){
   return {version:1,updatedAt:new Date().toISOString(),
@@ -823,9 +836,38 @@ migrateLegacyGuest();
     loadAccount("guest","Guest");
   }
 })();
+
+/* Nori the Sound Blob — changeable avatar, saved per account */
+var NORI_COLORS={sunset:["#ff5d73","#ffb703","Sunset"],mint:["#06d6a0","#b8f135","Mint"],grape:["#7b2ff7","#ff70a6","Grape"],ocean:["#118ab2","#4cc9f0","Ocean"],berry:["#ef476f","#9b5de5","Berry"]};
+function noriNorm(n){n=n&&typeof n==="object"?n:{};return{color:NORI_COLORS[n.color]?n.color:"sunset",accessory:["headphones","cap","stars","bow","none"].indexOf(n.accessory)>=0?n.accessory:"headphones",expression:["sing","wink","cheer","calm"].indexOf(n.expression)>=0?n.expression:"sing"}}
+function noriSvg(n,cls){n=noriNorm(n);var c=NORI_COLORS[n.color],id="ng"+Math.random().toString(36).slice(2,8);
+ var eyes=n.expression==="wink"?'<circle cx="72" cy="88" r="10" fill="#fff"/><circle cx="74" cy="90" r="5.5" fill="#171321"/><path d="M112 88q10-8 20 0" stroke="#171321" stroke-width="6" fill="none" stroke-linecap="round"/>'
+ :n.expression==="calm"?'<path d="M58 90q12-10 24 0M112 90q12-10 24 0" stroke="#171321" stroke-width="6" fill="none" stroke-linecap="round"/>'
+ :'<circle cx="70" cy="88" r="13" fill="#fff"/><circle cx="126" cy="88" r="13" fill="#fff"/><circle cx="73" cy="91" r="7" fill="#171321"/><circle cx="129" cy="91" r="7" fill="#171321"/><circle cx="76" cy="87" r="2.5" fill="#fff"/><circle cx="132" cy="87" r="2.5" fill="#fff"/>';
+ var mouth=n.expression==="sing"?'<path d="M76 112q24-8 48 0q-2 34-24 36q-22-2-24-36z" fill="#7f1d2d" stroke="#171321" stroke-width="5"/><ellipse cx="100" cy="137" rx="15" ry="8" fill="#ff7b8a"/>'
+ :n.expression==="cheer"?'<path d="M72 110q28 30 56 0q-4 28-28 30q-24-2-28-30z" fill="#7f1d2d" stroke="#171321" stroke-width="5"/><path d="M82 132q18-10 36 0" stroke="#ff7b8a" stroke-width="9" fill="none" stroke-linecap="round"/>'
+ :n.expression==="wink"?'<path d="M78 116q22 16 44-2" stroke="#171321" stroke-width="6" fill="none" stroke-linecap="round"/>'
+ :'<path d="M82 118q18 12 36 0" stroke="#171321" stroke-width="6" fill="none" stroke-linecap="round"/>';
+ var acc=n.accessory==="headphones"?'<path d="M38 92a66 66 0 0 1 124 0" fill="none" stroke="#5b2ee5" stroke-width="15"/><rect x="22" y="82" width="30" height="48" rx="15" fill="#5b2ee5" stroke="#171321" stroke-width="5"/><rect x="148" y="82" width="30" height="48" rx="15" fill="#5b2ee5" stroke="#171321" stroke-width="5"/><text x="163" y="114" text-anchor="middle" font-size="22" fill="#fff" font-weight="900">♪</text>'
+ :n.accessory==="cap"?'<path d="M48 48q52-38 104 0l-8 12H56z" fill="#ff4d6d" stroke="#171321" stroke-width="5"/><path d="M138 52q34-4 44 10q-24 10-48 2z" fill="#ffd166" stroke="#171321" stroke-width="5"/>'
+ :n.accessory==="stars"?'<path d="M70 66l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2zM126 66l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#ffd166" stroke="#171321" stroke-width="4" stroke-linejoin="round"/>'
+ :n.accessory==="bow"?'<path d="M100 154l-34-18v36zM100 154l34-18v36z" fill="#118ab2" stroke="#171321" stroke-width="5" stroke-linejoin="round"/><circle cx="100" cy="154" r="9" fill="#ffd166" stroke="#171321" stroke-width="4"/>':"";
+ return '<svg class="nori-svg '+(cls||"")+'" viewBox="0 0 200 190" role="img" aria-label="Nori the Sound Blob"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+c[0]+'"/><stop offset="1" stop-color="'+c[1]+'"/></linearGradient></defs><path d="M34 104q-24-8-20-28q18-2 28 16zM166 112q28-10 30 8q-12 16-34 10z" fill="url(#'+id+')" stroke="#171321" stroke-width="5" stroke-linejoin="round"/><path d="M100 28q62 0 68 62q5 58-38 72l16 10q-28 8-46-2q-58 8-68-48Q24 54 78 34q10-6 22-6z" fill="url(#'+id+')" stroke="#171321" stroke-width="6" stroke-linejoin="round"/><ellipse cx="55" cy="112" rx="14" ry="9" fill="#ff8fab" opacity=".85"/><ellipse cx="145" cy="112" rx="14" ry="9" fill="#ff8fab" opacity=".85"/>'+eyes+mouth+acc+'<path d="M18 72q-10 18 0 36M182 64q12 20 2 42" stroke="#5b2ee5" stroke-width="6" fill="none" stroke-linecap="round"/></svg>'}
+
+function nori(){return noriNorm(state.prefs&&state.prefs.nori)}
+function noriHtml(msg,cls){return '<div class="nori-wrap">'+noriSvg(nori(),cls)+(msg?'<div class="nori-bubble">'+msg+'</div>':"")+'</div>'}
+function noriCustomHtml(){var n=nori();
+ function row(label,key,opts){return '<div class="nori-row"><b>'+label+'</b>'+opts.map(function(o){return '<button type="button" class="nori-choice'+(key==="color"?" nori-swatch":"")+(n[key]===o[0]?" on":"")+'" data-nori="'+key+':'+o[0]+'" '+(key==="color"?'style="background:linear-gradient(135deg,'+NORI_COLORS[o[0]][0]+','+NORI_COLORS[o[0]][1]+')" title="'+o[1]+'" aria-label="'+o[1]+'"':"")+'>'+(key==="color"?"":o[1])+'</button>'}).join("")+'</div>'}
+ return '<div class="card"><h2 class="sec" style="margin-top:0">🎤 Your Nori avatar</h2><p class="note">Nori is Sonoro’s sound blob. Make Nori yours — saved for '+esc(state.accountName)+'.</p><div class="nori-custom"><div id="nori-preview">'+noriSvg(n,"big")+'</div><div class="nori-options">'
+ +row("Colour","color",Object.keys(NORI_COLORS).map(function(k){return[k,NORI_COLORS[k][2]]}))
+ +row("Accessory","accessory",[["headphones","🎧 Headphones"],["cap","🧢 Cap"],["stars","⭐ Star glasses"],["bow","🎀 Bow tie"],["none","None"]])
+ +row("Expression","expression",[["sing","🎵 Singing"],["wink","😉 Wink"],["cheer","🎉 Cheering"],["calm","😌 Calm"]])
+ +'<div class="nori-row"><button type="button" class="nori-choice" id="nori-random">🎲 Surprise me</button></div></div></div></div>'}
+function wireNori(){document.querySelectorAll("[data-nori]").forEach(function(b){b.onclick=function(){var p=b.dataset.nori.split(":");state.prefs.nori=nori();state.prefs.nori[p[0]]=p[1];savePrefs();render()}});
+ var r=document.getElementById("nori-random");if(r)r.onclick=function(){function pick(a){return a[Math.floor(Math.random()*a.length)]}state.prefs.nori={color:pick(Object.keys(NORI_COLORS)),accessory:pick(["headphones","cap","stars","bow","none"]),expression:pick(["sing","wink","cheer","calm"])};savePrefs();render()}}
 function accountHtml(){
   var isGuest=state.accountId==="guest";
-  var h='<div class="accountbar"><div><span class="who">'
+  var h='<div class="accountbar"><div class="nori-wrap">'+noriSvg(nori(),"small")+'<div><span class="who">'
     +(isGuest?"👤 Guest":("👤 "+esc(state.accountName)))
     +'</span><span class="small">'
     +(isGuest?"Progress is saved on this device only. Create a local profile to keep people separate."
@@ -2521,7 +2563,8 @@ function wordDetail(w){
       try{if(window.opener)window.opener.postMessage({type:"speakup-owntab-score",
         title:D.title,kind:D.kind,passageId:D.passageId,overall:report.overall,
         accuracy:report.accuracy,fluency:report.fluency,completeness:report.completeness,
-        problemWords:report.problemWords.slice(0,12),
+        calibration:report.calibration||null,
+    problemWords:report.problemWords.slice(0,12),
         soundScores:(report.soundScores||[]).map(function(s){
           return{key:s.key||s.sound||"",label:s.label,score:s.score,weak:s.weak,attempts:s.attempts}})},
         /^https?:/.test(location.origin)?location.origin:"*")}catch(e){}
@@ -2779,13 +2822,14 @@ function phonemeProgress(p){
 }
 var phonemeEnginePromise=null,phonemeReady=false,modelPreloadPromise=null;
 function loadPhonemeEngine(){
-  if(window.PhonemeEngine)return Promise.resolve(window.PhonemeEngine);
+  if(window.PhonemeEngine){try{window.PhonemeEngine.setCalibration(state.prefs.calibration)}catch(e){}return Promise.resolve(window.PhonemeEngine)}
   if(phonemeEnginePromise)return phonemeEnginePromise;
   phonemeEnginePromise=new Promise(function(resolve,reject){
     var sc=document.createElement("script");
     sc.src=audioAssetUrl("assets/phoneme/engine.js");
     sc.onload=function(){
-      if(window.PhonemeEngine)resolve(window.PhonemeEngine);
+      if(window.PhonemeEngine){try{window.PhonemeEngine.setCalibration(state.prefs.calibration)}catch(e){}
+        resolve(window.PhonemeEngine)}
       else reject(new Error("phoneme engine did not initialise"))};
     sc.onerror=function(){phonemeEnginePromise=null;
       reject(new Error("phoneme engine could not load"))};
@@ -2957,6 +3001,76 @@ function passageCard(p,why){
     +(p.levelReason?'<div class="levelreason">'+esc(p.levelReason)+'</div>':'')
     +(why?'<div class="why">'+esc(why)+'</div>':'')+'</button>';
 }
+
+function deleteCustomPassage(id){
+  var p=findPassage(id);
+  if(!p||p.category!=="Custom")return;
+  if(!window.confirm('Delete "'+p.title+'"? This cannot be undone.'))return;
+  try{if(typeof rec!=="undefined"&&rec.status==="recording")stopRec()}catch(e){}
+  try{clearAudio()}catch(e){}
+  E.PASSAGES=E.PASSAGES.filter(function(x){return x.id!==id});
+  if(state.readIds)delete state.readIds[id];
+  if(state.passage&&state.passage.id===id){state.passage=null;state.report=null;state.view="home"}
+  state.notice='Deleted "'+p.title+'".';
+  saveProgress();render();
+}
+
+/* ---------- Sound Garden ----------
+   Day streak like Duolingo, but gentle: practice today/yesterday keeps
+   the streak alive; missed days make flowers wilt (🥀) and the streak
+   resets, but total practice/species never reset and one practice
+   revives the garden. Derived from session timestamps, retroactive. */
+var GARDEN_FLOWERS={passage:"🌻",scene:"🌷",drill:"🌼",section:"🌸",diagnostic:"🪻"};
+var GARDEN_SPECIES=[[1,"🌱 First sprout"],[5,"🌼 Daisies"],[10,"🌻 Sunflowers"],
+ [25,"🌷 Tulips"],[50,"🪻 Lavender"],[100,"🌳 The big tree"]];
+function gardenData(){
+  var byDay={},kinds={};
+  (state.sessions||[]).forEach(function(s){
+    var d=new Date(s.when);if(isNaN(d))return;
+    var key=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+    byDay[key]=(byDay[key]||0)+1;kinds[s.kind||"passage"]=1});
+  var total=(state.sessions||[]).length;
+  var species=GARDEN_SPECIES.filter(function(x){return total>=x[0]});
+  var next=GARDEN_SPECIES.filter(function(x){return total<x[0]})[0]||null;
+  var dayMs=86400000,today=new Date();today.setHours(0,0,0,0);
+  var days=Object.keys(byDay).map(function(k){var a=k.split("-");return new Date(+a[0],+a[1]-1,+a[2]).getTime()}).sort(function(a,b){return a-b});
+  var streak=0,best=0,run=0,prev=null;
+  days.forEach(function(t){run=(prev!==null&&t-prev===dayMs)?run+1:1;if(run>best)best=run;prev=t});
+  var last=days.length?days[days.length-1]:null;
+  var gap=last===null?null:Math.round((today.getTime()-last)/dayMs);
+  if(gap!==null&&gap<=1){streak=1;for(var i=days.length-1;i>0;i--){if(days[i]-days[i-1]===dayMs)streak++;else break}}
+  var wilt=gap===null?0:gap<=0?0:gap===1?1:gap===2?2:3;
+  return{total:total,activeDays:Object.keys(byDay).length,byDay:byDay,
+    variety:Object.keys(kinds).length,species:species,next:next,
+    streak:streak,bestStreak:best,gap:gap,wilt:wilt,practicedToday:gap===0}}
+function gardenHtml(compact){
+  var g=gardenData(),flowerArr=(state.sessions||[]).slice(-48).map(function(s){
+    return GARDEN_FLOWERS[s.kind]||"🌸"});
+  if(g.wilt>=2)flowerArr=flowerArr.map(function(f,i){return i% (g.wilt===2?3:2)===0?"🥀":f});
+  var flowers=flowerArr.join("");
+  var strip="",today=new Date();
+  for(var i=13;i>=0;i--){var d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);
+    var key=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(),n=g.byDay[key]||0;
+    var missed=n===0&&i>0&&g.total>0;
+    strip+='<div class="garden-day'+(n?"":missed?" missed":" rest")+'" title="'+d.toDateString()+'">'
+      +(n===0?(missed?"🥀":"🌙"):n===1?"🌱":n===2?"🌿":"🌻")
+      +'<small>'+["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()]+' '+d.getDate()+'</small></div>'}
+  var h='<div class="card"><h2 class="sec" style="margin-top:0">🌻 Sound Garden</h2>'
+    +'<p class="garden-streak">🔥 '+g.streak+'-day streak'+(g.bestStreak>g.streak?' · best '+g.bestStreak:'')
+    +(g.practicedToday?' · done today ✓':g.streak?' · practice today to keep it':'')+'</p>'
+    +'<p class="note">'+(g.wilt===0?'Your garden is fresh and blooming. 🌻'
+      :g.wilt===1?'Your flowers are a little thirsty — one practice today keeps your streak and perks them up. 💧'
+      :'Your flowers have wilted a bit while you were away 🥀 — no worries, one practice revives them and starts a new streak. Your total progress never resets.')+'</p>'
+    +'<div class="garden-bed wilt-'+g.wilt+'">'+(flowers||"🌱")+'</div>'
+    +'<p class="note"><strong>'+g.total+'</strong> practices · <strong>'+g.activeDays
+    +'</strong> growing days · <strong>'+g.variety+'</strong> kinds of practice'
+    +(g.species.length?' · unlocked: '+g.species.map(function(x){return x[1]}).join(" "):"")
+    +(g.next?' · next species '+g.next[1]+' at '+g.next[0]+' total practices (no deadline)':"")
+    +'</p>';
+  if(!compact)h+='<div class="garden-strip">'+strip+'</div>'
+    +'<p class="small">Last 14 days: 🌱 one practice · 🌿 two · 🌻 three or more · 🥀 missed day · 🌙 today, not yet.</p>';
+  return h+'</div>'}
+
 function home(){
   var list=allPassages().filter(function(p){
     return (state.level==="All"||p.level===state.level)&&(state.cat==="All"||p.category===state.cat)
@@ -2969,6 +3083,8 @@ function home(){
   else list=list.slice();
   var h='<h1>Sonoro <span class="live">EN</span></h1>'
     +'<p class="sub">Read a passage aloud. Get word-by-word feedback — including words people understand but that are not quite accurate yet.</p>';
+  h+='<div class="card nori-home">'+noriSvg(nori())+'<div class="nori-bubble">Hi, I’m Nori! Pick a passage and let’s make some sounds together. 🎵</div></div>';
+  h+=gardenHtml(true);
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
   h+=accountHtml();
   h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic test</h2>'
@@ -2993,7 +3109,7 @@ function home(){
     +'<div class="row" style="margin-top:12px"><button class="btn" id="csave">Save &amp; practise</button></div>'
     +'<p class="small" id="cerr"></p></div>';
   var custom=allPassages().filter(function(p){return p.category==="Custom"});
-  if(custom.length)h+='<h2 class="sec">My custom passages</h2><div class="grid">'+custom.map(function(p){return passageCard(p)}).join("")+'</div>';
+  if(custom.length)h+='<h2 class="sec">My custom passages</h2><div class="grid">'+custom.map(function(p){return '<div>'+passageCard(p)+'<div class="row" style="margin-top:8px"><button class="btn ghost" type="button" data-del-custom="'+esc(p.id)+'" style="color:#b00020">🗑 Delete</button></div></div>'}).join("")+'</div>';
   var recs=recommendations();
   if(recs.length)h+='<h2 class="sec">Recommended passages</h2><div class="grid">'
     +recs.map(function(r){return passageCard(r.p,r.why)}).join("")+'</div>';
@@ -3022,6 +3138,7 @@ function home(){
   document.getElementById("len").onchange=function(e){state.len=e.target.value;render()};
   document.getElementById("sort").onchange=function(e){state.sort=e.target.value;render()};
   app.querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){var p=findPassage(b.dataset.p);if(p)openPassage(p)}});
+  app.querySelectorAll("[data-del-custom]").forEach(function(b){b.onclick=function(){deleteCustomPassage(b.dataset.delCustom)}});
   var cs=document.getElementById("csave");
   if(cs)cs.onclick=function(){
     var text=document.getElementById("ctext").value.trim();
@@ -3083,6 +3200,7 @@ function sectionRecorderHtml(p){
 function read(){
   var p=state.passage;if(!p){state.view="home";return home()}
   var h='<button class="back" id="back">← All passages</button>'
+    +(p.category==="Custom"?'<div class="row" style="margin:8px 0"><button class="btn ghost" id="delcustom" type="button" style="color:#b00020">🗑 Delete this custom passage</button></div>':"")
     +'<h1 class="passage-title">'+esc(p.title)+'</h1>'+((state.prefs.zhCaptions&&zhFor(p)&&zhFor(p).titleZh)?'<p class="zhtitle" lang="zh-CN">'+esc(zhFor(p).titleZh)+'</p>':"")+'<div class="meta" style="margin:0 0 6px"><span class="tag lvl" title="'+esc(p.levelReason||"")+'">'+p.level+'</span>'
     +'<span class="tag">'+esc(p.category)+'</span><span class="tag">'+E.passageWords(p)+' words</span>'
     +(p.source?'<span class="tag">'+esc(p.source)+(p.date?' · '+esc(p.date):'')+'</span>':'')+'</div>'
@@ -3116,6 +3234,7 @@ function read(){
   if(state.report)h+=reportHtml(state.report);
   app.innerHTML=h;
   document.getElementById("back").onclick=function(){if(rec.status==="recording")stopRec();state.view="home";render()};
+  var dc=document.getElementById("delcustom");if(dc)dc.onclick=function(){deleteCustomPassage(p.id)};
   document.getElementById("listen").onclick=function(){speakPassage(p,state.prefs.ttsSlow)};
   document.getElementById("stop").onclick=function(){stopSpeak()};
   function applySpeed(v){
@@ -3215,6 +3334,9 @@ function reportHtml(r){
   if(r.mismatch)h+='<div class="warn"><strong>What was heard does not match the passage.</strong> Only '+Math.round(r.matchRatio*100)+'% of the passage sounds were heard clearly. Check you read this passage, then try again — the scores below show what was actually heard.</div>';
   h+='<div class="scores"><div class="score"><b>'+r.overall+'</b><span>OVERALL</span></div><div class="score"><b>'+r.accuracy+'</b><span>ACCURACY</span></div><div class="score"><b>'+r.fluency+'</b><span>FLUENCY</span></div><div class="score"><b>'+r.completeness+'</b><span>COMPLETENESS</span></div></div>';
   h+='<p class="note">'+r.wpm+' words per minute · '+r.accurateCount+' accurate · '+r.amberCount+' understandable but inaccurate · '+r.redCount+' need work</p>';
+  if(r.calibration)h+='<p class="note">Scoring calibration <strong>'+esc(r.calibration.variant)
+    +'</strong> · overall A '+r.calibration.overallA+' / B '+r.calibration.overallB
+    +' (same recording, both shown — switch in Settings).</p>';
   if(r.methodNote)h+='<p class="note">'+esc(r.methodNote)+'</p>';
   h+='<div class="legend"><span><i style="background:var(--greenbg)"></i>Accurate</span><span><i style="background:var(--amberbg)"></i>Understandable, not accurate</span><span><i style="background:var(--redbg)"></i>Needs work</span></div>';
   h+='<p class="small">Tap any word to see each sound and what to change.</p>';
@@ -3513,6 +3635,7 @@ function progress(){
   var h='<h1>Progress</h1><p class="sub">'+esc(state.accountName)+'\'s saved history on this device — attempts, trend, diagnostic level and weakest sounds. Device-local only, not cloud.</p>';
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
   h+=accountHtml();
+  h+=gardenHtml(false);
   h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic level</h2>'
     +(state.diagResult
       ?'<p class="note">Estimated CEFR <strong style="font-size:22px">'+esc(state.diagResult.cefr)+'</strong>'
@@ -3714,9 +3837,11 @@ function diagnosticHtml(){
     +'<p class="sub">Read a short A2 excerpt, a short B1 excerpt, answer 12 vocabulary questions, then 6 sound words. Each reading is phoneme-scored on this device. '
     +'At the end you get an estimated CEFR level (A2–C1), your weakest sounds, '
     +'and passages to practise next. The result is saved to '
-    +esc(state.accountName)+'\'s progress on this device.</p>';
+    +esc(state.accountName)+'\'s progress on this device.</p>'
+    +'<div class="card nori-home">'+noriSvg(nori())+'<div class="nori-bubble">You’ve got this! Read naturally — I’m listening for your sounds, not perfection. 💪</div></div>';
   if(state.diagResult&&!state.diag){
     var r=state.diagResult;
+    h+='<div class="card nori-home">'+noriSvg(nori())+'<div class="nori-bubble">Great effort! Here’s where your sounds are shining. 🌟</div></div>';
     h+='<div class="card"><div class="row" style="align-items:flex-start">'
       +'<div><div class="cefr-big">'+esc(r.cefr)+'</div>'
       +'<p class="note" style="margin:4px 0">Estimated CEFR level'
@@ -3868,6 +3993,11 @@ function advanceDiagnostic(){
 
 function settings(){
   var h='<h1>Settings 设置</h1><p class="sub">Chinese help is off by default — turn on what you want. Saved for '+esc(state.accountName)+' on this device.</p>'
+   +noriCustomHtml()
+   +'<div class="card"><h2 class="sec" style="margin-top:0">🎚️ Scoring calibration</h2>'
+   +'<p class="note">Same phoneme model either way. <strong>B (calibrated)</strong> is stricter when a sound clearly becomes another sound (think → sink) and fairer to quiet function words. <strong>A (classic)</strong> is the original scoring. Every report shows both scores.</p>'
+   +'<div class="row"><button class="btn'+(state.prefs.calibration!=="A"?"":" ghost")+'" id="cal-b" type="button">B · Calibrated</button>'
+   +'<button class="btn'+(state.prefs.calibration==="A"?"":" ghost")+'" id="cal-a" type="button">A · Classic</button></div></div>'
    +'<div class="card"><h2 class="sec" style="margin-top:0">Chinese 中文帮助</h2>'
    +'<label class="toggle-row"><span><strong>Chinese captions under passage</strong><br><span class="small">每句英文下面显示中文翻译</span></span><input type="checkbox" id="set-zhcap" '+(state.prefs.zhCaptions?"checked":"")+'></label>'
    +'<label class="toggle-row"><span><strong>Chinese translation when tapping a word</strong><br><span class="small">点单词时显示中文意思</span></span><input type="checkbox" id="set-zhword" '+(state.prefs.zhWords?"checked":"")+'></label>'
@@ -3893,6 +4023,8 @@ function settings(){
    +'<p class="small" id="cloud-msg" aria-live="polite"></p></div>'
    +'<div class="card"><h2 class="sec" style="margin-top:0">Words</h2><p class="note">Words are manual-only. Reports, drills and the diagnostic never add words automatically — tap “Add to Words” yourself.</p></div>';
   app.innerHTML=h;
+  wireNori();
+  var cb=document.getElementById("cal-b"),ca=document.getElementById("cal-a");function setCal(v){state.prefs.calibration=v;savePrefs();if(window.PhonemeEngine)try{window.PhonemeEngine.setCalibration(v)}catch(e){}render()}if(cb)cb.onclick=function(){setCal("B")};if(ca)ca.onclick=function(){setCal("A")};
   document.getElementById("set-zhcap").onchange=function(e){state.prefs.zhCaptions=e.target.checked;savePrefs();render()};
   document.getElementById("set-zhword").onchange=function(e){state.prefs.zhWords=e.target.checked;savePrefs();render()};
   var sc=document.getElementById("sync-code");if(sc)try{sc.value=syncCodeExport()}catch(e){}
