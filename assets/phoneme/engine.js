@@ -535,7 +535,7 @@ function clamp100(v){return Math.max(0,Math.min(100,Math.round(v)))}
    computed on every report (shadow scoring) so the two can be
    compared honestly; Settings chooses which one is displayed. */
 var calibrationVariant="B";
-function setCalibration(v){calibrationVariant=(v==="A")?"A":"B";return calibrationVariant}
+function setCalibration(v){calibrationVariant=(v==="A"||v==="C")?v:"B";return calibrationVariant}
 function getCalibration(){return calibrationVariant}
 var CONFUSABLE={"TH:S":1,"TH:T":1,"TH:F":1,"DH:D":1,"DH:Z":1,"IH:IY":1,"IY:IH":1,
  "AE:EH":1,"EH:AE":1,"UH:UW":1,"UW:UH":1,"V:W":1,"W:V":1,"L:R":1,"R:L":1,
@@ -559,6 +559,31 @@ function phoneScoreB(word,pi,meta,scorerScore,scoreA){
      &&VOWELS[base]&&b<1.6&&!meta.isDeleted)
     b=b+(1.6-b)*0.35;
   return Math.max(0,Math.min(2,b))}
+
+/* Calibration C (candidate, shadow): B's ideas with smoother edges.
+   (1) Confusable-competitor cap is a sigmoid of the log-prob margin
+   instead of a hard step, so borderline sounds are judged in
+   proportion to the evidence; (2) scorer/GOP disagreement blends
+   continuously; (3) deletions penalised in proportion to GOP;
+   (4) word score = 0.6 mean + 0.4 weakest; (5) overall blends word
+   mean with accuracy and is completeness-aware, gentler curve.
+   A and B formulas are untouched; mismatch cap applies to all. */
+function phoneScoreC(word,pi,meta,scorerScore,scoreA){
+  var disagree=Math.min(1,Math.abs(scorerScore-meta.zsScore)/1.6);
+  var c=(1-0.35*disagree)*scorerScore+0.35*disagree*meta.zsScore;
+  c=Math.max(0,Math.min(2,0.55*c+0.45*meta.zsScore));
+  if(meta.isDeleted&&meta.gopAf<-0.6){
+    var sev=Math.min(1,(-meta.gopAf-0.6)/2.2);
+    c=Math.min(c,Math.max(0,Math.min(1.05,0.3*c+0.7*meta.zsScore))*(1-0.35*sev));}
+  var base=word.basePhones[pi];
+  if(CONFUSABLE[base+":"+meta.competingPhone]){
+    var k=1/(1+Math.exp(-(meta.lpm+1.1)*1.8)); /* 0=competitor wins big */
+    var cap=0.62+0.95*k;
+    if(c>cap)c=cap+(c-cap)*0.18;}
+  if(FUNCTION_WORDS[String(word.text||"").toLowerCase()]&&!word.stress[pi]
+     &&VOWELS[base]&&c<1.6&&!meta.isDeleted)
+    c=c+(1.6-c)*0.3;
+  return Math.max(0,Math.min(2,c))}
 function trimSilence(pcm){
   /* Energy VAD: drop long leading/trailing silence (and the alignment
      confusion it causes) before scoring. Keeps 200 ms of padding.
@@ -578,24 +603,25 @@ function trimSilence(pcm){
   return{pcm:pcm.slice(start,end),startSample:start}}
 
 function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[];
-  var phoneTotal=0,phoneScoreSum=0,phoneScoreSumA=0,phoneScoreSumB=0,deleted=0,fullLL=0,frames=0;
-  var wordScoresA=[],wordScoresB=[];
+  var phoneTotal=0,phoneScoreSum=0,phoneScoreSumA=0,phoneScoreSumB=0,phoneScoreSumC=0,deleted=0,fullLL=0,frames=0;
+  var wordScoresA=[],wordScoresB=[],wordScoresC=[];
   var uttSums=[0,0,0,0,0],uttWeight=0,transcriptParts=[];
   chunks.forEach(function(chunk){var built=chunk.built,cursor=0;
     frames+=chunk.frames;fullLL+=built.fullLL;
     var weight=Math.max(1,built.meta.length);uttWeight+=weight;
     for(var u=0;u<5;u++)uttSums[u]+=(chunk.utt[u]||0)*weight;
     transcriptParts.push(heardPhonemes(chunk.logp,chunk.frames));
-    chunk.words.forEach(function(word,wi){var phones=[],scores=[],scoresA=[],scoresB=[];
+    chunk.words.forEach(function(word,wi){var phones=[],scores=[],scoresA=[],scoresB=[],scoresC=[];
       word.phones.forEach(function(phone,pi){var k=cursor++,meta=built.meta[k];
         var scorerScore=Math.max(0,Math.min(2,chunk.phoneScores[k]||0));
         var scoreA=Math.max(0,Math.min(2,0.55*scorerScore+0.45*meta.zsScore));
         if(meta.isDeleted&&meta.gopAf<-1)
           scoreA=Math.min(scoreA,Math.max(0,Math.min(0.85,0.25*scoreA+0.75*meta.zsScore)));
         var scoreB=phoneScoreB(word,pi,meta,scorerScore,scoreA);
-        var finalScore=calibrationVariant==="A"?scoreA:scoreB;
-        scores.push(finalScore);scoresA.push(scoreA);scoresB.push(scoreB);
-        phoneScoreSumA+=scoreA;phoneScoreSumB+=scoreB;
+        var scoreC=phoneScoreC(word,pi,meta,scorerScore,scoreA);
+        var finalScore=calibrationVariant==="A"?scoreA:calibrationVariant==="C"?scoreC:scoreB;
+        scores.push(finalScore);scoresA.push(scoreA);scoresB.push(scoreB);scoresC.push(scoreC);
+        phoneScoreSumA+=scoreA;phoneScoreSumB+=scoreB;phoneScoreSumC+=scoreC;
         var score100=clamp100(finalScore/2*100);
         phoneTotal++;phoneScoreSum+=finalScore;if(meta.isDeleted)deleted++;
         var category=soundCategory(word,pi,phone);
@@ -614,9 +640,13 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
       var minA=Math.min.apply(null,scoresA.length?scoresA:[0]);
       var meanB=scoresB.reduce(function(a,b){return a+b},0)/Math.max(1,scoresB.length);
       var minB=Math.min.apply(null,scoresB.length?scoresB:[0]);
+      var meanC=scoresC.reduce(function(a,b){return a+b},0)/Math.max(1,scoresC.length);
+      var minC=Math.min.apply(null,scoresC.length?scoresC:[0]);
       wordScoresA.push(clamp100((0.75*meanA+0.25*minA)/2*100));
       wordScoresB.push(clamp100((0.65*meanB+0.35*minB)/2*100));
+      wordScoresC.push(clamp100((0.6*meanC+0.4*minC)/2*100));
       var wordScore=calibrationVariant==="A"?wordScoresA[wordScoresA.length-1]
+        :calibrationVariant==="C"?wordScoresC[wordScoresC.length-1]
         :wordScoresB[wordScoresB.length-1];
       var worst=phones.slice().sort(function(a,b){return a.score-b.score})[0];
       var diagnosis=null;
@@ -654,17 +684,23 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
     +0.3*Math.max(0,Math.min(10,utt[0]))*10);
   var accuracyB=calibrateCurve(clamp100(0.7*(phoneTotal?phoneScoreSumB/phoneTotal/2*100:0)
     +0.3*Math.max(0,Math.min(10,utt[0]))*10),1.15);
-  var accuracy=calibrationVariant==="A"?accuracyA:accuracyB;
+  var accuracyC=calibrateCurve(clamp100(0.65*(phoneTotal?phoneScoreSumC/phoneTotal/2*100:0)
+    +0.35*Math.max(0,Math.min(10,utt[0]))*10),1.12);
+  var accuracy=calibrationVariant==="A"?accuracyA:calibrationVariant==="C"?accuracyC:accuracyB;
   var fluency=clamp100(Math.max(0,Math.min(10,utt[1]))*10);
   var prosody=clamp100(Math.max(0,Math.min(10,utt[2]))*10);
   var wordMeanA=wordScoresA.length?wordScoresA.reduce(function(n,w){return n+w},0)/wordScoresA.length:0;
   var wordMeanB=wordScoresB.length?wordScoresB.reduce(function(n,w){return n+w},0)/wordScoresB.length:0;
   var overallA=clamp100(0.65*wordMeanA+0.35*Math.max(0,Math.min(10,utt[3]))*10);
   var overallB=calibrateCurve(clamp100(0.65*wordMeanB+0.35*Math.max(0,Math.min(10,utt[3]))*10),1.25);
+  var wordMeanC=wordScoresC.length?wordScoresC.reduce(function(n,w){return n+w},0)/wordScoresC.length:0;
+  var overallC=calibrateCurve(clamp100(0.55*wordMeanC+0.2*accuracyC
+    +0.25*Math.max(0,Math.min(10,utt[3]))*10),1.18);
+  if(completeness<85)overallC=clamp100(overallC*(0.82+0.18*completeness/85));
   var llPerFrame=frames?fullLL/frames:0;
   var mismatch=completeness<60||llPerFrame<-0.55;
-  if(mismatch){overallA=Math.min(overallA,45);overallB=Math.min(overallB,45)}
-  var overall=calibrationVariant==="A"?overallA:overallB;
+  if(mismatch){overallA=Math.min(overallA,45);overallB=Math.min(overallB,45);overallC=Math.min(overallC,45)}
+  var overall=calibrationVariant==="A"?overallA:calibrationVariant==="C"?overallC:overallB;
   var soundScores=Object.keys(soundAgg).map(function(key){var s=soundAgg[key];
     return{key:s.key,sound:s.sound,label:s.label,attempts:s.attempts,weak:s.weak,
       score:clamp100(s.scoreSum/Math.max(1,s.attempts))}})
@@ -681,7 +717,7 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
     problemWords:uniqueProblems,soundScores:soundScores,prosodyNotes:[],
     confidenceAvailable:false,transcript:transcriptParts.join("  "),
     phoneCount:phoneTotal,deletedPhones:deleted,logLikPerFrame:Math.round(llPerFrame*1000)/1000,
-    calibration:{variant:calibrationVariant,overallA:overallA,overallB:overallB,accuracyA:accuracyA,accuracyB:accuracyB},
+    calibration:{variant:calibrationVariant,overallA:overallA,overallB:overallB,overallC:overallC,accuracyA:accuracyA,accuracyB:accuracyB,accuracyC:accuracyC},
     method:"phoneme",
     methodNote:"True phoneme scoring on this device: a DistilHuBERT acoustic model heard the recording as sounds, forced-aligned them to the passage, and scored every phoneme with GOP plus a trained pronunciation scorer. Audio was not uploaded."}}
 function assessPcm(pcm,text,progress){
@@ -701,5 +737,5 @@ window.PhonemeEngine={assessBlob:assessBlob,assessPcm:assessPcm,prepare:ensureSe
   setAssetBase:setAssetBase,phonemize:phonemize,manifest:MANIFEST,
   setCalibration:setCalibration,getCalibration:getCalibration,
   _calibrationTest:{calibrateCurve:calibrateCurve,trimSilence:trimSilence,
-    phoneScoreB:phoneScoreB}};
+    phoneScoreB:phoneScoreB,phoneScoreC:phoneScoreC}};
 })();
