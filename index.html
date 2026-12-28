@@ -600,7 +600,7 @@ var state = { view:"home", level:"All", cat:"All", len:"All", sort:"recommended"
   drillSound:null, drill:null, quiz:null, pairQuiz:null, wordQ:"", diagnostics:[], queueDone:{},customPlans:[],
   accountId:"guest", accountName:"Guest", accountPanel:false, accountMsg:"",
   diag:null, diagResult:null, recordMode:"whole", sectionIdx:0, sectionReports:{},
-  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,uiLang:"en",calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}}, notice:"" };
+  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,uiLang:"en",pageMode:"standard",litePick:null,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}}, notice:"" };
 var BASE_PASSAGES=E.PASSAGES.slice();
 var ACCOUNT_KEYS={accounts:"speakup.accounts.v1",session:"speakup.session.v1",
   device:"speakup.device.v1"};
@@ -626,7 +626,7 @@ function loadAccounts(){
 function saveAccounts(data){return lsSet(ACCOUNT_KEYS.accounts,data)}
 function defaultPrefs(){
   return {rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,
-    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,uiLang:"en",calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
+    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,uiLang:"en",pageMode:"standard",litePick:null,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
 }
 function emptyAccountData(){
   return {version:1,updatedAt:new Date().toISOString(),
@@ -679,10 +679,27 @@ function savePrefs(){saveAccountData()}
 function applyAccountData(data){
   data=data&&typeof data==="object"?data:emptyAccountData();
   var prog=data.progress||{};
-  state.sessions=Array.isArray(prog.sessions)?prog.sessions.slice(-100):[];
+  /* sonoro-progreso-fix-v1 (EN parity): drop malformed sessions /
+     diagnostics so Progress never blanks on legacy/imported data. */
+  state.sessions=(Array.isArray(prog.sessions)?prog.sessions:[])
+    .filter(function(s){return s&&typeof s==="object"&&isFinite(+s.overall)})
+    .slice(-100)
+    .map(function(s){s.overall=Math.max(0,Math.min(100,Math.round(+s.overall)));
+      s.title=String(s.title||"Practice").slice(0,120);
+      if(!isFinite(Date.parse(s.when)))s.when=new Date().toISOString();
+      if(!Array.isArray(s.problemWords))s.problemWords=[];
+      if(!Array.isArray(s.soundScores))s.soundScores=[];
+      else s.soundScores=s.soundScores.filter(function(x){
+        return x&&typeof x==="object"&&x.label&&isFinite(+x.weak)&&isFinite(+x.attempts)});
+      return s});
   state.readIds=prog.readIds&&typeof prog.readIds==="object"?prog.readIds:{};
   state.vocab=prog.vocab&&typeof prog.vocab==="object"?prog.vocab:{};
-  state.diagnostics=Array.isArray(prog.diagnostics)?prog.diagnostics:[];
+  state.diagnostics=(Array.isArray(prog.diagnostics)?prog.diagnostics:[])
+    .filter(function(d){return d&&typeof d==="object"&&typeof d.cefr==="string"&&d.cefr})
+    .map(function(d){if(!d.levelScores||typeof d.levelScores!=="object")d.levelScores={};
+      if(!Array.isArray(d.weakestSounds))d.weakestSounds=[];
+      if(!isFinite(Date.parse(d.when)))d.when=new Date().toISOString();
+      return d});
   state.queueDone=prog.queueDone&&typeof prog.queueDone==="object"?prog.queueDone:{};
   state.customPlans=Array.isArray(prog.customPlans)?prog.customPlans.slice(-30):[];
   state.prefs=defaultPrefs();
@@ -4051,6 +4068,7 @@ function gardenHtml(compact){
   return h+'</div>'}
 
 function home(){
+  if(liteMode())return liteHome();
   var list=allPassages().filter(function(p){
     return (state.level==="All"||p.level===state.level)&&(state.cat==="All"||p.category===state.cat)
       &&(state.len==="All"||E.lengthLabel(E.passageWords(p))===state.len)
@@ -4064,6 +4082,7 @@ function home(){
     +'<p class="sub">Read a passage aloud. Get word-by-word feedback — including words people understand but that are not quite accurate yet.</p>';
   h+='<div class="card nori-home">'+noriSvg(nori())+'<div class="nori-bubble">Hi, I’m Nori! Pick a passage and let’s make some sounds together. 🎵</div></div>';
   h+=gardenHtml(true);
+  h+=liteToggleHtml();
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
   h+=accountHtml();
   h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic test</h2>'
@@ -5234,7 +5253,7 @@ function advanceDiagnostic(){
 
 function settings(){
   var h='<h1>Settings 设置</h1><p class="sub">Chinese help is off by default — turn on what you want. Saved for '+esc(state.accountName)+' on this device.</p>'
-   +'<div class="card" data-no-i18n><h2 class="sec" style="margin-top:0">🌐 Interface language 界面语言</h2>'+'<p class="note">Choose the language for buttons and labels. Passages and practice stay in English. 选择按钮和标签的语言，文章和练习仍是英文。</p>'+'<div class="row"><button class="btn" data-uilang="en" type="button" onclick="setUiLang(\'en\')">English</button><button class="btn ghost" data-uilang="zh" type="button" onclick="setUiLang(\'zh\')">中文</button><button class="btn ghost" data-uilang="both" type="button" onclick="setUiLang(\'both\')">English / 中文 · Bilingual</button></div></div>'
+   +liteToggleHtml()+'<div class="card" data-no-i18n><h2 class="sec" style="margin-top:0">🌐 Interface language 界面语言</h2>'+'<p class="note">Choose the language for buttons and labels. Passages and practice stay in English. 选择按钮和标签的语言，文章和练习仍是英文。</p>'+'<div class="row"><button class="btn" data-uilang="en" type="button" onclick="setUiLang(\'en\')">English</button><button class="btn ghost" data-uilang="zh" type="button" onclick="setUiLang(\'zh\')">中文</button><button class="btn ghost" data-uilang="both" type="button" onclick="setUiLang(\'both\')">English / 中文 · Bilingual</button></div></div>'
    +noriCustomHtml()
    +'<div class="card"><h2 class="sec" style="margin-top:0">🎚️ Scoring calibration</h2>'
    +'<p class="note">Same phoneme model either way. <strong>B (calibrated)</strong> is stricter when a sound clearly becomes another sound (think → sink) and fairer to quiet function words. <strong>A (classic)</strong> is the original scoring. Every report shows A, B and C from the same recording; C is a newer candidate (smoother confusable-sound handling, completeness-aware overall) — try it and compare.</p>'
@@ -5765,6 +5784,64 @@ function scenes(){
         render()});
   },{title:s.title,text:line.t,display:line.t,kind:"scene"});
 }
+
+/* sonoro-lite-v1: Lite / Standard page mode.
+   Lite keeps every tab/feature; home becomes minimal: Nori's garden
+   + ONE level-matched passage for today (Singapore date, stable all
+   day, new one tomorrow). Standard = full home page. */
+function liteDayKey(d){d=d?new Date(d):new Date();if(isNaN(d))return "";
+  try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Singapore",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)}
+  catch(e){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}}
+function liteMode(){return !!(state.prefs&&state.prefs.pageMode==="lite")}
+function liteLevel(){
+  var lv=state.diagResult&&state.diagResult.cefr?String(state.diagResult.cefr).toUpperCase():"";
+  if(lv==="A1")lv="A2";
+  if(["A2","B1","B2","C1"].indexOf(lv)>=0)return lv;
+  var a=avg();if(typeof a==="number")return a<55?"A2":a<70?"B1":a<85?"B2":"C1";
+  return "B1"}
+function liteHash(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h+s.charCodeAt(i))|0}return Math.abs(h)}
+function litePickToday(){
+  var day=liteDayKey(),lvl=liteLevel(),saved=state.prefs.litePick;
+  if(saved&&saved.date===day&&saved.id){var p=findPassage(saved.id);if(p)return p}
+  var pool=allPassages().filter(function(x){return x.level===lvl&&x.category!=="Custom"});
+  if(!pool.length)pool=allPassages().filter(function(x){return x.category!=="Custom"});
+  var unread=pool.filter(function(x){return !state.readIds[x.id]});
+  var cand=(unread.length?unread:pool).slice().sort(function(a,b){return a.id<b.id?-1:1});
+  var pick=cand[liteHash(day+"|"+lvl+"|"+state.accountId)%cand.length];
+  state.prefs.litePick={date:day,id:pick.id,level:lvl};savePrefs();return pick}
+function liteDoneToday(p){var day=liteDayKey();
+  return state.sessions.some(function(s){return s.passageId===p.id&&liteDayKey(s.when)===day})}
+function setPageMode(m){state.prefs.pageMode=(m==="lite")?"lite":"standard";
+  savePrefs();state.view="home";state.error="";render();window.scrollTo(0,0)}
+window.setPageMode=setPageMode;
+function liteToggleHtml(){var lite=liteMode();
+  return '<div class="card" data-no-i18n><h2 class="sec" style="margin-top:0">🌱 Lite / Standard 页面模式</h2>'
+  +'<p class="note"><strong>Lite 简单：</strong>one passage a day at your level + Nori’s garden. Everything else is still in the tabs below. 每天一篇适合你水平的文章，花园还在，其他功能都在下方标签里。<br>'
+  +'<strong>Standard 标准：</strong>the full library and home page. 完整的文章库和主页。</p>'
+  +'<div class="row"><button class="btn'+(lite?"":" ghost")+'" type="button" onclick="setPageMode(\'lite\')">🌱 Lite 简单</button>'
+  +'<button class="btn'+(lite?" ghost":"")+'" type="button" onclick="setPageMode(\'standard\')">📚 Standard 标准</button></div></div>'}
+function liteHome(){
+  var pick=litePickToday(),done=liteDoneToday(pick),lvl=liteLevel();
+  var h='<h1>Sonoro <span class="live">EN</span> 🌱 Lite</h1>'
+   +'<p class="sub" data-no-i18n>One passage today, matched to your level ('+esc(lvl)+'). 今天就读这一篇，适合你的水平。</p>';
+  h+='<div class="card nori-home">'+noriSvg(nori())+'<div class="nori-bubble" data-no-i18n>'
+   +(done?"Done for today — garden watered! 💧 今天完成了，花园浇好啦！"
+         :"Hi, I’m Nori! Just one passage today. 🎵 今天只读一篇，慢慢来。")+'</div></div>';
+  h+=gardenHtml(true);
+  h+=liteToggleHtml();
+  if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
+  h+=accountHtml();
+  h+='<h2 class="sec" data-no-i18n>📖 Today’s passage 今日文章 · '+esc(pick.level)+'</h2>';
+  if(done)h+='<div class="ok" data-no-i18n>✓ Done today. A new passage comes tomorrow — tap below to re-read this one. 今天已完成，明天有新文章；点下面可以再读一遍。</div>';
+  h+='<div class="grid">'+passageCard(pick,"Why this: "+pick.level+" level, picked for today")+'</div>';
+  if(!state.diagResult)h+='<div class="card" data-no-i18n><p class="note">No diagnostic yet, so today’s level is a guess ('+esc(lvl)+'). 还没做水平测试，今天的水平是估计的。</p><div class="row"><button class="btn ghost" id="diag-open" type="button">🎯 Diagnostic test 水平测试 (2 min)</button></div></div>';
+  app.innerHTML=h;
+  wireAccount();
+  var diagOpen=document.getElementById("diag-open");
+  if(diagOpen)diagOpen.onclick=startDiagnostic;
+  app.querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){var p=findPassage(b.dataset.p);if(p)openPassage(p)}});
+}
+/* sonoro-lite-v1-end */
 
 /* ---------- router ---------- */
 function render(){
