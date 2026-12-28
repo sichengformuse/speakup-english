@@ -5,7 +5,7 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the ~100 MB HuBERT model (44 MB Distil fallback)
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v66";
+var VERSION = "sonoro-en-v67";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
@@ -86,3 +86,23 @@ self.addEventListener("fetch", function (e) {
 });
 
 /* sonoro-piper-tts-v1 */
+
+/* sonoro-web-push-v1 */
+self.addEventListener("push",function(e){
+  var d={title:"Sonoro",body:"Time to practise 🌱 练习时间到啦",url:"./"};
+  try{if(e.data)d=Object.assign(d,e.data.json())}catch(err){try{d.body=e.data.text()}catch(e2){}}
+  e.waitUntil(self.registration.showNotification(d.title,{body:d.body,icon:"assets/icon-192.png",badge:"assets/icon-192.png",tag:"sonoro-reminder",renotify:true,data:{url:d.url||"./"}}));
+});
+self.addEventListener("notificationclick",function(e){
+  e.notification.close();
+  var url=(e.notification.data&&e.notification.data.url)||"./";
+  e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(function(cs){
+    for(var i=0;i<cs.length;i++){if("focus" in cs[i])return cs[i].focus()}
+    return clients.openWindow(url);
+  }));
+});
+self.addEventListener("pushsubscriptionchange",function(e){
+  e.waitUntil(self.registration.pushManager.subscribe(e.oldSubscription?{userVisibleOnly:true,applicationServerKey:e.oldSubscription.options.applicationServerKey}:{userVisibleOnly:true}).then(function(sub){
+    return fetch("https://sonoro-ai.sichengformuse.workers.dev/push/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),timezone:"Asia/Singapore",reminderTime:"19:00"})});
+  }).catch(function(){}));
+});
