@@ -2370,7 +2370,7 @@ function kokoroEnsureWorker(){
       var pct=(p.total&&p.loaded!=null)?(100*p.loaded/p.total)
         :(p.progress!=null?p.progress:null);
       var label=p.status==="download"||p.status==="progress"
-        ?"Downloading Kokoro voice (bf_emma) once — it is cached after this"
+        ?"Downloading Neural voice once — it is cached after this"
         :(p.status||"Loading Kokoro voice");
       if(p.file)label+=" · "+String(p.file).split("/").pop();
       kokoroStatus(label+(pct!=null?" · "+Math.round(pct)+"%":""),pct);
@@ -2456,7 +2456,86 @@ function neuralCachePut(key,blob){
 function kokoroIsCached(text,speed){
   return !!kokoro.cache[neuralKey(KOKORO_VOICE,speed||1,text)];
 }
+
+/* sonoro-cloud-tts-v1: cloud voice first (Orpheus hannah via Worker).
+   ES exception: no Spanish Orpheus voice, ES keeps Kokoro. */
+var cloudTts={cache:{},inflight:{},failedAt:0};
+function cloudTtsUrl(){
+  var base="https://sonoro-ai.sichengformuse.workers.dev/";
+  try{var v=(localStorage.getItem("sonoro-live-ai-proxy-url")||"").trim();
+    if(/^https:\/\//i.test(v))base=v;}catch(e){}
+  return base.replace(/\/?$/,"/")+"tts";
+}
+function cloudTtsGate(blob){
+  if(!blob||blob.size<2000)return Promise.reject(new Error("cloud voice empty"));
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return Promise.resolve(blob);
+  var ctx=cloudTts.ctx||(cloudTts.ctx=new AC());
+  return blob.arrayBuffer().then(function(buf){
+    return ctx.decodeAudioData(buf.slice(0));
+  }).then(function(audio){
+    if(!audio||audio.duration<0.1||audio.duration>60)
+      throw new Error("cloud voice bad duration");
+    var d=audio.getChannelData(0),peak=0,sum=0,n=Math.min(d.length,48000);
+    for(var i=0;i<n;i++){var a=Math.abs(d[i]);if(a>peak)peak=a;sum+=d[i]*d[i];}
+    var rms=Math.sqrt(sum/Math.max(1,n));
+    if(!(peak>0.02&&peak<=1.01&&rms>0.002))
+      throw new Error("cloud voice failed quality gate");
+    return blob;
+  });
+}
+function cloudTtsGenerate(text){
+  text=String(text||"").trim();
+  if(!text||text.length>200)return Promise.reject(new Error("cloud voice text length"));
+  var key="orpheus-hannah|"+text;
+  if(cloudTts.cache[key])return Promise.resolve(cloudTts.cache[key]);
+  if(cloudTts.inflight[key])return cloudTts.inflight[key];
+  if(cloudTts.failedAt&&Date.now()-cloudTts.failedAt<30000)
+    return Promise.reject(new Error("cloud voice cooling down"));
+  var p=neuralCacheGet(key).then(function(cached){
+    if(cached){cloudTts.cache[key]=cached;return cached;}
+    var ctrl=("AbortController" in window)?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort()},4000):null;
+    return fetch(cloudTtsUrl(),{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:text,voice:"hannah"}),
+      signal:ctrl?ctrl.signal:undefined})
+    .then(function(r){
+      if(timer)clearTimeout(timer);
+      if(!r.ok)throw new Error("cloud voice HTTP "+r.status);
+      return r.blob();
+    }).then(function(blob){
+      if(blob.type&&blob.type.indexOf("audio")!==0&&blob.type!=="application/octet-stream")
+        blob=new Blob([blob],{type:"audio/wav"});
+      return cloudTtsGate(blob);
+    }).then(function(blob){
+      cloudTts.cache[key]=blob;
+      var ks=Object.keys(cloudTts.cache);
+      while(ks.length>60)delete cloudTts.cache[ks.shift()];
+      neuralCachePut(key,blob);
+      return blob;
+    }).catch(function(e){
+      if(timer)clearTimeout(timer);
+      cloudTts.failedAt=Date.now();
+      throw e;
+    });
+  });
+  cloudTts.inflight[key]=p;
+  p.then(function(){delete cloudTts.inflight[key]},
+         function(){delete cloudTts.inflight[key]});
+  return p;
+}
 function kokoroGenerate(text,speed,opts){
+  opts=opts||{};
+  /* cloud first for normal-speed dynamic EN; slow playback and
+     explicit noCloud stay on Kokoro. Chunks are already <=80 chars
+     (speakChunks/kokoroChunks), within the 200-char Orpheus limit. */
+  if((speed||1)===1&&!opts.noCloud&&String(text||"").trim().length<=200)
+    return cloudTtsGenerate(text).catch(function(){
+      return kokoroGenerateLocal(text,speed,opts);});
+  return kokoroGenerateLocal(text,speed,opts);
+}
+function kokoroGenerateLocal(text,speed,opts){
   opts=opts||{};
   /* audit2-kokoro-gate: after a load failure, fail fast for 60s so
      every scene line does not re-fetch the CDN; browser voice is used */
@@ -2569,7 +2648,7 @@ function kokoroChunks(text){
 function kokoroSpeakSentences(sentences,opts){
   opts=opts||{};
   return runAudio("kokoro|"+(opts.label||"")+"|"+sentences.join(" ").slice(0,120),
-    opts.label||"Kokoro voice (bf_emma)",function(generation){
+    opts.label||"Neural voice",function(generation){
       var speed=opts.slow?0.85:1;
       var startIdx=opts.startIdx||0;
       var queue=[];
@@ -2589,7 +2668,7 @@ function kokoroSpeakSentences(sentences,opts){
         if(qi>=queue.length){
           document.querySelectorAll(".sent.playing").forEach(function(el){
             el.classList.remove("playing")});
-          return {ok:true,msg:opts.doneLabel||"Finished (Kokoro bf_emma)."};
+          return {ok:true,msg:opts.doneLabel||"Finished (neural voice)."};
         }
         var item=queue[qi];
         document.querySelectorAll(".sent").forEach(function(el){
@@ -2597,7 +2676,7 @@ function kokoroSpeakSentences(sentences,opts){
         var sl=document.getElementById("sentlabel");
         if(sl)sl.textContent="Sentence "+(item.sent+1)+" of "+sentences.length;
         var cached=kokoroIsCached(item.chunk,speed);
-        kokoroStatus((opts.label||"Kokoro voice (bf_emma)")
+        kokoroStatus((opts.label||"Neural voice")
           +" · sentence "+(item.sent+1)+" of "+sentences.length
           +(cached?" · saved voice, playing"
             :kokoro.ready?(" · generating neural voice…"+(kokoro.lastMs?" (last "+(kokoro.lastMs/1000).toFixed(1)+"s · "+(kokoro.device||"")+"/"+(kokoro.dtype||"")+")":""))
@@ -2610,9 +2689,9 @@ function kokoroSpeakSentences(sentences,opts){
           prefetchNext(qi+1);
           var url=URL.createObjectURL(blob);
           return playFileInternal(url,{kind:"kokoro",rate:opts.rate||1,
-            label:(opts.label||"Kokoro voice (bf_emma)")
+            label:(opts.label||"Neural voice")
               +" · sentence "+(item.sent+1)+" of "+sentences.length,
-            doneLabel:opts.doneLabel||"Finished (Kokoro bf_emma)."},
+            doneLabel:opts.doneLabel||"Finished (neural voice)."},
             generation).then(function(r){
               URL.revokeObjectURL(url);
               var ok=(r&&typeof r==="object")?r.ok:!!r;
@@ -4822,7 +4901,7 @@ function home(){
     if(dup){state.notice="That custom passage is already saved — opened it instead of making a copy.";openPassage(dup);return} /* audit3-custom-dup */
     var p={id:"custom-"+Date.now(),title:title,level:"B1",category:"Custom",
       source:url?"Imported by you":"Written by you",date:new Date().toLocaleDateString("en-SG",{timeZone:"Asia/Singapore",day:"numeric",month:"short",year:"numeric"}),
-      url:url||"",note:"Your custom passage. Hear it in the Kokoro bf_emma neural voice — the voice downloads once (about 90 MB) and is then cached on this device.",paragraphs:paras};
+      url:url||"",note:"Your custom passage. Hear it in the cloud neural voice.",paragraphs:paras};
     applyReadability(p);
     E.PASSAGES.unshift(p);saveProgress();
     if(state._drafts){delete state._drafts.ctitle;delete state._drafts.curl;
