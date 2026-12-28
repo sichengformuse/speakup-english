@@ -5,7 +5,7 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the 44 MB model
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v39";
+var VERSION = "sonoro-en-v40";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png"];
 
 self.addEventListener("install", function (e) {
@@ -41,6 +41,8 @@ self.addEventListener("fetch", function (e) {
   /* Code/config: network-first so engine/firebase updates land without
      a cache-version bump; cached copy is the offline fallback. */
   var isCode = /\/(engine\.js|firebase-config\.js|manifest\.webmanifest)$/.test(url.pathname);
+  /* audit-fix: ?v= on code still counts as code (pathname test), and
+     the offline fallback below matches ignoring the query. */
   if (isPage || isCode) {
     e.respondWith(
       fetch(req).then(function (res) {
@@ -53,15 +55,19 @@ self.addEventListener("fetch", function (e) {
         return res;
       }).catch(function () {
         return caches.open(VERSION).then(function (c) {
-          return isPage ? c.match("./index.html", { ignoreSearch: true })
-                        : c.match(req);
+          if (!isPage) return c.match(req);
+          return c.match(req, { ignoreSearch: true }).then(function (hit) {
+            return hit || c.match("./index.html", { ignoreSearch: true });
+          });
         });
       })
     );
     return;
   }
 
-  /* Assets: cache-first, fill cache on first use (200 only; range/206
+  /* Assets: cache-first, fill cache on first use (200 only; the cache
+     key is the full request URL including ?v= cache-bust, so a new
+     sprite version is never served the old cached file; range/206
      responses for audio seeking are passed through uncached). */
   e.respondWith(
     caches.open(VERSION).then(function (c) {
