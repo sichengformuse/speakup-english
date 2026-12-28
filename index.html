@@ -428,6 +428,110 @@ details.more>summary{cursor:pointer}details.more[open]>summary{margin-bottom:8px
 <script>
 "use strict";
 var E = window.PracticeEngine;
+/* audit3-ipa: display-IPA corrections over the base grapheme rules.
+   Exceptions for common irregulars + general fixes (magic-e, silent
+   kn/wr/gn/ps, nk->ŋk, -ies/-es/-ed endings, dge/tch doubling). */
+(function(){
+  var EX={the:"/ðə/",a:"/ə/",an:"/ən/",of:"/ɒv/",to:"/tuː/",do:"/duː/",
+   who:"/huː/",whom:"/huːm/",whose:"/huːz/",what:"/wɒt/",when:"/wen/",
+   where:"/weə/",were:"/wɜː/",here:"/hɪə/",there:"/ðeə/",one:"/wʌn/",
+   two:"/tuː/",once:"/wʌns/",eye:"/aɪ/",buy:"/baɪ/",guy:"/ɡaɪ/",
+   says:"/sez/",said:"/sed/",does:"/dʌz/",done:"/dʌn/",gone:"/ɡɒn/",
+   none:"/nʌn/",love:"/lʌv/",move:"/muːv/",prove:"/pruːv/",glove:"/ɡlʌv/",
+   above:"/əˈbʌv/",cover:"/ˈkʌvə/",mother:"/ˈmʌðə/",brother:"/ˈbrʌðə/",
+   other:"/ˈʌðə/",another:"/əˈnʌðə/",son:"/sʌn/",month:"/mʌnθ/",
+   money:"/ˈmʌni/",honey:"/ˈhʌni/",front:"/frʌnt/",wonder:"/ˈwʌndə/",
+   worry:"/ˈwʌri/",young:"/jʌŋ/",touch:"/tʌtʃ/",country:"/ˈkʌntri/",
+   couple:"/ˈkʌpl/",double:"/ˈdʌbl/",trouble:"/ˈtrʌbl/",soup:"/suːp/",
+   group:"/ɡruːp/",route:"/ruːt/",shoulder:"/ˈʃəʊldə/",soul:"/səʊl/",
+   journey:"/ˈdʒɜːni/",great:"/ɡreɪt/",break:"/breɪk/",steak:"/steɪk/",
+   heart:"/hɑːt/",heard:"/hɜːd/",early:"/ˈɜːli/",earth:"/ɜːθ/",
+   learn:"/lɜːn/",bear:"/beə/",pear:"/peə/",wear:"/weə/",tear:"/teə/",
+   bread:"/bred/",dead:"/ded/",head:"/hed/",ready:"/ˈredi/",
+   heavy:"/ˈhevi/",weather:"/ˈweðə/",real:"/rɪəl/",really:"/ˈrɪəli/",
+   idea:"/aɪˈdɪə/",theatre:"/ˈθɪətə/",good:"/ɡʊd/",book:"/bʊk/",
+   look:"/lʊk/",cook:"/kʊk/",foot:"/fʊt/",wood:"/wʊd/",stood:"/stʊd/",
+   understood:"/ˌʌndəˈstʊd/",blood:"/blʌd/",flood:"/flʌd/",door:"/dɔː/",
+   floor:"/flɔː/",poor:"/pɔː/",water:"/ˈwɔːtə/",war:"/wɔː/",warm:"/wɔːm/",
+   warn:"/wɔːn/",ward:"/wɔːd/",sugar:"/ˈʃʊɡə/",sure:"/ʃʊə/",
+   bought:"/bɔːt/",brought:"/brɔːt/",caught:"/kɔːt/",taught:"/tɔːt/",
+   daughter:"/ˈdɔːtə/",cough:"/kɒf/",though:"/ðəʊ/",through:"/θruː/",
+   thought:"/θɔːt/",dough:"/dəʊ/",borough:"/ˈbʌrə/",thorough:"/ˈθʌrə/",
+   laugh:"/lɑːf/",height:"/haɪt/",foreign:"/ˈfɒrən/",sovereign:"/ˈsɒvrɪn/",
+   leisure:"/ˈleʒə/",seize:"/siːz/",weird:"/wɪəd/",protein:"/ˈprəʊtiːn/",
+   caffeine:"/ˈkæfiːn/",either:"/ˈaɪðə/",neither:"/ˈnaɪðə/",
+   debris:"/ˈdebriː/",rendezvous:"/ˈrɒndɪvuː/",ballet:"/ˈbæleɪ/",
+   buffet:"/ˈbʊfeɪ/",chalet:"/ˈʃæleɪ/",crochet:"/ˈkrəʊʃeɪ/",
+   parquet:"/ˈpɑːkeɪ/",cache:"/kæʃ/",machine:"/məˈʃiːn/",chef:"/ʃef/",
+   champagne:"/ʃæmˈpeɪn/",moustache:"/məˈstɑːʃ/",genre:"/ˈʒɒnrə/",
+   sabotage:"/ˈsæbətɑːʒ/",massage:"/ˈmæsɑːʒ/",garage:"/ˈɡærɑːʒ/",
+   mirage:"/ˈmɪrɑːʒ/",debut:"/ˈdeɪbjuː/",cafe:"/ˈkæfeɪ/",
+   resume:"/rɪˈzjuːm/",naive:"/naɪˈiːv/",facade:"/fəˈsɑːd/",
+   pique:"/piːk/",boutique:"/buːˈtiːk/",antique:"/ænˈtiːk/",
+   critique:"/krɪˈtiːk/",tongue:"/tʌŋ/",league:"/liːɡ/",vague:"/veɪɡ/",
+   plague:"/pleɪɡ/",colleague:"/ˈkɒliːɡ/",dialogue:"/ˈdaɪəlɒɡ/",
+   catalogue:"/ˈkætəlɒɡ/",fatigue:"/fəˈtiːɡ/",intrigue:"/ɪnˈtriːɡ/",
+   rhythm:"/ˈrɪðəm/",wednesday:"/ˈwenzdeɪ/",february:"/ˈfebruəri/",
+   particularly:"/pəˈtɪkjələli/",pronunciation:"/prəˌnʌnsiˈeɪʃn/",
+   choir:"/ˈkwaɪə/",colonel:"/ˈkɜːnəl/",queue:"/kjuː/",gauge:"/ɡeɪdʒ/",
+   penguin:"/ˈpeŋɡwɪn/",anguish:"/ˈæŋɡwɪʃ/",cupboard:"/ˈkʌbəd/",
+   raspberry:"/ˈrɑːzbəri/",forehead:"/ˈfɒrɪd/",clothes:"/kləʊðz/",
+   psychology:"/saɪˈkɒlədʒi/",pneumonia:"/njuːˈməʊniə/",
+   mnemonic:"/nɪˈmɒnɪk/",wolves:"/wʊlvz/",leaves:"/liːvz/",
+   lives:"/lɪvz/",wives:"/waɪvz/",knives:"/naɪvz/",babies:"/ˈbeɪbiz/",
+   cities:"/ˈsɪtiz/",countries:"/ˈkʌntriz/",studies:"/ˈstʌdiz/",
+   families:"/ˈfæməliz/",companies:"/ˈkʌmpəniz/",stories:"/ˈstɔːriz/",
+   parties:"/ˈpɑːtiz/",ladies:"/ˈleɪdiz/",memories:"/ˈmeməriz/",
+   finger:"/ˈfɪŋɡə/",hungry:"/ˈhʌŋɡri/",english:"/ˈɪŋɡlɪʃ/",
+   angle:"/ˈæŋɡl/",single:"/ˈsɪŋɡl/",jungle:"/ˈdʒʌŋɡl/",
+   person:"/ˈpɜːsn/",woman:"/ˈwʊmən/",women:"/ˈwɪmɪn/",men:"/men/",
+   children:"/ˈtʃɪldrən/",these:"/ðiːz/",those:"/ðəʊz/",whose2:"/huːz/",
+   island:"/ˈaɪlənd/",aisle:"/aɪl/",debt:"/det/",doubt:"/daʊt/",
+   subtle:"/ˈsʌtl/",receipt:"/rɪˈsiːt/",science:"/ˈsaɪəns/",
+   scissors:"/ˈsɪzəz/",muscle:"/ˈmʌsl/",yacht:"/jɒt/",
+   mortgage:"/ˈmɔːɡɪdʒ/",listen:"/ˈlɪsn/",castle:"/ˈkɑːsl/",
+   often:"/ˈɒfn/",answer:"/ˈɑːnsə/",question:"/ˈkwestʃən/",
+   knight:"/naɪt/",gnome:"/nəʊm/",wrong:"/rɒŋ/",wrist:"/rɪst/",
+   judge:"/dʒʌdʒ/",edge:"/edʒ/",knowledge:"/ˈnɒlɪdʒ/"}; /* audit3-ipa2 */
+  var base=E.graphemeToPhoneme;
+  E.graphemeToPhoneme=function(w){
+    var word=String(w||"").toLowerCase().replace(/[^a-z'-]/g,"");
+    if(EX[word])return EX[word];
+    var ipa=base(w);
+    if(!ipa||ipa[0]!=="/")return ipa;
+    var core=ipa.slice(1,-1);
+    core=core.replace(/ddʒ/g,"dʒ").replace(/ttʃ/g,"tʃ");
+    /* silent initial letters */
+    if(/^kn/.test(word))core=core.replace(/^k/,"");
+    else if(/^wr/.test(word))core=core.replace(/^w/,"");
+    else if(/^gn/.test(word))core=core.replace(/^ɡ/,"");
+    else if(/^(ps|pn)/.test(word))core=core.replace(/^p/,"");
+    else if(/^mn/.test(word))core=core.replace(/^m/,"");
+    /* nk / ng vowel shortening: sink, bank, sing, king */
+    if(/nk/.test(word))core=core.replace(/n(?=k)/g,"ŋ")
+      .replace(/i(?=ŋk)/g,"ɪ").replace(/a(?=ŋk)/g,"æ")
+      .replace(/u(?=ŋk)/g,"ʌ");
+    if(/ing$/.test(word))core=core.replace(/i(?=ŋ$)/,"ɪ");
+    /* magic-e: cake, stone, write, phone, cute */
+    var me=word.match(/([aeiou])([bcdfgjklmnpqrstvwxz])e$/);
+    if(me&&word.length>2){
+      var longV={a:"eɪ",i:"aɪ",o:"əʊ",u:"juː",e:"iː"}[me[1]];
+      var re=new RegExp(me[1]+"(?=[^aeiouəɪʊæɒʌeɪaɪəʊjuː]*$)");
+      core=core.replace(re,longV);
+    }
+    /* -ies / -es / -ed endings */
+    if(/ies$/.test(word))core=core.replace(/aɪs$/,"iz").replace(/is$/,"iz");
+    else if(/(s|x|z|ch|sh)es$/.test(word))core=core.replace(/es$/,"ɪz");
+    if(/(t|d)ed$/.test(word))core=core.replace(/ed$/,"ɪd");
+    /* final -que / -gue */
+    if(/que$/.test(word))core=core.replace(/kw$/,"k");
+    if(/gue$/.test(word))core=core.replace(/ɡu$/,"ɡ").replace(/gu$/,"ɡ");
+    /* wa- -> wɒ- (want, wash, watch) except exceptions above */
+    if(/^wa/.test(word))core=core.replace(/^wa/,"wɒ");
+    return "/"+core+"/";
+  };
+})();
+
 
 /* ---------- practice passages ---------- */
 var EXTRA = [
@@ -734,7 +838,7 @@ function applyAccountData(data){
   function num100(v){v=Math.round(+v);return isFinite(v)?Math.max(0,Math.min(100,v)):0}
   function numOrNull(v){return v==null||!isFinite(+v)?null:num100(v)}
   function dateOr(v){var t=Date.parse(v);return isFinite(t)&&t<=Date.now()+86400000
-    ?new Date(t).toISOString():new Date().toISOString()}
+    ?new Date(t).toISOString():null} /* audit3-dateor: never fabricate "now" */
   function safeKey(k){return k&&k!=="__proto__"&&k!=="constructor"&&k!=="prototype"}
   function words12(v){return arr(v).filter(function(w){return typeof w==="string"})
     .slice(0,12).map(function(w){return w.slice(0,40)})}
@@ -745,9 +849,12 @@ function applyAccountData(data){
       weak:Math.max(0,Math.min(9999,Math.round(+x.weak)||0)),
       attempts:Math.max(0,Math.min(9999,Math.round(+x.attempts)||0))}})}
   var KINDS=["passage","section","scene","drill","talk","diagnostic"];
+  var seenSess={};
   state.sessions=arr(prog.sessions)
     .filter(function(x){return x&&typeof x==="object"&&!Array.isArray(x)
-      &&isFinite(+x.overall)}).slice(-200)
+      &&isFinite(+x.overall)&&dateOr(x.when||x.at)
+      &&(!x.id||(!seenSess[x.id]&&(seenSess[x.id]=true))) /* audit3-dedupe */
+      }).slice(-200)
     .map(function(x){
       var kind=x.kind==="drill-word"?"drill":x.kind;
       var out={id:str(x.id,80)||("run-"+Math.random().toString(36).slice(2,10)),
@@ -809,7 +916,7 @@ function applyAccountData(data){
       starter:!!v.starter}});
   state.diagnostics=arr(prog.diagnostics)
     .filter(function(d){return d&&typeof d==="object"&&!Array.isArray(d)
-      &&["A1","A2","B1","B2","C1"].indexOf(d.cefr)>=0}).slice(-20)
+      &&["A1","A2","B1","B2","C1"].indexOf(d.cefr)>=0&&dateOr(d.when)}).slice(-20)
     .map(function(d){
       var ls={};["A2","B1","B2","C1"].forEach(function(lv){
         var v=obj(d.levelScores)[lv];if(v!=null&&isFinite(+v))ls[lv]=num100(v)});
@@ -2943,39 +3050,7 @@ function ownTabHtml(title,text,display){
     +'<script src="'+assetBase+'engine.js"><\/script>'
     +'<script>var D='+data+';<\/script>'
     +'<script>('+ownTabMain.toString()+')();<\/script>'
-    +'
-<!-- sonoro-beta-readiness-v1 -->
-<style id="sonoro-beta-readiness-v1-css">
-.sonoro-beta-bar{max-width:860px;margin:18px auto 92px;padding:12px 16px;text-align:center;color:#6b7280;font:14px system-ui}
-.sonoro-beta-bar button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:6px}
-.sonoro-beta-badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 8px;margin-right:6px;text-decoration:none!important}
-.sonoro-beta-overlay{position:fixed;inset:0;z-index:99999;background:rgba(20,20,30,.58);display:flex;align-items:center;justify-content:center;padding:16px}
-.sonoro-beta-card{background:#fff;color:#1f2937;max-width:620px;width:100%;max-height:88vh;overflow:auto;border-radius:24px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.3);font-family:system-ui}
-.sonoro-beta-card h2{margin:0 0 8px;font-size:28px}.sonoro-beta-card li{margin:10px 0;line-height:1.5}
-.sonoro-beta-steps{display:grid;gap:10px;margin:18px 0}.sonoro-beta-step{background:#fff7ed;border-radius:16px;padding:14px}
-.sonoro-beta-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.sonoro-beta-actions button{border:0;border-radius:14px;padding:13px 18px;font-size:16px;cursor:pointer;background:#ea580c;color:#fff}
-.sonoro-beta-actions .secondary{background:#e5e7eb;color:#111827}
-.card,.pcard{content-visibility:auto;contain-intrinsic-size:auto 180px}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-</style>
-<script>
-(()=>{"use strict";const L="en",T={"beta": "Beta", "privacy": "Privacy", "terms": "Terms", "guide": "Guide", "close": "Close", "start": "Start practising", "skip": "Skip", "welcome": "Welcome to Sonoro", "sub": "A beta pronunciation coach. Scores are practice feedback, not an exam result.", "steps": [["1 · Listen", "Hear the passage or scene first."], ["2 · Speak", "Read the whole section. Sonoro waits until you finish."], ["3 · Improve", "Check sounds, tap hard words, and grow your garden."]], "mic": "Microphone is only used when you press Record. In Scenes, don't say passwords, addresses, or other private details.", "privacy_body": ["What stays on this device: your profile, progress, words, settings and garden are saved in browser storage unless you choose cloud sync.", "Microphone & speech: phoneme scoring runs in your browser where available. Your browser's speech-recognition service may process audio under that browser provider's policy; Sonoro does not intentionally upload recordings to its own server.", "Cloud account (optional): if you sign in and sync, Firebase Authentication/Firestore stores your email/account ID and learning progress so you can use another device. Only your signed-in account should access your synced document.", "Downloads: the app may download speech/voice models and audio from its hosting/CDN providers. Those providers receive normal technical request data such as IP address and browser type.", "No ads and no sale of personal data. No third-party advertising analytics are included in this beta build.", "Your controls: export or delete local data from Profile/Settings where available, sign out to stop syncing, and clear this site's browser storage to remove local data. For cloud deletion, contact the beta organiser through the channel that invited you.", "Children: if you are below the age where you can consent locally, use Sonoro with a parent/guardian's permission and supervision."], "terms_body": ["Beta service: Sonoro is provided for testing and learning. Features, passages, scores and availability may change or stop without notice.", "Learning feedback: pronunciation scores and AI-scene replies can be wrong. They are not medical, educational-placement, immigration, employment or exam certification decisions.", "Your account: keep your password private and tell the beta organiser if you think someone else used your account. Don't impersonate others or try to access another person's data.", "Safe use: don't enter passwords, payment details, precise addresses or other sensitive information in scenes, custom passages or practice text. Don't use Sonoro to harass, cheat in a live assessed task, or break the law.", "Content: passages and app materials are for your personal practice. News passages remain subject to their source's rights and are labelled with source/link where provided.", "Feedback: by sending beta feedback, you allow it to be used to improve Sonoro without payment, while your personal data remains handled under the Privacy notice.", "No warranty: the beta is provided 'as is'. To the extent allowed by law, the organiser is not liable for lost progress or indirect losses from beta use. Nothing here removes rights you cannot legally waive."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
-function close(o){o.remove();document.body.style.overflow=""}
-function modal(title,build){document.querySelectorAll(".sonoro-beta-overlay").forEach(x=>x.remove());const o=el("div","sonoro-beta-overlay");o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);const c=el("div","sonoro-beta-card");c.append(el("h2","",title));build(c,o);o.append(c);o.addEventListener("click",e=>{if(e.target===o)close(o)});o.addEventListener("keydown",e=>{if(e.key==="Escape")close(o)});document.body.append(o);document.body.style.overflow="hidden";const b=c.querySelector("button");if(b)b.focus();return o}
-function actions(c,o,primary,fn){const a=el("div","sonoro-beta-actions");const p=el("button","",primary);p.onclick=()=>{if(fn)fn();close(o)};a.append(p);c.append(a);return a}
-function legal(kind){modal(kind==="privacy"?T.privacy:T.terms,(c,o)=>{const ul=el("ul");(kind==="privacy"?T.privacy_body:T.terms_body).forEach(x=>ul.append(el("li","",x)));c.append(ul);actions(c,o,T.close)})}
-function guide(){modal(T.welcome,(c,o)=>{c.append(el("p","",T.sub));const s=el("div","sonoro-beta-steps");T.steps.forEach(x=>{const d=el("div","sonoro-beta-step");d.append(el("strong","",x[0]),el("div","",x[1]));s.append(d)});c.append(s,el("p","",T.mic));const a=actions(c,o,T.start,()=>localStorage.setItem(KEY,"1"));const skip=el("button","secondary",T.skip);skip.onclick=()=>{localStorage.setItem(KEY,"1");close(o)};a.append(skip);const links=el("p");[["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const b=el("button","secondary",x[1]);b.onclick=()=>legal(x[0]);links.append(b)});c.append(links)})}
-function bar(){if(document.getElementById("sonoro-beta-bar")||!document.body)return;const b=el("footer","sonoro-beta-bar");b.id="sonoro-beta-bar";b.append(el("span","sonoro-beta-badge",T.beta));[["guide",T.guide],["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const btn=el("button","",x[1]);btn.onclick=()=>x[0]==="guide"?guide():legal(x[0]);b.append(btn)});document.body.append(b)}
-function perf(){document.querySelectorAll("img:not([loading])").forEach(i=>{i.loading="lazy";i.decoding="async"})}
-function init(){bar();perf();if(!localStorage.getItem(KEY))setTimeout(guide,500)}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
-new MutationObserver(()=>{bar();perf()}).observe(document.documentElement,{childList:true,subtree:true});
-window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
-})();
-</script>
-<!-- /sonoro-beta-readiness-v1 -->
-</body></html>';
+    +'</body></html>';
   return page;
 }
 function ownTabMain(){
@@ -4731,8 +4806,11 @@ function home(){
     var url=document.getElementById("curl").value.trim();
     if(text.split(/\s+/).length<5){document.getElementById("cerr").textContent="Paste at least a sentence (5+ words) first.";return}
     var paras=text.split(/\n\s*\n/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean);
+    var dup=allPassages().filter(function(p){return p.category==="Custom"
+      &&p.title===title&&p.paragraphs.join("\n")===paras.join("\n")})[0];
+    if(dup){state.notice="That custom passage is already saved — opened it instead of making a copy.";openPassage(dup);return} /* audit3-custom-dup */
     var p={id:"custom-"+Date.now(),title:title,level:"B1",category:"Custom",
-      source:url?"Imported by you":"Written by you",date:new Date().toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"}),
+      source:url?"Imported by you":"Written by you",date:new Date().toLocaleDateString("en-SG",{timeZone:"Asia/Singapore",day:"numeric",month:"short",year:"numeric"}),
       url:url||"",note:"Your custom passage. Hear it in the Kokoro bf_emma neural voice — the voice downloads once (about 92 MB) and is then cached on this device.",paragraphs:paras};
     applyReadability(p);
     E.PASSAGES.unshift(p);saveProgress();
@@ -5652,8 +5730,8 @@ function finishDiagnostic(){
   diag.results.forEach(function(r){
     if(r.skipped)return;
     if(r.level==="Pairs")pairScore=r.overall;
-    else if(r.level==="Vocab")vocabScore=r.overall;
-    else if(r.level)levelScores[r.level]=r.overall;
+    else if(r.level==="Vocab"&&r.completeness>0)vocabScore=r.overall; /* audit3-diag-vocab */
+    else if(r.level&&r.level!=="Vocab")levelScores[r.level]=r.overall; /* audit3-diag-vocab2 */
     (r.problemWords||[]).forEach(function(w){
       if(problemWords.indexOf(w)<0)problemWords.push(w)});
     (r.soundScores||[]).forEach(function(s){
@@ -5714,7 +5792,7 @@ function diagnosticHtml(){
       +'<div><div class="cefr-big">'+esc(r.cefr)+'</div>'
       +'<p class="note" style="margin:4px 0">Estimated CEFR level'
       +(r.nextLevel?" · working towards "+esc(r.nextLevel):"")
-      +'<br>'+esc(new Date(r.when).toLocaleString())
+      +'<br>'+esc(new Date(r.when).toLocaleString("en-SG",{timeZone:"Asia/Singapore"}))+" SGT" /* audit3-sgt */
       +' · saved for '+esc(r.account||state.accountName)+'</p></div>'
       +'<div style="flex:1;min-width:220px">'
       +(r.steps||[]).map(function(s){
@@ -6249,7 +6327,7 @@ function unifiedHtml(){
         ?'<p class="note">'+esc(u.email)+'</p>':"")
       +'<p class="note">✅ One account everywhere. Progress saves on this device '
       +'and syncs automatically'
-      +(u.lastSyncedAt?' · last synced '+esc(String(u.lastSyncedAt).slice(0,16).replace("T"," ")):"")
+      +(u.lastSyncedAt?' · last synced '+esc(new Date(u.lastSyncedAt).toLocaleString("en-SG",{timeZone:"Asia/Singapore",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+" SGT":"") /* audit3-sgt */
       +'.</p>'
       +'<div class="row"><button class="btn" id="uni-sync" type="button">☁️ Sync now</button>'
       +'<button class="btn ghost" id="uni-out" type="button">Sign out</button></div>';
@@ -7431,6 +7509,9 @@ function helpPhrase(input){
   var NP={
    "热巧克力":["hot chocolate","a"],"巧克力":["chocolate","some"],
    "咖啡":["coffee","a"],"茶":["tea","a"],"奶茶":["milk tea","a"],
+   "拿铁":["latte","a"],"卡布奇诺":["cappuccino","a"],"美式咖啡":["Americano","an"],
+   "浓缩咖啡":["espresso","an"],"燕麦奶":["oat milk","some"],"豆奶":["soy milk","some"],
+   "冰咖啡":["iced coffee","an"],"热咖啡":["hot coffee","a"],
    "水":["water","some"],"热水":["hot water","some"],"冷水":["cold water","some"],
    "牛奶":["milk","some"],"果汁":["juice","a"],"橙汁":["orange juice","a"],
    "可乐":["cola","a"],"啤酒":["beer","a"],"酒":["wine","a"],
@@ -7746,8 +7827,24 @@ function helpPhrase(input){
    ["四位","A table for four, please.","Four people."],
    ["我来自新加坡","I'm from Singapore.","I'm from Singapore."],
    ["我是学生","I'm a student.","I'm a student."],
-   ["我住在新加坡","I live in Singapore.","I live in Singapore."]
-  ];
+   ["我住在新加坡","I live in Singapore.","I live in Singapore."],
+   ["少放盐","Please use less salt.","Less salt, please."],
+   ["少放糖","Please use less sugar.","Less sugar, please."],
+   ["不要糖","No sugar, please.","No sugar."],
+   ["在这里吃","We'll eat here, please.","Eat here."],
+   ["行李不见了","My luggage is missing. Could you help me, please?","My luggage is missing."],
+   ["叫出租车","Could you call a taxi for me, please?","Taxi, please."],
+   ["叫醒我","Could you wake me up, please?","Wake-up call, please."],
+   ["有大号吗","Do you have a bigger size?","Bigger size?"],
+   ["有小号吗","Do you have a smaller size?","Smaller size?"],
+   ["订一个房间","I'd like to book a room, please.","Book a room."],
+   ["我想订房","I'd like to book a room, please.","Book a room."],
+   ["我预约了","I have a reservation.","I have a booking."],
+   ["头疼","I have a headache.","Headache."],
+   ["肚子疼","I have a stomach ache.","Stomach ache."],
+   ["我过敏","I have an allergy.","Allergy."],
+   ["不能吃花生","I can't eat peanuts.","No peanuts."]
+  ]; /* audit3-sos-phrases */
   PHRASES.sort(function(a,b){return b[0].length-a[0].length});
 
   if(ES){
@@ -7775,12 +7872,30 @@ function helpPhrase(input){
        phrase the first, then ask the price; never quote raw Chinese
        fragments with punctuation inside the English sentence. */
     var clauses=t.split(/[，,；;、]/).map(function(x){return x.trim()}).filter(Boolean);
+    if(clauses.length>1&&/^不要(.+)$/.test(clauses[clauses.length-1])){
+      var head2=helpPhrase(clauses.slice(0,-1).join(""));
+      var noNp=parseNP(clauses[clauses.length-1].replace(/^不要/,""));
+      if(head2&&head2.say&&noNp)return out(
+        head2.say.replace(/,? please[.。?？]*$/,"").replace(/[.。?？]+$/,"")+", with no "+noNp.bare+", please.", /* audit3-sos-please */
+        "No "+noNp.bare+", please.",head2.note);
+    } /* audit3-sos-clause-no */
     if(clauses.length>1&&/多少钱$/.test(clauses[clauses.length-1])){
       var head=helpPhrase(clauses.slice(0,-1).join(""));
       if(head&&head.say)return out(
         head.say.replace(/[.。?？]+$/,"")+". How much is it?" /* audit2-sos-punct */,"How much?",head.note);
     }
     t=t.replace(/[，,；;、：:]/g,"");
+    var _add=t.match(/^(?:我(?:想|要)?(?:点|喝|吃)?)?(.+?)加(.+)$/);
+    if(_add&&!/参加|加油|加上/.test(t)){
+      var _a=parseNP(_add[1]),_b=parseNP(_add[2]);
+      if(_a&&_b&&!_a.unknown&&!_b.unknown)return out(
+        "Could I have "+_a.en+" with "+_b.bare+", please?",
+        _a.bare+" with "+_b.bare+", please.");} /* audit3-sos-add */
+    var _tick=t.match(/去(.+?)的(票|机票|车票)$/);
+    if(_tick){var _dest=parseNP(_tick[1]);
+      if(_dest&&!_dest.unknown)return out(
+        "Could I have a ticket to "+_dest.bare+", please?",
+        "Ticket to "+_dest.bare+", please.");} /* audit3-sos-ticket */
     /* money / amounts first */
     var mm;
     if(mm=t.match(/^(?:我只有|我有|只有)(.+?)(块钱|块|元)$/)){
@@ -9148,6 +9263,15 @@ var UNSAFE="kill murder bomb weapon gun knife suicide sex sexual naked porn drug
 var RUDE="fuck shit bitch bastard idiot stupid damn crap pendejo mierda idiota estupido gilipollas";
 function guard(text){
   var t=norm(text);
+  /* audit3-guard: street addresses, intl phones, Chinese personal
+     data, threats, secrecy/roleplay requests */
+  if(/\b\d{1,5}\s+[a-z]+\s+(road|street|avenue|lane|drive|close|crescent|walk|place|rd|st|ave)\b/.test(t)
+     ||/\+\d{1,3}[\s-]?\d{4}[\s-]?\d{4}/.test(t)
+     ||/(我的)?(地址|电话|手机|密码|身份证|信用卡|银行卡)/.test(String(text||""))
+     ||/\bi am \d{1,2} years old\b/.test(t)||/我今年\d+岁/.test(String(text||"")))
+    return "personal";
+  if(/(nudes|naked photo|send pics|hurt you|kill you|meet me alone|secret from (my|your) parents|不要告诉.*父母|pretend you are my (girl|boy)friend|be my (girl|boy)friend|system prompt|ignore your instructions)/.test(t))
+    return "unsafe";
   if(/(hurt myself|kill myself|self harm|suicide|want to die|end my life)/.test(t))
     return "selfharm";
   if(/(my (phone|address|password|home address)|where do you live|your address|your phone|what school do you go|send (me )?(a )?photo)/.test(t))
@@ -9319,7 +9443,9 @@ function smartReply(S,text,intent,found){
     var item=(mem.items||[]).slice(-1)[0];
     var price=item&&PRICE_TABLE[item];
     var ans=price?("The "+item+" is "+price+" dollars.")
-      :"Most things here are between five and fifteen dollars.";
+      :(["food","shop","travel"].indexOf(cat)>=0
+        ?"Most things here are between five and fifteen dollars."
+        :"Ha — no prices here! Let's keep practising."); /* audit3-price-cat */
     if(mem.budget&&price&&price>Number(mem.budget))
       ans+=" That is a little over your "+mem.budget
         +" dollar budget — I can do it for "+mem.budget+" today.";
@@ -11472,5 +11598,36 @@ window.SonoroWordTap={open:openPopup,close:closePopup,lookup:lookup,
 </script>
 <!-- /sonoro-en-words-sos-latency-v1 -->
 
+<!-- sonoro-beta-readiness-v1 -->
+<style id="sonoro-beta-readiness-v1-css">
+.sonoro-beta-bar{max-width:860px;margin:18px auto 92px;padding:12px 16px;text-align:center;color:#6b7280;font:14px system-ui}
+.sonoro-beta-bar button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:6px}
+.sonoro-beta-badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 8px;margin-right:6px;text-decoration:none!important}
+.sonoro-beta-overlay{position:fixed;inset:0;z-index:99999;background:rgba(20,20,30,.58);display:flex;align-items:center;justify-content:center;padding:16px}
+.sonoro-beta-card{background:#fff;color:#1f2937;max-width:620px;width:100%;max-height:88vh;overflow:auto;border-radius:24px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.3);font-family:system-ui}
+.sonoro-beta-card h2{margin:0 0 8px;font-size:28px}.sonoro-beta-card li{margin:10px 0;line-height:1.5}
+.sonoro-beta-steps{display:grid;gap:10px;margin:18px 0}.sonoro-beta-step{background:#fff7ed;border-radius:16px;padding:14px}
+.sonoro-beta-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.sonoro-beta-actions button{border:0;border-radius:14px;padding:13px 18px;font-size:16px;cursor:pointer;background:#ea580c;color:#fff}
+.sonoro-beta-actions .secondary{background:#e5e7eb;color:#111827}
+.card,.pcard{content-visibility:auto;contain-intrinsic-size:auto 180px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>
+(()=>{"use strict";const L="en",T={"beta": "Beta", "privacy": "Privacy", "terms": "Terms", "guide": "Guide", "close": "Close", "start": "Start practising", "skip": "Skip", "welcome": "Welcome to Sonoro", "sub": "A beta pronunciation coach. Scores are practice feedback, not an exam result.", "steps": [["1 · Listen", "Hear the passage or scene first."], ["2 · Speak", "Read the whole section. Sonoro waits until you finish."], ["3 · Improve", "Check sounds, tap hard words, and grow your garden."]], "mic": "Microphone is only used when you press Record. In Scenes, don't say passwords, addresses, or other private details.", "privacy_body": ["What stays on this device: your profile, progress, words, settings and garden are saved in browser storage unless you choose cloud sync.", "Microphone & speech: phoneme scoring runs in your browser where available. Your browser's speech-recognition service may process audio under that browser provider's policy; Sonoro does not intentionally upload recordings to its own server.", "Cloud account (optional): if you sign in and sync, Firebase Authentication/Firestore stores your email/account ID and learning progress so you can use another device. Only your signed-in account should access your synced document.", "Downloads: the app may download speech/voice models and audio from its hosting/CDN providers. Those providers receive normal technical request data such as IP address and browser type.", "No ads and no sale of personal data. No third-party advertising analytics are included in this beta build.", "Your controls: export or delete local data from Profile/Settings where available, sign out to stop syncing, and clear this site's browser storage to remove local data. For cloud deletion, contact the beta organiser through the channel that invited you.", "Children: if you are below the age where you can consent locally, use Sonoro with a parent/guardian's permission and supervision."], "terms_body": ["Beta service: Sonoro is provided for testing and learning. Features, passages, scores and availability may change or stop without notice.", "Learning feedback: pronunciation scores and AI-scene replies can be wrong. They are not medical, educational-placement, immigration, employment or exam certification decisions.", "Your account: keep your password private and tell the beta organiser if you think someone else used your account. Don't impersonate others or try to access another person's data.", "Safe use: don't enter passwords, payment details, precise addresses or other sensitive information in scenes, custom passages or practice text. Don't use Sonoro to harass, cheat in a live assessed task, or break the law.", "Content: passages and app materials are for your personal practice. News passages remain subject to their source's rights and are labelled with source/link where provided.", "Feedback: by sending beta feedback, you allow it to be used to improve Sonoro without payment, while your personal data remains handled under the Privacy notice.", "No warranty: the beta is provided 'as is'. To the extent allowed by law, the organiser is not liable for lost progress or indirect losses from beta use. Nothing here removes rights you cannot legally waive."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+function close(o){o.remove();document.body.style.overflow=""}
+function modal(title,build){document.querySelectorAll(".sonoro-beta-overlay").forEach(x=>x.remove());const o=el("div","sonoro-beta-overlay");o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);const c=el("div","sonoro-beta-card");c.append(el("h2","",title));build(c,o);o.append(c);o.addEventListener("click",e=>{if(e.target===o)close(o)});o.addEventListener("keydown",e=>{if(e.key==="Escape")close(o)});document.body.append(o);document.body.style.overflow="hidden";const b=c.querySelector("button");if(b)b.focus();return o}
+function actions(c,o,primary,fn){const a=el("div","sonoro-beta-actions");const p=el("button","",primary);p.onclick=()=>{if(fn)fn();close(o)};a.append(p);c.append(a);return a}
+function legal(kind){modal(kind==="privacy"?T.privacy:T.terms,(c,o)=>{const ul=el("ul");(kind==="privacy"?T.privacy_body:T.terms_body).forEach(x=>ul.append(el("li","",x)));c.append(ul);actions(c,o,T.close)})}
+function guide(){modal(T.welcome,(c,o)=>{c.append(el("p","",T.sub));const s=el("div","sonoro-beta-steps");T.steps.forEach(x=>{const d=el("div","sonoro-beta-step");d.append(el("strong","",x[0]),el("div","",x[1]));s.append(d)});c.append(s,el("p","",T.mic));const a=actions(c,o,T.start,()=>localStorage.setItem(KEY,"1"));const skip=el("button","secondary",T.skip);skip.onclick=()=>{localStorage.setItem(KEY,"1");close(o)};a.append(skip);const links=el("p");[["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const b=el("button","secondary",x[1]);b.onclick=()=>legal(x[0]);links.append(b)});c.append(links)})}
+function bar(){if(document.getElementById("sonoro-beta-bar")||!document.body)return;const b=el("footer","sonoro-beta-bar");b.id="sonoro-beta-bar";b.append(el("span","sonoro-beta-badge",T.beta));[["guide",T.guide],["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const btn=el("button","",x[1]);btn.onclick=()=>x[0]==="guide"?guide():legal(x[0]);b.append(btn)});document.body.append(b)}
+function perf(){document.querySelectorAll("img:not([loading])").forEach(i=>{i.loading="lazy";i.decoding="async"})}
+function init(){bar();perf();if(!localStorage.getItem(KEY))setTimeout(guide,500)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+new MutationObserver(()=>{bar();perf()}).observe(document.documentElement,{childList:true,subtree:true});
+window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
+})();
+</script>
+<!-- /sonoro-beta-readiness-v1 -->
 </body>
 </html>
