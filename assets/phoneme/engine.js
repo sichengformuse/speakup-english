@@ -1,7 +1,8 @@
 /* SpeakUp phoneme engine.
-   Acoustic model: OpenGOP DistilHuBERT selective-int8 encoder + Mini-GOPT
-   scorer (Apache-2.0), with convolution/scorer weights stored in FP16 and
-   cast back to FP32 inside the ONNX graphs. Pronunciations: CMUdict subset
+   Acoustic model: OpenGOP HuBERT-base selective-int8 encoder + Mini-GOPT
+   scorer (Apache-2.0, hoangkhaiminh/opengop-hubert-base-int8), lazy-loaded
+   in hubert-chunk-*.js; the smaller DistilHuBERT model in chunk-*.js is the
+   automatic fallback if the bigger model cannot load on this device. Pronunciations: CMUdict subset
    (BSD-2-Clause) plus morphology and letter-to-sound fallback. Alignment,
    GOP-AF and feature construction follow the OpenGOP browser reference.
    Everything runs on this device; no audio or model request leaves it. */
@@ -367,6 +368,7 @@ function buildFeatures(logp,acoustic,frames,hidden,words,prosody){
 
 /* ---------- lazy embedded model/runtime chunks ---------- */
 var MANIFEST={"version": "opengop-distilhubert-int8-fp16storage-v1", "parts": [{"name": "encoder", "chunkStart": 0, "chunks": 34, "gzipBytes": 26703625, "rawBytes": 32624836, "sha256": "827a660cdb11da8e3dd5488544f57d5608e1063eb0989ec400bc2dd920e9e86c"}, {"name": "scorer", "chunkStart": 34, "chunks": 6, "gzipBytes": 4559445, "rawBytes": 5127616, "sha256": "ecd13cb40a479e2995d74ce93ec35f3323e8bcdb66668aa58e792b1f7f222bb8"}, {"name": "wasm", "chunkStart": 40, "chunks": 5, "gzipBytes": 3792479, "rawBytes": 14848852, "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"}], "chunkCount": 45};
+var HUBERT_MANIFEST={"version": "opengop-hubert-base-int8-v1", "parts": [{"name": "encoder", "chunkStart": 0, "chunks": 23, "gzipBytes": 91455840, "rawBytes": 121957343, "sha256": "52073a1966eb1c41563b171e4bdc0589306e0081990558865723dae8d883096b"}, {"name": "scorer", "chunkStart": 23, "chunks": 3, "gzipBytes": 8984284, "rawBytes": 9859171, "sha256": "e9a935230b548bb70dc4dc5cb77e35d4980949dff6484209e04bf5e9e33dd3eb"}], "chunkCount": 26};
 var loadPromise=null,sessions=null,assetBaseOverride="";
 function setAssetBase(base){assetBaseOverride=base||""}
 function assetUrl(rel){if(assetBaseOverride)return new URL(rel.replace(/^assets\/phoneme\//,""),assetBaseOverride).href;
@@ -397,37 +399,43 @@ function sha256Hex(buffer){if(!window.crypto||!crypto.subtle)return Promise.reso
   return crypto.subtle.digest("SHA-256",buffer).then(function(digest){
     return Array.from(new Uint8Array(digest)).map(function(b){return b.toString(16).padStart(2,"0")}).join("")})}
 function loadPart(part,progress,doneBytes,totalBytes){
-  window.__speakupPhonemeChunks=window.__speakupPhonemeChunks||[];
+  var storeName=part.store||"__speakupPhonemeChunks",prefix=part.prefix||"chunk-";
+  window[storeName]=window[storeName]||[];
   var indexes=[];for(var i=0;i<part.chunks;i++)indexes.push(part.chunkStart+i);
   var loaded=0;
   function loadBatch(offset){if(offset>=indexes.length)return Promise.resolve();
     var batch=indexes.slice(offset,offset+4);
     return Promise.all(batch.map(function(index){
-      if(window.__speakupPhonemeChunks[index])return Promise.resolve();
-      return loadScript("assets/phoneme/chunk-"+String(index).padStart(3,"0")+".js")
+      if(window[storeName][index])return Promise.resolve();
+      return loadScript("assets/phoneme/"+prefix+String(index).padStart(3,"0")+".js")
     })).then(function(){loaded+=batch.length;
       if(progress)progress({stage:"model",loadedBytes:doneBytes+part.gzipBytes*loaded/part.chunks,
-        totalBytes:totalBytes,message:"Loading phoneme model from this page…"});
+        totalBytes:totalBytes,message:"Loading phoneme model… "+Math.round(100*(doneBytes+part.gzipBytes*loaded/part.chunks)/totalBytes)+"%"});
       return loadBatch(offset+4)})}
   return loadBatch(0).then(function(){
-    var text=indexes.map(function(index){var chunk=window.__speakupPhonemeChunks[index];
+    var text=indexes.map(function(index){var chunk=window[storeName][index];
       if(!chunk)throw new Error("Phoneme model chunk "+index+" did not load.");return chunk}).join("");
-    indexes.forEach(function(index){window.__speakupPhonemeChunks[index]=null});
+    indexes.forEach(function(index){window[storeName][index]=null});
     return gunzip(decodeBase85(text,part.gzipBytes))}).then(function(buffer){
     if(buffer.byteLength!==part.rawBytes)throw new Error(part.name+" unpacked to the wrong size.");
     return sha256Hex(buffer).then(function(hash){
       if(hash&&part.sha256&&hash!==part.sha256)throw new Error(part.name+" failed its integrity check.");
       return buffer})})}
-function ensureSessions(progress){if(sessions)return Promise.resolve(sessions);
-  if(loadPromise)return loadPromise;
-  var totalBytes=MANIFEST.parts.reduce(function(n,p){return n+p.gzipBytes},0),done=0,buffers={};
-  loadPromise=loadScript("assets/phoneme/ort-glue.js").then(function(){
-    return loadScript("assets/phoneme/ort.js")}).then(function(){
+function loadSessionsFor(manifest,modelName,progress){
+  var totalBytes=manifest.parts.reduce(function(n,p){return n+p.gzipBytes},0),done=0,buffers={};
+  var runtime=(window.ort&&window.__speakupOrtGlue)?Promise.resolve():
+    loadScript("assets/phoneme/ort-glue.js").then(function(){
+    return loadScript("assets/phoneme/ort.js")});
+  return runtime.then(function(){
     if(!window.ort||!window.__speakupOrtGlue)throw new Error("The phoneme runtime did not start.");
     var chain=Promise.resolve();
-    MANIFEST.parts.forEach(function(part){chain=chain.then(function(){
+    manifest.parts.forEach(function(part){chain=chain.then(function(){
       return loadPart(part,progress,done,totalBytes).then(function(buffer){
         buffers[part.name]=buffer;done+=part.gzipBytes})})});
+    /* wasm runtime part always comes from the distil manifest chunk set */
+    if(!buffers.wasm&&manifest!==MANIFEST){
+      var wasmPart=MANIFEST.parts.filter(function(p){return p.name==="wasm"})[0];
+      chain=chain.then(function(){return loadPart(wasmPart,null,0,1).then(function(b){buffers.wasm=b})})}
     return chain}).then(function(){
     if(progress)progress({stage:"compile",loadedBytes:totalBytes,totalBytes:totalBytes,
       message:"Starting the phoneme model…"});
@@ -436,8 +444,22 @@ function ensureSessions(progress){if(sessions)return Promise.resolve(sessions);
     return ort.InferenceSession.create(new Uint8Array(buffers.encoder),{executionProviders:["wasm"]})
       .then(function(encoder){
         return ort.InferenceSession.create(new Uint8Array(buffers.scorer),{executionProviders:["wasm"]})
-          .then(function(scorer){sessions={encoder:encoder,scorer:scorer};return sessions})})
-  }).catch(function(err){loadPromise=null;throw err});
+          .then(function(scorer){return{encoder:encoder,scorer:scorer,modelName:modelName}})})})}
+function ensureSessions(progress){if(sessions)return Promise.resolve(sessions);
+  if(loadPromise)return loadPromise;
+  var hubertParts=HUBERT_MANIFEST.parts.map(function(p){
+    return Object.assign({},p,{store:"__sonoroHubertChunks",prefix:"hubert-chunk-"})});
+  var hubertManifest={version:HUBERT_MANIFEST.version,parts:hubertParts};
+  var timedOut=false;
+  var hubert=loadSessionsFor(hubertManifest,"HuBERT-base",progress);
+  var slow=new Promise(function(_,reject){setTimeout(function(){
+    timedOut=true;reject(new Error("bigger model too slow to load"))},180000)});
+  loadPromise=Promise.race([hubert,slow]).catch(function(err){
+    if(progress)progress({stage:"model",message:"Bigger model unavailable ("+
+      (timedOut?"too slow":"load failed")+"), using the smaller model…"});
+    return loadSessionsFor(MANIFEST,"DistilHuBERT",progress)
+  }).then(function(active){sessions=active;return sessions})
+  .catch(function(err){loadPromise=null;throw err});
   return loadPromise}
 
 /* ---------- assessment ---------- */
@@ -746,7 +768,7 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
     phoneCount:phoneTotal,deletedPhones:deleted,logLikPerFrame:Math.round(llPerFrame*1000)/1000,
     calibration:{variant:calibrationVariant,overallA:overallA,overallB:overallB,overallC:overallC,accuracyA:accuracyA,accuracyB:accuracyB,accuracyC:accuracyC},
     method:"phoneme",
-    methodNote:"True phoneme scoring on this device: a DistilHuBERT acoustic model heard the recording as sounds, forced-aligned them to the passage, and scored every phoneme with GOP plus a trained pronunciation scorer. Audio was not uploaded."}}
+    methodNote:"True phoneme scoring on this device: a "+((sessions&&sessions.modelName)||"HuBERT")+" acoustic model heard the recording as sounds, forced-aligned them to the passage, and scored every phoneme with GOP plus a trained pronunciation scorer. Audio was not uploaded."}}
 function assessPcm(pcm,text,progress){
   if(!pcm||pcm.length<8000)throw new Error("The recording is too short to score. Read the whole passage, then stop.");
   var peak=0;for(var i=0;i<pcm.length;i++)peak=Math.max(peak,Math.abs(pcm[i]));
@@ -761,7 +783,7 @@ function assessPcm(pcm,text,progress){
 function assessBlob(blob,text,progress){return decodeAudioBlob(blob).then(function(pcm){
   return assessPcm(pcm,text,progress)})}
 window.PhonemeEngine={assessBlob:assessBlob,assessPcm:assessPcm,prepare:ensureSessions,
-  setAssetBase:setAssetBase,phonemize:phonemize,manifest:MANIFEST,
+  setAssetBase:setAssetBase,phonemize:phonemize,manifest:HUBERT_MANIFEST,fallbackManifest:MANIFEST,
   setCalibration:setCalibration,getCalibration:getCalibration,
   _calibrationTest:{calibrateCurve:calibrateCurve,trimSilence:trimSilence,
     phoneScoreB:phoneScoreB,phoneScoreC:phoneScoreC}};

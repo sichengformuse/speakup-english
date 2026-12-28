@@ -1,6 +1,11 @@
 SpeakUp phoneme scoring components
 
-- OpenGOP DistilHuBERT selective-int8 encoder and Mini-GOPT scorer:
+- OpenGOP HuBERT-base selective-int8 encoder and Mini-GOPT scorer
+  (hoangkhaiminh/opengop-hubert-base-int8, backbone facebook/hubert-base-ls960):
+  Apache License 2.0. See LICENSE-OpenGOP.txt and NOTICE-OpenGOP.txt.
+  Gzip-compressed, base85-encoded, split into hubert-chunk-*.js assets,
+  lazy-loaded only when scoring is used; audio never leaves the device.
+- OpenGOP DistilHuBERT selective-int8 encoder and Mini-GOPT scorer (fallback):
   Apache License 2.0. See LICENSE-OpenGOP.txt and NOTICE-OpenGOP.txt.
   SpeakUp stores convolution and scorer weights in FP16 inside the ONNX
   graphs and casts them back to FP32 at runtime; no retraining was done.
