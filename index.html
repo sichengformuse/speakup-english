@@ -2269,7 +2269,7 @@ function speakSound(ipa){
 /* ---------- Kokoro neural voice for custom / unrecorded passages ----------
    Lazy: nothing downloads until a passage without pre-recorded audio is
    played. The kokoro-js library loads from the jsDelivr CDN and the
-   Kokoro-82M model (fp16 ~163 MB on WebGPU, q8 ~92 MB on WASM) from Hugging Face on first use; the browser
+   Kokoro-82M model (q8 ~92 MB on WASM; WebGPU disabled — fp16 GPU audio was distorted) from Hugging Face on first use; the browser
    caches both (Transformers.js Cache API), so later plays start offline.
    Voice bf_emma matches the sample readings. Generation runs in a Blob
    module worker so synthesis does not freeze the page; if the worker, CDN
@@ -2291,34 +2291,38 @@ function kokoroStatus(msg,pct){
   }
 }
 function kokoroWorkerCode(){
-  /* sonoro-neural-mt-v1: fp16 on WebGPU (q8f16 dequantised slowly
-     and is not the recommended WebGPU pairing), q8 on WASM,
-     adapter pre-check, silent-GPU peak check with WASM retry,
+  /* voice-quality-v2: WASM q8 only (fp16 WebGPU sounded like a
+     transformer on Sicheng's Mac, 28 Dec), audio quality gate,
      warm-up runs a real inference, serial priority queue. */
 return `import { KokoroTTS } from ${JSON.stringify(KOKORO_CDN)};
 let loading=null,queue=[],busy=false,seq=0,device=null,dtype=null;
-async function load(forceWasm){
-  let dev="wasm";
-  if(!forceWasm){try{if(navigator.gpu&&await navigator.gpu.requestAdapter())dev="webgpu"}catch(e){}}
-  device=dev;dtype=dev==="webgpu"?"fp16":"q8";
+async function load(){
+  /* voice-quality-v2: WASM q8 ONLY. fp16 WebGPU on Sicheng's Mac
+     produced distorted "transformer" audio (28 Dec); quality beats
+     speed, so WebGPU is disabled for Kokoro until proven clean. */
+  device="wasm";dtype="q8";
   const prog=function(p){postMessage({type:"progress",progress:p})};
-  try{return await KokoroTTS.from_pretrained(${JSON.stringify(KOKORO_MODEL)},{dtype:dtype,device:dev,progress_callback:prog})}
-  catch(err){if(dev!=="webgpu")throw err;
-    postMessage({type:"progress",progress:{status:"WebGPU failed, retrying on WASM"}});
-    device="wasm";dtype="q8";
-    return KokoroTTS.from_pretrained(${JSON.stringify(KOKORO_MODEL)},{dtype:"q8",device:"wasm",progress_callback:prog});}
+  return KokoroTTS.from_pretrained(${JSON.stringify(KOKORO_MODEL)},{dtype:"q8",device:"wasm",progress_callback:prog});
 }
-function ensure(force){if(force||!loading)loading=load(force);return loading}
-function peak(audio){try{const a=audio.audio;let m=0;
-  for(let i=0;i<a.length;i+=7){const v=Math.abs(a[i]);if(!isFinite(v))return -1;if(v>m)m=v}
-  return m}catch(e){return 1}}
+function ensure(){if(!loading)loading=load();return loading}
+function audioStats(audio){
+  const a=audio.audio;let peak=0,sum=0,dc=0,clip=0,nonfin=0;
+  for(let i=0;i<a.length;i++){const v=a[i];
+    if(!isFinite(v)){nonfin++;continue}
+    const av=Math.abs(v);if(av>peak)peak=av;sum+=v*v;dc+=v;
+    if(av>=0.999)clip++;}
+  return {peak:peak,rms:Math.sqrt(sum/Math.max(1,a.length)),
+    dc:dc/Math.max(1,a.length),clipFrac:clip/Math.max(1,a.length),
+    nonfin:nonfin,samples:a.length,rate:audio.sampling_rate};
+}
 async function gen(d){
-  let tts=await ensure(false);let t0=Date.now();
-  let audio=await tts.generate(d.text,{voice:d.voice||"bf_emma",speed:d.speed||1});
-  if(peak(audio)<=0.001&&device==="webgpu"){
-    postMessage({type:"progress",progress:{status:"GPU voice sounded wrong, retrying on WASM"}});
-    tts=await ensure(true);t0=Date.now();
-    audio=await tts.generate(d.text,{voice:d.voice||"bf_emma",speed:d.speed||1});}
+  const tts=await ensure();const t0=Date.now();
+  const audio=await tts.generate(d.text,{voice:d.voice||"bf_emma",speed:d.speed||1});
+  const st=audioStats(audio);
+  /* quality gate: never play silent/clipped/DC-shifted garbage */
+  if(st.nonfin||st.rate!==24000||st.samples<2400||st.peak<0.01
+     ||st.peak>1.5||st.rms<0.002||Math.abs(st.dc)>0.05||st.clipFrac>0.01)
+    throw new Error("Neural voice audio failed its quality check");
   return {blob:audio.toBlob(),ms:Date.now()-t0,device:device,dtype:dtype};
 }
 async function pump(){
@@ -2375,7 +2379,7 @@ function kokoroEnsureWorker(){
     var pending=kokoro.pending[d.id];
     if(d.type==="ready"){kokoro.ready=true;kokoro.loading=false;
       kokoro.device=d.device;kokoro.dtype=d.dtype;kokoro.lastMs=d.ms;
-      if(d.blob)kokoro.cache[KOKORO_VOICE+"|1|Hello."]=d.blob;}
+      if(d.blob)kokoro.cache[neuralKey(KOKORO_VOICE,1,"Hello.")]=d.blob;}
     if(!pending)return;
     delete kokoro.pending[d.id];
     if(d.type==="audio"){kokoro.device=d.device;kokoro.dtype=d.dtype;
@@ -2402,7 +2406,11 @@ function kokoroEnsureWorker(){
    even after a reload. The cache name deliberately does NOT start with
    "sonoro-en-" so the service worker's version-bump cleanup keeps it.
    Audio stays on this device; nothing is uploaded. */
-var NEURAL_CACHE_NAME="sonoro-neural-audio-v1";
+var NEURAL_CACHE_NAME="sonoro-neural-audio-v2-wasm-q8";
+var NEURAL_CONFIG="kokoro-wasm-q8-v2";
+try{if(typeof caches!=="undefined")caches.delete("sonoro-neural-audio-v1");caches.delete("sonoro-es-neural-v1")}catch(e){}
+function neuralKey(voice,speed,text){
+  return NEURAL_CONFIG+"|"+voice+"|"+(speed||1)+"|"+text;}
 function neuralHash(str){
   try{
     if(window.crypto&&crypto.subtle&&crypto.subtle.digest){
@@ -2446,7 +2454,7 @@ function neuralCachePut(key,blob){
   }).then(function(){return true}).catch(function(){return false});
 }
 function kokoroIsCached(text,speed){
-  return !!kokoro.cache[KOKORO_VOICE+"|"+(speed||1)+"|"+text];
+  return !!kokoro.cache[neuralKey(KOKORO_VOICE,speed||1,text)];
 }
 function kokoroGenerate(text,speed,opts){
   opts=opts||{};
@@ -2457,7 +2465,7 @@ function kokoroGenerate(text,speed,opts){
     return Promise.reject(new Error("Neural voice unavailable right now — using browser voice."));
   var pri=(opts.pri!=null?opts.pri:2),tag=opts.tag||"";
   if(pri>=2)kokoro.quietWarm=false;
-  var key=KOKORO_VOICE+"|"+(speed||1)+"|"+text;
+  var key=neuralKey(KOKORO_VOICE,speed||1,text);
   if(kokoro.cache[key])return Promise.resolve(kokoro.cache[key]);
   kokoro.inflight=kokoro.inflight||{};
   var existing=kokoro.inflight[key];
@@ -2494,7 +2502,7 @@ function kokoroGenerate(text,speed,opts){
         if(!kokoro.ready&&!kokoro.loading){
           kokoro.loading=true;
           kokoroStatus("Loading Kokoro neural voice (bf_emma) — first use downloads "
-            +"about 160 MB on GPU (90 MB on CPU), then it is cached on this device…",2);
+            +"about 90 MB, then it is cached on this device…",2);
         }
       }
       worker.postMessage({type:"generate",id:id,text:text,
@@ -2592,7 +2600,7 @@ function kokoroSpeakSentences(sentences,opts){
         kokoroStatus((opts.label||"Kokoro voice (bf_emma)")
           +" · sentence "+(item.sent+1)+" of "+sentences.length
           +(cached?" · saved voice, playing"
-            :kokoro.ready?(" · generating neural voice…"+(kokoro.lastMs?" (last "+(kokoro.lastMs/1000).toFixed(1)+"s · "+(kokoro.device||"")+")":""))
+            :kokoro.ready?(" · generating neural voice…"+(kokoro.lastMs?" (last "+(kokoro.lastMs/1000).toFixed(1)+"s · "+(kokoro.device||"")+"/"+(kokoro.dtype||"")+")":""))
             :" · loading voice…"),kokoro.ready?null:2);
         prefetchNext(qi+1);
         return kokoroGenerate(item.chunk,speed,{pri:2,tag:"passage"})
@@ -4814,7 +4822,7 @@ function home(){
     if(dup){state.notice="That custom passage is already saved — opened it instead of making a copy.";openPassage(dup);return} /* audit3-custom-dup */
     var p={id:"custom-"+Date.now(),title:title,level:"B1",category:"Custom",
       source:url?"Imported by you":"Written by you",date:new Date().toLocaleDateString("en-SG",{timeZone:"Asia/Singapore",day:"numeric",month:"short",year:"numeric"}),
-      url:url||"",note:"Your custom passage. Hear it in the Kokoro bf_emma neural voice — the voice downloads once (about 160 MB on GPU, 90 MB on CPU) and is then cached on this device.",paragraphs:paras};
+      url:url||"",note:"Your custom passage. Hear it in the Kokoro bf_emma neural voice — the voice downloads once (about 90 MB) and is then cached on this device.",paragraphs:paras};
     applyReadability(p);
     E.PASSAGES.unshift(p);saveProgress();
     if(state._drafts){delete state._drafts.ctitle;delete state._drafts.curl;
@@ -7518,7 +7526,7 @@ function helpPhrase(input){
      kept in quotes with a note — never silently mistranslated. */
   var s=String(input||"").trim().replace(/\s+/g," ");
   if(!s)return null;
-  function out(say,simple,note,unknown){return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
+  function out(say,simple,note,unknown){/* translator-guard-v1: partial phrase match leaving Chinese is UNKNOWN, never a translation */if(/[\u4e00-\u9fff]/.test(String(say||"")+" "+String(simple||"")))unknown=true;return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
   var low=s.toLowerCase();
 
   /* ---------- noun dictionary: zh -> [english, article] ---------- */
@@ -9667,10 +9675,9 @@ function neuralWorker(){
   if(neural.worker)return neural.worker;
   var code="import { KokoroTTS } from 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';\n"
    +"let loading=null;\n"
-   +"async function ensure(){if(!loading){const dev=(typeof navigator!=='undefined'&&navigator.gpu)?'webgpu':'wasm';"
-   +"loading=KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:dev==='webgpu'?'fp16':'q8',device:dev,"
-   +"progress_callback:function(p){postMessage({type:'progress',progress:p})}})"
-   +".catch(function(e){if(dev!=='webgpu')throw e;return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:function(p){postMessage({type:'progress',progress:p})}})});}"
+   +"async function ensure(){if(!loading){/* voice-quality-v2: WASM q8 only */"
+   +"loading=KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',"
+   +"progress_callback:function(p){postMessage({type:'progress',progress:p})}});}"
    +"return loading;}\n"
    +"onmessage=async function(e){const d=e.data||{};try{const tts=await ensure();"
    +"const audio=await tts.generate(d.text,{voice:d.voice,speed:1});"
@@ -9694,7 +9701,7 @@ function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
 function neuralGenerate(text,opts){
   opts=opts||{};
-  var voice=ES?"ef_dora":"bf_emma",key=voice+"|"+text;
+  var voice=ES?"ef_dora":"bf_emma",key="kokoro-wasm-q8-v2|"+voice+"|"+text;
   if(neural.cache[key])return Promise.resolve(neural.cache[key]);
   if(!ES&&window.__SPEAKUP__&&window.__SPEAKUP__.kokoroGenerate)
     return window.__SPEAKUP__.kokoroGenerate(text,1,opts).then(function(b){
@@ -9768,7 +9775,7 @@ function playBlob(blob,gen){
     function fin(){if(done)return;done=true;URL.revokeObjectURL(url);resolve()}
     a.onplay=function(){if(gen===neural.gen){setTalking(true);
       var ki=window.__SPEAKUP__&&window.__SPEAKUP__.kokoroInfo?window.__SPEAKUP__.kokoroInfo():null;
-      setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(ki&&ki.lastMs?" · "+(ki.lastMs/1000).toFixed(1)+"s · "+(ki.device||""):""))}};
+      setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(ki&&ki.lastMs?" · "+(ki.lastMs/1000).toFixed(1)+"s · "+(ki.device||"")+"/"+(ki.dtype||""):""))}};
     a.onended=a.onerror=fin;
     var p;try{p=a.play()}catch(e){fin();return}
     if(p&&p.catch)p.catch(fin);
@@ -9790,7 +9797,7 @@ function prefetchLikely(){
   function step(){
     if(token!==neural.prefetchGen||ES||!S)return;
     if(neural.busy){setTimeout(step,600);return}
-    while(i<list.length&&(neural.cache["bf_emma|"+list[i]]
+    while(i<list.length&&(neural.cache["kokoro-wasm-q8-v2|bf_emma|"+list[i]]
       ||(window.__SPEAKUP__&&window.__SPEAKUP__.kokoroIsCached
          &&window.__SPEAKUP__.kokoroIsCached(list[i],1))))i++;
     if(i>=list.length)return;
@@ -9815,7 +9822,7 @@ function warmVoice(){
 function speak(text,opts){
   if(!S||!S.voice)return;
   stopSpeak();var gen=++neural.gen;
-  var cached=!!neural.cache["bf_emma|"+speakChunks(text)[0]]
+  var cached=!!neural.cache["kokoro-wasm-q8-v2|bf_emma|"+speakChunks(text)[0]]
     ||(window.__SPEAKUP__&&window.__SPEAKUP__.kokoroIsCached
        &&window.__SPEAKUP__.kokoroIsCached(speakChunks(text)[0],1));
   setVoiceStatus(cached?L("🎙️ Neural voice","🎙️ Voz neural")
@@ -10425,7 +10432,7 @@ function wire(){
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
     };
-    if(h.unknown&&/[\u4e00-\u9fff]/.test(inp.value)&&window.SonoroMT){
+    if((h.unknown||/如果|因为|所以|虽然|但是|然后|忘记/.test(inp.value)||inp.value.trim().length>16)&&/[\u4e00-\u9fff]/.test(inp.value)&&window.SonoroMT){
       out.innerHTML='<p class="small" id="ai-help-mt-status">⏳ '+
         L("Translating on your device… first time downloads the translation model (about 120 MB), then it is cached. Your words stay on this device.",
           "Traduciendo en tu dispositivo… la primera vez descarga los modelos de traducción (unos 240 MB en total: chino → inglés → español), luego quedan guardados. Tus palabras no salen de este dispositivo.")+"</p>";
@@ -11915,8 +11922,11 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       worker.postMessage({id:id,text:text,models:models});
     });
   }
+  var chromeTr={};
   function chromeTranslate(text,src,tgt,onProgress){
     if(!("Translator" in self))return Promise.reject(new Error("no Translator API"));
+    var pair=src+"-"+tgt;
+    if(chromeTr[pair])return chromeTr[pair].then(function(tr){return tr.translate(text)});
     var opts={sourceLanguage:src,targetLanguage:tgt};
     return Translator.availability(opts).then(function(av){
       if(av==="unavailable")throw new Error("pair unavailable");
@@ -11927,7 +11937,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
         monitor:function(m){try{m.addEventListener("downloadprogress",function(e){
           if(onProgress)onProgress(L("Downloading Chrome language pack… ",
             "Descargando paquete de idioma… ")+Math.round((e.loaded||0)*100)+"%")})}catch(err){}}}));
-    }).then(function(tr){return tr.translate(text)});
+    }).then(function(tr){chromeTr[pair]=Promise.resolve(tr);return tr.translate(text)});
   }
   function deeplProxy(text,src,tgt){
     var url="";try{url=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
@@ -11953,23 +11963,46 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     tgt=tgt||(ES?"es":"en");
     if(src===tgt)return Promise.resolve({text:polish(text),simple:polish(text),
       engine:"same",src:src,tgt:tgt});
-    /* instant scene phrases first (zh -> app language) */
-    if(src==="zh"&&((!ES&&tgt==="en")||(ES&&tgt==="es"))){
+    try{var hit=JSON.parse(localStorage.getItem("sonoro-tr-cache-v1")||"{}")[src+"|"+tgt+"|"+text];
+      if(hit&&hit.text&&!(tgt!=="zh"&&/[\u4e00-\u9fff]/.test(hit.text)))
+        return Promise.resolve(hit)}catch(e){}
+    /* translator-v2: Chrome/DeepL/OPUS primary. Phrase engine is
+       only a full-match fallback or simpler alternative — never a
+       partial intercept (sausage bug, 28 Dec). Conditional/causal
+       or long Chinese is arbitrary text, not a scene phrase. */
+    var phraseAlt=null;
+    if(src==="zh"&&((!ES&&tgt==="en")||(ES&&tgt==="es"))
+       &&!/如果|因为|所以|虽然|但是|然后|忘记/.test(text)&&text.length<=16){
       var h=null;
       try{h=ES?(window.SonoroSOS&&SonoroSOS.help(text))
               :(window.SonoroTalk&&SonoroTalk.helpPhrase(text))}catch(e){}
-      if(h&&!h.unknown&&h.say)return Promise.resolve({text:h.say,
-        simple:h.simple||h.say,engine:"phrase",src:src,tgt:tgt});
+      if(h&&!h.unknown&&h.say&&!/[\u4e00-\u9fff]/.test(h.say+" "+(h.simple||"")))
+        phraseAlt=h;
     }
     var chain=[["chrome",function(){return chromeTranslate(text,src,tgt,onProgress)}],
                ["deepl-proxy",function(){return deeplProxy(text,src,tgt)}],
-               ["opus",function(){return opus(text,src,tgt,onProgress)}]];
+               ["opus",function(){return opus(text,src,tgt,onProgress)}],
+               ["phrase",function(){
+                 if(!phraseAlt)throw new Error("no full phrase match");
+                 return Promise.resolve(phraseAlt.say)}]];
     var i=0,lastErr=null;
     function next(){
       if(i>=chain.length)throw lastErr||new Error("translation failed");
       var step=chain[i++];
       return step[1]().then(function(t){
-        return{text:polish(t),simple:polish(t),engine:step[0],src:src,tgt:tgt};
+        t=String(t||"").trim();
+        if(!t)throw new Error("empty translation");
+        if(tgt!=="zh"&&/[\u4e00-\u9fff]/.test(t))
+          throw new Error("translation still contains Chinese");
+        var r={text:polish(t),
+          simple:(phraseAlt&&phraseAlt.simple&&phraseAlt.simple!==polish(t))
+            ?phraseAlt.simple:polish(t),
+          engine:step[0],src:src,tgt:tgt};
+        try{var c=JSON.parse(localStorage.getItem("sonoro-tr-cache-v1")||"{}");
+          c[src+"|"+tgt+"|"+text]=r;var ks=Object.keys(c);
+          while(ks.length>80)delete c[ks.shift()];
+          localStorage.setItem("sonoro-tr-cache-v1",JSON.stringify(c))}catch(e){}
+        return r;
       }).catch(function(e){lastErr=e;return next()});
     }
     return next();
@@ -11999,7 +12032,8 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       +'<option value="auto">'+L("Auto-detect","Detectar")+"</option>"+langOptions("")
       +'</select><button type="button" class="sonoro-btn alt" id="st-swap" aria-label="Swap">⇄</button>'
       +'<select id="st-tgt" aria-label="To">'+langOptions(ES?"es":"en")+"</select>"
-      +'<span class="sonoro-note" id="st-count">0 / 500</span></div>'
+      +'<span class="sonoro-note" id="st-count">0 / 500</span>'
+      +'<span class="sonoro-note" id="st-detected"></span></div>'
       +'<textarea id="st-input" maxlength="500" placeholder="'
       +L("e.g. 我昨晚睡的太晚了","ej. 我昨晚睡的太晚了")+'"></textarea>'
       +'<div class="sonoro-row"><button type="button" class="sonoro-btn primary" id="st-go">'
@@ -12025,7 +12059,10 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     var q=function(id){return document.getElementById(id)};
     try{q("st-proxy").value=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
     if(prefill)q("st-input").value=prefill;
-    function count(){q("st-count").textContent=q("st-input").value.length+" / 500"}
+    function count(){q("st-count").textContent=q("st-input").value.length+" / 500";
+      var d=q("st-detected");if(d){var v=q("st-input").value.trim();
+        var names={zh:"中文",en:"English",es:"Español"};
+        d.textContent=v?(L("Detected: ","Detectado: ")+names[detect(v)]):""}}
     q("st-input").addEventListener("input",count);count();
     q("st-close").onclick=closeModal;
     wrap.addEventListener("click",function(e){if(e.target===wrap)closeModal()});
@@ -12041,13 +12078,19 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     q("st-proxy-save").onclick=function(){
       try{localStorage.setItem("sonoro-deepl-proxy-url",q("st-proxy").value.trim())}catch(e){}
       q("st-status").textContent=L("Proxy saved on this device.","Proxy guardado.")};
-    q("st-go").onclick=function(){
+    var trSeq=0,trBusy=false,trQueued=false;
+    function runTranslate(){
       var text=q("st-input").value.trim();if(!text)return;
+      if(trBusy){trQueued=true;return}
+      trBusy=true;var mySeq=++trSeq;
       q("st-status").textContent="⏳ "+L("Translating…","Traduciendo…");
-      q("st-out").textContent="";
       translate(text,q("st-src").value,q("st-tgt").value,function(msg){
-        q("st-status").textContent="⏳ "+msg;
+        if(mySeq===trSeq)q("st-status").textContent="⏳ "+msg;
       }).then(function(r){
+        trBusy=false;
+        if(trQueued){trQueued=false;
+          if(q("st-input").value.trim()!==text){runTranslate();return}}
+        if(mySeq!==trSeq)return;
         lastResult=r;q("st-out").textContent=r.text;
         q("st-simple").textContent=(r.simple&&r.simple!==r.text)
           ?L("Simpler: ","Más simple: ")+r.simple:"";
@@ -12055,11 +12098,31 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
           "deepl-proxy":"DeepL via your proxy",same:""}[r.engine]||r.engine);
       }).catch(function(e){
+        trBusy=false;
+        if(trQueued){trQueued=false;runTranslate();return}
+        if(mySeq!==trSeq)return;
         q("st-status").textContent="⚠️ "+L(
           "Translation could not run here. Check the connection and try again.",
           "La traducción no pudo funcionar aquí. Revisa la conexión e inténtalo otra vez.");
       });
-    };
+    }
+    q("st-go").onclick=runTranslate;
+    var trTimer=null;
+    function queueTranslate(){
+      /* translator-v2: never leave stale output/simper line visible */
+      lastResult=null;
+      q("st-out").textContent=q("st-input").value.trim()?"…":"";
+      q("st-simple").textContent="";
+      q("st-status").textContent=q("st-input").value.trim()
+        ?"⏳ "+L("Translating…","Traduciendo…"):"";
+      clearTimeout(trTimer);
+      trTimer=setTimeout(function(){
+        if(q("st-input").value.trim().length>=2)runTranslate();
+      },650);
+    }
+    q("st-input").addEventListener("input",queueTranslate);
+    q("st-src").addEventListener("change",queueTranslate);
+    q("st-tgt").addEventListener("change",queueTranslate);
     q("st-input").addEventListener("keydown",function(e){
       if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))q("st-go").click()});
     q("st-copy").onclick=function(){
