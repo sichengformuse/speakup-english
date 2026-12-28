@@ -9685,6 +9685,7 @@ function answerQ(S,t,cat){
    and are never sent to an LLM. Sprite audio: openings + fallback
    only. SOS Hear pre-generation (npcPregen) untouched. */
 var LIVE_PROXY_KEY="sonoro-live-ai-proxy-url";
+var LIVE_PROXY_DEFAULT="https://sonoro-ai.sichengformuse.workers.dev/"; /* Sonoro cloud (Groq via Worker) */
 var LIVE_CONSENT_KEY="sonoro-live-ai-device-consent";
 var LIVE_MODEL="HuggingFaceTB/SmolLM2-360M-Instruct";
 var liveState={engine:"checking",label:"Checking live AI…",
@@ -9692,7 +9693,7 @@ var liveState={engine:"checking",label:"Checking live AI…",
   deviceReady:false,deviceLoading:false,deviceFiles:{},
   worker:null,workerSeq:0,workerPending:{},devicePromise:null,
   abort:null,lastError:""};
-function liveProxyUrl(){try{return (localStorage.getItem(LIVE_PROXY_KEY)||"").trim()}catch(e){return ""}}
+function liveProxyUrl(){try{return (localStorage.getItem(LIVE_PROXY_KEY)||"").trim()||LIVE_PROXY_DEFAULT}catch(e){return LIVE_PROXY_DEFAULT}}
 function liveProxyValid(u){return /^https:\/\//i.test(u||"")
   ||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u||"")}
 function liveDeviceConsented(){try{return localStorage.getItem(LIVE_CONSENT_KEY)==="1"}catch(e){return false}}
@@ -10051,10 +10052,16 @@ function liveDeviceGenerate(ctx,feed){
 function liveCloudText(j){
   if(!j)return "";
   if(typeof j==="string")return j;
-  return j.delta||j.text||j.reply||j.content
-    ||(j.choices&&j.choices[0]&&((j.choices[0].delta&&j.choices[0].delta.content)
-      ||(j.choices[0].message&&j.choices[0].message.content)
-      ||j.choices[0].text))||"";
+  /* Groq gpt-oss streams reasoning separately: never show/speak it. */
+  var ch=j.choices&&j.choices[0];
+  if(ch){
+    if(ch.delta)return ch.delta.content||"";
+    if(ch.message)return ch.message.content||"";
+    return ch.text||"";
+  }
+  if(j.reasoning||j.channel==="analysis")return "";
+  return (typeof j.delta==="string"?j.delta:"")
+    ||j.text||j.reply||j.content||"";
 }
 function liveSseLine(line){
   line=String(line||"").trim();
@@ -10209,7 +10216,7 @@ function liveProxyHtml(){
     +'deploy a tiny proxy that holds the API key (never put a key in this app). '
     +'It receives POST {system, messages, stream:true} and replies with SSE '
     +'data: {"delta":"…"} (OpenAI-style choices also work) or JSON {"reply":"…"}. '
-    +'Scene conversation text is sent to that proxy only if you set it.</p></div>';
+    +'Default is the Sonoro cloud proxy; clear the box and Save to reset to it. Scene conversation text is sent to the proxy for live replies.</p></div>';
 }
 async function liveAddUser(text){
   var scene=S;
