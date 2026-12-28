@@ -9258,8 +9258,29 @@ var D={
 "Article":"文章类","Science":"科学","History":"历史","Daily life":"日常生活",
 "Story":"故事","Sport":"运动","Nature":"自然","Technology":"科技",
 "News":"新闻","Custom":"自定义","Generated":"已生成","Your own":"你自己的",
-"Guest":"访客","New":"新","done today ✓":"今天已完成 ✓"
-};
+"Guest":"访客","New":"新","done today ✓":"今天已完成 ✓","🌐 Translate":"🌐 翻译","Translate":"翻译","Tutorial / 新手教程":"新手教程",
+"Messages 消息":"消息","Close 关闭":"关闭","Skip 跳过":"跳过","← Back 上一步":"← 上一步",
+"Next 下一步 →":"下一步 →","Start! 开始练习":"开始练习",
+"🎯 Your task 你的任务":"你的任务","Reminders 提醒":"提醒","Daily reminder 每日提醒":"每日提醒",
+"Time 时间":"时间","Turn on browser notifications 开启浏览器通知":"开启浏览器通知",
+"▶ Sample":"▶ 范读","▶ My word":"▶ 我的发音","Sample":"范读","My word":"我的发音",
+"In this sentence:":"在这句话里：","Checking meaning in this sentence…":"正在查看这句话里的意思…",
+"phrase · you tapped:":"短语 · 你点的是：","Heard as":"听起来像","dropped":"没听到","closer to":"更像",
+"🌱 Lite":"🌱 轻量版","📚 Standard":"📚 标准版","Lite":"轻量版","Standard":"标准版",
+"Today's passage":"今日文章","Sign in":"登录","Create account":"创建账号",
+"Username or email":"用户名或邮箱","Continue with Google":"用 Google 登录","Sync now":"立即同步",
+"Sign out":"退出登录","Last synced":"上次同步","One account everywhere":"一个账号，处处通用",
+"Forgot password?":"忘记密码？","Old profile found":"发现旧账号",
+"🎤 Start speaking · 开始说":"🎤 开始说话","🏁 End & report · 结束":"🏁 结束并看报告",
+"🆘 Help me out":"🆘 帮帮我","More · type instead":"更多 · 改用打字",
+"Accurate / 准确 80+":"准确 80+","Understandable 50–79":"能听懂 50–79","Needs work under 50":"需要练习 50 以下",
+"Accurate / 准确":"准确","Understandable, not accurate / 能听懂，但不够准确":"能听懂，但不够准确",
+"Needs work / 需要练习":"需要练习",
+"Tap any word to see each sound and what to change. （点任意单词，查看每个音和需要改的地方。）":"点任意单词，查看每个音和需要改的地方。",
+"Beta · Guide · Privacy · Terms":"测试版 · 指南 · 隐私 · 条款","Guide":"指南","Privacy":"隐私","Terms":"条款",
+"Sound Garden calendar":"声音花园日历","Current streak":"当前连续天数","Best streak":"最高连续天数",
+"Total practice days":"总练习天数","Going strong!":"继续加油！","Well done!":"做得好！"
+}; /* bilingual-v2 dict en */
 /* ---- patterns for dynamic strings ---- */
 var KINDS={passage:"文章",scene:"场景",drill:"练习",section:"分段",
  talk:"对话",diagnostic:"测试",grammar:"语法"};
@@ -9324,18 +9345,17 @@ function renderString(en){
   if(mode==="en")return null;
   if(mode==="zh")return zh;
   /* both: short labels dual, sentences English + （中文） */
-  var t=en.trim();
+  var t=en.trim();if(t.indexOf(zh)>=0)return null; /* bilingual-v2 no-double */
   if(t.length<=48&&!/[.!?]$/.test(t)){
     var z=stripEmoji(zh),e=stripEmoji(en);
     if(z===e)return null;
     return en.replace(e,e.replace(/:\s*$/,"")+" / "+z);
   }
-  if(/[.!?…]$/.test(t))return en+"（"+zh+"）";
-  return null;
+  return en+"（"+zh+"）"; /* bilingual-v2: long labels dual too */
 }
 
 /* ---- DOM application, originals remembered ---- */
-var SKIP=".passage,.pcard,.words,.zhcap,.zhtitle,.garden-scene,.transcript,"+
+var SKIP=".passage,.words,.zhcap,.zhtitle,.garden-scene,.transcript,.ai-bubble,.ai-line,.ai-log,.vword,.drill-word,"+
  "#talk-log,.choice,.hud,.vr-hud,.phonemes,script,style,textarea,[data-no-i18n]";
 var textOrig=new Map(),textApplied=new Map(),
     attrOrig=new Map(),attrApplied=new Map(),applying=false;
@@ -9384,8 +9404,7 @@ function apply(){
     document.title=mode==="zh"?"Sonoro EN — 英语发音练习":
       mode==="both"?"Sonoro EN — English pronunciation / 英语发音练习":
       "Sonoro EN — English pronunciation practice";
-    [document.getElementById("app"),document.getElementById("tabs"),
-     document.getElementById("ttsbar")]
+    [document.body] /* bilingual-v2: popups, tutorial, bell, toasts too */
     .forEach(function(root){
       if(!root)return;
       var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -9565,7 +9584,7 @@ var IDCAT={cafe:"food",restaurant:"food",restaurante:"food",school:"school",
  entrevista:"work",meeting:"business",reunion:"business",
  negotiation:"business",negociacion:"business",presentation:"business",
  presentacion:"business"};
-IDCAT.direcciones="directions";
+IDCAT.direcciones="directions";IDCAT.metro="directions";IDCAT.clinic2="health";IDCAT.bus2="directions";IDCAT.school2="school";IDCAT.market2="shop"; /* es-roles-v1 */
 
 /* ---------- guardrails ---------- */
 var UNSAFE="kill murder bomb weapon gun knife suicide sex sexual naked porn drugs cocaine heroin steal rob password";
@@ -10003,6 +10022,7 @@ function liveSystemPrompt(scene){
   var mem=memSummary(scene);
   return ["You are "+scene.npc+", a friendly character in a spoken-English practice scene: "+scene.title+".",
    "Scene goal: "+cat.goal[0],
+   "Roles (never swap them): YOU are "+scene.npc+" and you provide the help, service, directions, advice or questions of that role. The LEARNER is the customer, patient, student, passenger, guest or visitor who asks YOU. In a directions scene YOU are the local person who knows the way and the learner asks you where places are; never ask the learner for directions or for the help you are supposed to give.",
    todo?("Still to cover together: "+todo+".")
        :"The goal is nearly complete; wrap up warmly when it feels natural.",
    mem?("Remember from earlier in this scene: "+mem+"."):"",
@@ -11662,6 +11682,7 @@ function inferCat(text){
   if(/机场|酒店|火车/.test(text))return "travel";
   if(/商店|买东西/.test(text))return "shop";
   if(/学校|老师/.test(text))return "school";
+  if(/问路|方向|车站|地铁|迷路/.test(text))return "directions"; /* es-roles-v1 custom */
   if(/面试|工作/.test(text))return "work";
   if(/会议|谈判|生意/.test(text))return "business";
   var map=[["business","business meeting negotiate deal present sales clientes negocios reunion negociar presentar"],
@@ -11681,8 +11702,18 @@ function generateScene(desc){
   var npc=ES?"Tu interlocutor":"Your partner";
   var m=desc.match(/(?:with|con)\s+(?:a|an|the|un|una|el|la)?\s*([a-záéíóúñ ]{3,24})/i);
   if(m)npc=cap(m[1].trim());
-  var opening=ES?("¡Hola! Encantado. Estamos aquí para: "+desc+". ¿Por dónde empezamos?")
-                :("Hello! Lovely to meet you. We're here for: "+desc+". Where shall we start?");
+  var ROLEOPEN={directions:["una persona del barrio","¡Hola! ¿Buscas algún sitio? Puedo ayudarte.","Local person","Hello! Are you looking for somewhere? I can help."],
+    health:["la farmacéutica","Hola, ¿qué necesitas hoy?","Pharmacist","Hello, what do you need today?"],
+    food:["el camarero","¡Buenos días! ¿Qué quieres tomar?","Waiter","Good morning! What would you like?"],
+    travel:["la empleada","Buenas tardes. ¿En qué puedo ayudarte?","Staff member","Good afternoon. How can I help you?"],
+    shop:["la dependienta","Hola, ¿puedo ayudarte en algo?","Shop assistant","Hello, can I help you with anything?"],
+    school:["la profesora","Hola. ¿En qué puedo ayudarte hoy?","Teacher","Hello. What can I help you with today?"],
+    work:["la entrevistadora","Hola, gracias por venir. Cuéntame de ti.","Interviewer","Hello, thanks for coming. Tell me about yourself."],
+    business:["la jefa de equipo","Gracias a todos. ¿Empezamos?","Team lead","Thanks everyone. Shall we start?"]};
+  var ro=ROLEOPEN[cat];
+  if(ro&&!m)npc=ES?ro[0]:ro[2];
+  var opening=ro?(ES?ro[1]:ro[3]):(ES?("¡Hola! Encantado. Estamos aquí para: "+desc+". ¿Por dónde empezamos?")
+                :("Hello! Lovely to meet you. We're here for: "+desc+". Where shall we start?"));
   var sc={id:"ai-"+Date.now().toString(36),title:desc.slice(0,60),npc:npc,
           opening:opening,cat:cat,custom:true};
   var list=customScenes();list.push(sc);saveCustom(list);
