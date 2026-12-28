@@ -625,7 +625,7 @@ function showStorageError(){
         "padding:12px 16px;font-weight:800;box-shadow:4px 4px 0 #171321";
       document.body.appendChild(el);}
     el.textContent="⚠️ Could not save on this device (storage full or blocked). "+
-      "Export your profile in Settings/Progress so you do not lose progress.";
+      "Export your profile in Profile so you do not lose progress.";
   }catch(e){}
 }
 function lsSet(key,value){
@@ -938,7 +938,7 @@ function switchAccount(id,name){
   if(typeof trialMode!=="undefined")trialMode=false;
   if(typeof clearAudio==="function")clearAudio();
   loadAccount(id,name);
-  state.view="home";state.accountPanel=false;
+  state.view=(state.view==="profile"?"profile":"home");state.accountPanel=(state.view==="profile");
   render();window.scrollTo(0,0);
 }
 /* --- PIN hashing: SHA-256(salt + ":" + PIN), never plain text --- */
@@ -1256,17 +1256,17 @@ function accountHtml(){
     +(isGuest?"👤 Guest":("👤 "+esc(state.accountName)))
     +'</span><span class="small">'
     +(isGuest?"Progress is saved on this device only. Create a local profile to keep people separate."
-             :"Local profile; cloud sync in Settings. Progress, words and custom passages are yours alone here.")
+             :"Local profile; cloud sync is below on this page. Progress, words and custom passages are yours alone here.")
     +'</span></div><div class="row">'
-    +'<button class="btn ghost" id="account-toggle" type="button">'
-    +(isGuest?"Log in / create profile":"Profile")+'</button>'
+    +(state.view==="profile"?"":'<button class="btn ghost" id="account-toggle" type="button">'
+    +(isGuest?"Log in / create profile":"Profile")+'</button>')
     +(isGuest?"":'<button class="btn ghost" id="account-logout" type="button">Log out</button>')
     +'</div></div>';
   if(state.accountPanel){
     var moveGuest=isGuest&&guestHasData();
     h+='<div class="accountpanel" id="account-panel">'
       +'<h2 class="sec" style="margin-top:0">Device-local profile</h2>'
-      +'<p class="note">Profiles live in this browser; enable cloud sync or use a sync code in Settings to move between devices. '
+      +'<p class="note">Profiles live in this browser; use cloud sync or a sync code below to move between devices. '
       +'A PIN keeps profiles separate on a shared device; it is stored only as a salted SHA-256 hash, never in plain text. '
       +'Export a profile to move it to another device by file.</p>'
       +(state.accountMsg?'<div class="warn" role="alert">'+esc(state.accountMsg)+'</div>':"")
@@ -2201,6 +2201,7 @@ function kokoroEnsureWorker(){
   worker.onmessage=function(e){
     var d=e.data||{};
     if(d.type==="progress"){
+      if(kokoro.quietWarm)return; /* scene-voice-speed: silent preload */
       var p=d.progress||{};
       var pct=(p.total&&p.loaded!=null)?(100*p.loaded/p.total)
         :(p.progress!=null?p.progress:null);
@@ -2233,6 +2234,7 @@ function kokoroEnsureWorker(){
   return worker;
 }
 function kokoroGenerate(text,speed){
+  kokoro.quietWarm=false;
   var key=KOKORO_VOICE+"|"+(speed||1)+"|"+text;
   if(kokoro.cache[key])return Promise.resolve(kokoro.cache[key]);
   /* audit-fix: de-dupe identical in-flight requests, cap the blob cache,
@@ -2267,6 +2269,26 @@ function kokoroGenerate(text,speed){
   promise.then(function(){delete kokoro.inflight[key]},
                function(){delete kokoro.inflight[key]});
   return promise;
+}
+/* scene-voice-speed: load worker+model in the background (quietly)
+   so the first spoken line does not pay the cold-start. */
+function kokoroWarmup(){
+  if(kokoro.ready)return Promise.resolve(true);
+  if(kokoro.warmPromise)return kokoro.warmPromise;
+  kokoro.quietWarm=true;
+  kokoro.warmPromise=new Promise(function(resolve){
+    var worker;
+    try{worker=kokoroEnsureWorker()}catch(e){resolve(false);return}
+    var id=++kokoro.seq;
+    var timer=setTimeout(function(){
+      if(kokoro.pending[id]){delete kokoro.pending[id];resolve(false)}},
+      300000);
+    kokoro.pending[id]={resolve:function(){clearTimeout(timer);resolve(true)},
+      reject:function(){clearTimeout(timer);resolve(false)}};
+    if(!kokoro.loading)kokoro.loading=true;
+    worker.postMessage({type:"warmup",id:id});
+  }).then(function(ok){kokoro.warmPromise=null;return ok});
+  return kokoro.warmPromise;
 }
 function kokoroCancel(){
   /* Invalidate in-flight sentence chains. The worker keeps the cached model
@@ -3547,7 +3569,8 @@ var ICONS={
  scenes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4l-3-3-3 3H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="11.5" r="1" fill="currentColor"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor"/></svg>',
  progress:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
 };
-var TABS=[["home","Passages"],["scenes","Scenes"],["practice","Practice"],["words","Words"],["progress","Progress"],["settings","Settings"]];
+ICONS.profile='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+var TABS=[["home","Passages"],["scenes","Scenes"],["practice","Practice"],["words","Words"],["progress","Progress"],["profile","Profile"],["settings","Settings"]];
 function renderTabs(){
   tabsEl.innerHTML=TABS.map(function(t){
     var on=state.view===t[0]||(t[0]==="home"&&state.view==="read")
@@ -4437,7 +4460,6 @@ function home(){
   h+=gardenHtml(true);
   h+=liteToggleHtml();
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
-  h+=accountHtml();
   h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic test</h2>'
     +'<p class="note">About 2 minutes: a short B1 excerpt, a short B2 excerpt, then 6 sound words. '
     +'Get an estimated CEFR level, your weakest sounds, and recommended passages — '
@@ -4479,7 +4501,6 @@ function home(){
   h+='<div class="grid">'+list.map(function(p){return passageCard(p)}).join("")+'</div>';
   if(!list.length)h+='<div class="empty">No passages match. Try clearing the search or filters.</div>';
   app.innerHTML=h;
-  wireAccount();
   var diagOpen=document.getElementById("diag-open");
   if(diagOpen)diagOpen.onclick=startDiagnostic;
   document.getElementById("q").oninput=function(e){state.q=e.target.value;var pos=e.target.selectionStart;render();
@@ -5192,7 +5213,6 @@ function progress(){
   var h='<div class="prog-head"><div><h1>📊 Progress</h1><p class="sub">'
     +esc(state.accountName)+' · saved on this device</p></div></div>';
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
-  h+=accountHtml();
   /* summary first */
   if(state.sessions.length){
     var best=Math.max.apply(null,state.sessions.map(function(s){return s.overall}));
@@ -5237,7 +5257,7 @@ function progress(){
     h+='<div class="card prog-empty"><span class="big-emo">🌱</span>'
       +'<p class="note">No readings yet. Your scores and history will grow here.</p>'
       +'<button class="btn" id="go" type="button">Choose a passage</button></div>';
-    app.innerHTML=h;wireAccount();
+    app.innerHTML=h;
     var d0=document.getElementById("diag-open");if(d0)d0.onclick=startDiagnostic;
     document.getElementById("go").onclick=function(){state.view="home";render()};return;
   }
@@ -5273,7 +5293,6 @@ function progress(){
       +all.slice(8).map(function(s,ri){return rowAt(s,ri+8)}).join("")+'</details>':'')
     +'</div>';
   app.innerHTML=h;
-  wireAccount();
   var diagOpen2=document.getElementById("diag-open");
   if(diagOpen2)diagOpen2.onclick=startDiagnostic;
   var gp=document.getElementById("go-practice");
@@ -5624,10 +5643,152 @@ function advanceDiagnostic(){
   render();window.scrollTo(0,0);
 }
 
+
+/* sonoro-profile-tab-v1: Profile page = local profile + cloud + Nori.
+   Settings keeps language/calibration/captions/Lite only. */
+function cloudStatusHtml(){
+  var st=state.cloudStatus;if(!st||!st.text)return "";
+  var bg=st.kind==="err"?"#ffe3e3":st.kind==="ok"?"#d3f9d8":"#fff3bf";
+  var icon=st.kind==="err"?"⚠️":st.kind==="ok"?"✅":"☁️";
+  var h='<div role="status" aria-live="polite" style="background:'+bg
+    +';border:2.5px solid #171321;border-radius:16px;padding:12px 14px;margin:10px 0">'
+    +'<strong>'+icon+' '+esc(st.text)+'</strong>';
+  if(st.email)h+='<div class="small">Signed in as <strong>'+esc(st.email)+'</strong></div>';
+  if(st.prompt){
+    h+='<p class="note" style="margin:8px 0">What next? <strong>Push</strong> saves this device '
+      +'to the cloud. <strong>Pull</strong> brings the cloud copy here and replaces this profile.</p>'
+      +'<div class="row"><button class="btn" id="cloud-prompt-push" type="button">⬆ Push this device</button>'
+      +'<button class="btn ghost" id="cloud-prompt-pull" type="button">⬇ Pull from cloud</button>'
+      +'<button class="btn ghost" id="cloud-prompt-later" type="button">Later</button></div>';
+  }else{
+    h+='<div class="row" style="margin-top:8px"><button class="btn ghost" '
+      +'id="cloud-status-dismiss" type="button">Dismiss</button></div>';
+  }
+  return h+'</div>';
+}
+function setCloudStatus(kind,text,email,prompt){
+  state.cloudStatus={kind:kind,text:text,
+    email:email||(state.cloudStatus&&state.cloudStatus.email)||"",prompt:!!prompt};
+  state.cloudMsg=text;
+  if(state.view==="profile")render();
+}
+function cloudHtml(){
+  return '<div class="card"><h2 class="sec" style="margin-top:0">☁️ Cloud sync</h2>'
+   +cloudStatusHtml()
+   +(firebaseConfigured()
+     ?'<p class="note">Sign in with Google or email, then Push to save this profile to the cloud, '
+       +'Pull on another device. Your local profile stays as the offline copy.</p>'
+       +'<label class="fl">Email</label><input class="txt" id="cloud-email" type="email" autocomplete="email">'
+       +'<label class="fl">Password</label><input class="txt" id="cloud-pass" type="password" autocomplete="current-password">'
+       +'<div class="row" style="margin-top:10px"><button class="btn" id="cloud-google" type="button">Google sign in</button>'
+       +'<button class="btn ghost" id="cloud-signin" type="button">Cloud sign in</button>'
+       +'<button class="btn ghost" id="cloud-signup" type="button">Create cloud account</button></div>'
+       +'<div class="row" style="margin-top:10px"><button class="btn" id="cloud-push" type="button">⬆ Push to cloud</button>'
+       +'<button class="btn ghost" id="cloud-pull" type="button">⬇ Pull from cloud</button>'
+       +'<button class="btn ghost" id="cloud-out" type="button">Cloud sign out</button></div>'
+     :'<p class="note"><strong>Not set up yet.</strong> Local profiles work now.</p>')
+   +'<h3>Sync code (works today, no account)</h3><p class="note">Copy this code to another device and import it there with a PIN. Keep it private — it contains your progress.</p>'
+   +'<textarea class="txt" id="sync-code" rows="3" readonly></textarea>'
+   +'<div class="row" style="margin-top:8px"><button class="btn ghost" id="sync-copy" type="button">Copy sync code</button></div>'
+   +'<label class="fl">Import sync code</label><textarea class="txt" id="sync-import" rows="3" placeholder="Paste sync code"></textarea>'
+   +'<label class="fl">PIN for imported profile (4–8 digits)</label><input class="txt" id="sync-pin" type="password" inputmode="numeric">'
+   +'<div class="row" style="margin-top:8px"><button class="btn" id="sync-do-import" type="button">Import sync code</button></div>'
+   +'</div>';
+}
+function wireCloud(){
+  var sc=document.getElementById("sync-code");if(sc)try{sc.value=syncCodeExport()}catch(e){}
+  var cp=document.getElementById("sync-copy");
+  if(cp)cp.onclick=function(){var el=document.getElementById("sync-code");el.select();
+    function done(){setCloudStatus("ok","Sync code copied — keep it private.")}
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(el.value).then(done,function(){
+        try{document.execCommand("copy")}catch(e){}done()});
+    else{try{document.execCommand("copy")}catch(e){}done()}};
+  var si=document.getElementById("sync-do-import");
+  if(si)si.onclick=function(){
+    syncCodeImport(document.getElementById("sync-import").value,
+      document.getElementById("sync-pin").value).then(function(account){
+        state.notice="Imported sync code as "+account.username+".";
+        switchAccount(account.id,account.displayName);
+      }).catch(function(err){setCloudStatus("err","Sync code import failed: "+cloudErrMsg(err))})};
+  function run(id,fn,opts){
+    var b=document.getElementById(id);if(!b)return;
+    b.onclick=function(){
+      if(state._cloudBusy)return;
+      state._cloudBusy=true;
+      var p;try{p=fn()}catch(e){p=Promise.reject(e)}
+      if(opts&&opts.starting)
+        setCloudStatus("info",opts.starting,state.cloudStatus&&state.cloudStatus.email,false);
+      Promise.resolve(p).then(function(r){
+        state._cloudBusy=false;
+        if(opts&&opts.signin){
+          var email=(r&&r.user&&r.user.email)||"";
+          state._cloudPromptLater=false;
+          setCloudStatus("ok",opts.google?"Google sign-in successful.":"Signed in to cloud.",email,true);
+        }else if(opts&&opts.signout){
+          state.cloudStatus={kind:"info",text:"Signed out of cloud.",email:"",prompt:false};
+          state._cloudChecked=true;state.cloudMsg="Signed out of cloud.";render();
+        }else{
+          setCloudStatus("ok","Done. "+(r||""),state.cloudStatus&&state.cloudStatus.email,false);
+        }
+      }).catch(function(err){
+        state._cloudBusy=false;
+        var msg=cloudErrMsg(err);
+        if(/cancel/i.test(msg))setCloudStatus("info",msg,state.cloudStatus&&state.cloudStatus.email,false);
+        else setCloudStatus("err",((opts&&opts.google)?"Google sign-in failed: ":"Cloud failed: ")+msg,
+          state.cloudStatus&&state.cloudStatus.email,false);
+      });
+    };
+  }
+  run("cloud-google",function(){return SpeakUpSync.signInGoogle()},
+    {signin:true,google:true,starting:"Opening Google sign-in…"});
+  run("cloud-signin",function(){return SpeakUpSync.signIn(
+    document.getElementById("cloud-email").value,document.getElementById("cloud-pass").value)},
+    {signin:true,starting:"Signing in…"});
+  run("cloud-signup",function(){return SpeakUpSync.signUp(
+    document.getElementById("cloud-email").value,document.getElementById("cloud-pass").value)},
+    {signin:true,starting:"Creating cloud account…"});
+  run("cloud-push",function(){return SpeakUpSync.push().then(function(t){return "Pushed "+t})});
+  run("cloud-prompt-push",function(){return SpeakUpSync.push().then(function(t){return "Pushed "+t})});
+  run("cloud-pull",function(){return SpeakUpSync.pull().then(function(t){return "Pulled cloud copy from "+t})});
+  run("cloud-prompt-pull",function(){return SpeakUpSync.pull().then(function(t){return "Pulled cloud copy from "+t})});
+  run("cloud-out",function(){return SpeakUpSync.signOut()},{signout:true});
+  var later=document.getElementById("cloud-prompt-later");
+  if(later)later.onclick=function(){state._cloudPromptLater=true;
+    if(state.cloudStatus)state.cloudStatus.prompt=false;render()};
+  var dis=document.getElementById("cloud-status-dismiss");
+  if(dis)dis.onclick=function(){state.cloudStatus=null;state.cloudMsg="";render()};
+}
+function checkCloudSession(){
+  if(state._cloudChecked||!firebaseConfigured())return;
+  state._cloudChecked=true;
+  loadFirebase().then(function(fb){
+    var u=fb.auth.currentUser;
+    if(u&&u.email&&!(state.cloudStatus&&state.cloudStatus.email)){
+      state.cloudStatus={kind:"ok",text:"Signed in to cloud.",email:u.email,
+        prompt:!state._cloudPromptLater};
+      state.cloudMsg="Signed in to cloud.";
+      if(state.view==="profile")render();
+    }
+  }).catch(function(){});
+}
+function profilePage(){
+  state.accountPanel=true;
+  var h='<h1>👤 Profile</h1><p class="sub">Login, cloud sync and your Nori — all in one place. '
+    +'登录、云同步和你的 Nori 都在这里。</p>';
+  if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
+  h+=accountHtml();
+  h+=cloudHtml();
+  h+=noriCustomHtml();
+  app.innerHTML=h;
+  wireAccount();wireCloud();wireNori();
+  checkCloudSession();
+}
+window.goProfile=function(){state.view="profile";state.error="";render();window.scrollTo(0,0)};
+
 function settings(){
   var h='<h1>Settings 设置</h1><p class="sub">Chinese help is off by default — turn on what you want. Saved for '+esc(state.accountName)+' on this device.</p>'
    +liteToggleHtml()+'<div class="card" data-no-i18n><h2 class="sec" style="margin-top:0">🌐 Interface language 界面语言</h2>'+'<p class="note">Choose the language for buttons and labels. Passages and practice stay in English. 选择按钮和标签的语言，文章和练习仍是英文。</p>'+'<div class="row"><button class="btn" data-uilang="en" type="button" onclick="setUiLang(\'en\')">English</button><button class="btn ghost" data-uilang="zh" type="button" onclick="setUiLang(\'zh\')">中文</button><button class="btn ghost" data-uilang="both" type="button" onclick="setUiLang(\'both\')">English / 中文 · Bilingual</button></div></div>'
-   +noriCustomHtml()
    +'<div class="card"><h2 class="sec" style="margin-top:0">🎚️ Scoring calibration</h2>'
    +'<p class="note">Same phoneme model either way. <strong>B (calibrated)</strong> is stricter when a sound clearly becomes another sound (think → sink) and fairer to quiet function words. <strong>A (classic)</strong> is the original scoring. Every report shows A, B and C from the same recording; C is a newer candidate (smoother confusable-sound handling, completeness-aware overall) — try it and compare.</p>'
    +'<div class="row"><button class="btn'+(state.prefs.calibration==="B"||!state.prefs.calibration?"":" ghost")+'" id="cal-b" type="button">B · Calibrated</button>'
@@ -5637,63 +5798,14 @@ function settings(){
    +'<label class="toggle-row"><span><strong>Chinese captions under passage</strong><br><span class="small">每句英文下面显示中文翻译</span></span><input type="checkbox" id="set-zhcap" '+(state.prefs.zhCaptions?"checked":"")+'></label>'
    +'<label class="toggle-row"><span><strong>Chinese translation when tapping a word</strong><br><span class="small">点单词时显示中文意思</span></span><input type="checkbox" id="set-zhword" '+(state.prefs.zhWords?"checked":"")+'></label>'
    +'<p class="note">Custom passages have no pre-made Chinese captions yet; word translations still work for known words.</p></div>'
-   +'<div class="card"><h2 class="sec" style="margin-top:0">☁️ Cloud sync</h2>'
-   +(firebaseConfigured()
-     ?'<p class="note">Cloud login is wired (Firebase project-sonoro). Sign in with email or Google, then Push to save this profile to the cloud, Pull on another device. If sign-in says it is not switched on yet, enable Email/Password + Google in Firebase Authentication first.</p>'
-       +'<label class="fl">Email</label><input class="txt" id="cloud-email" type="email" autocomplete="email">'
-       +'<label class="fl">Password</label><input class="txt" id="cloud-pass" type="password" autocomplete="current-password">'
-       +'<div class="row" style="margin-top:10px"><button class="btn" id="cloud-signin" type="button">Cloud sign in</button>'
-       +'<button class="btn ghost" id="cloud-signup" type="button">Create cloud account</button>'
-       +'<button class="btn ghost" id="cloud-google" type="button">Google sign in</button></div>'
-       +'<div class="row" style="margin-top:10px"><button class="btn" id="cloud-push" type="button">⬆ Push to cloud</button>'
-       +'<button class="btn ghost" id="cloud-pull" type="button">⬇ Pull from cloud</button>'
-       +'<button class="btn ghost" id="cloud-out" type="button">Cloud sign out</button></div>'
-     :'<p class="note"><strong>Not set up yet.</strong> Local profiles work now. To enable real cloud login, Sicheng creates a free Firebase project and fills <code>firebase-config.js</code> (instructions inside that file: enable Email/Google auth, Firestore, own-doc rules, add sichengformuse.github.io as authorised domain).</p>')
-   +'<h3>Sync code (works today, no account)</h3><p class="note">Copy this code to another device and import it there with a PIN. Keep it private — it contains your progress.</p>'
-   +'<textarea class="txt" id="sync-code" rows="3" readonly></textarea>'
-   +'<div class="row" style="margin-top:8px"><button class="btn ghost" id="sync-copy" type="button">Copy sync code</button></div>'
-   +'<label class="fl">Import sync code</label><textarea class="txt" id="sync-import" rows="3" placeholder="Paste sync code"></textarea>'
-   +'<label class="fl">PIN for imported profile (4–8 digits)</label><input class="txt" id="sync-pin" type="password" inputmode="numeric">'
-   +'<div class="row" style="margin-top:8px"><button class="btn" id="sync-do-import" type="button">Import sync code</button></div>'
-   +'<p class="small" id="cloud-msg" aria-live="polite">'+esc(state.cloudMsg||"")+'</p></div>'
+   +'<div class="card"><h2 class="sec" style="margin-top:0">👤 Profile</h2>'
+   +'<p class="note">Login, cloud sync, export/import and your Nori avatar live in Profile.</p>'
+   +'<div class="row"><button class="btn" type="button" onclick="goProfile()">Open Profile</button></div></div>'
    +'<div class="card"><h2 class="sec" style="margin-top:0">Words</h2><p class="note">Words are manual-only. Reports, drills and the diagnostic never add words automatically — tap “Add to Words” yourself.</p></div>';
   app.innerHTML=h;
-  wireNori();
   var cb=document.getElementById("cal-b"),ca=document.getElementById("cal-a"),cc=document.getElementById("cal-c");function setCal(v){state.prefs.calibration=v;savePrefs();if(window.PhonemeEngine)try{window.PhonemeEngine.setCalibration(v)}catch(e){}render()}if(cb)cb.onclick=function(){setCal("B")};if(ca)ca.onclick=function(){setCal("A")};if(cc)cc.onclick=function(){setCal("C")};
   document.getElementById("set-zhcap").onchange=function(e){state.prefs.zhCaptions=e.target.checked;savePrefs();render()};
   document.getElementById("set-zhword").onchange=function(e){state.prefs.zhWords=e.target.checked;savePrefs();render()};
-  var sc=document.getElementById("sync-code");if(sc)try{sc.value=syncCodeExport()}catch(e){}
-  function cmsg(t){state.cloudMsg=t;var el=document.getElementById("cloud-msg");if(el)el.textContent=t}
-  var cp=document.getElementById("sync-copy");
-  if(cp)cp.onclick=function(){var el=document.getElementById("sync-code");
-    el.select();try{navigator.clipboard.writeText(el.value);cmsg("Sync code copied.")}catch(e){document.execCommand("copy");cmsg("Sync code copied.")}};
-  var si=document.getElementById("sync-do-import");
-  if(si)si.onclick=function(){
-    syncCodeImport(document.getElementById("sync-import").value,
-      document.getElementById("sync-pin").value).then(function(account){
-        state.notice="Imported sync code as "+account.username+".";
-        switchAccount(account.id,account.displayName);
-      }).catch(function(err){cmsg(err.message||String(err))})};
-  function cloudBtn(id,fn){var b=document.getElementById(id);if(b)b.onclick=function(){
-    if(b.disabled)return;b.disabled=true;
-    var p;try{p=fn()}catch(e){p=Promise.reject(e)}
-    Promise.resolve(p).then(function(r){cmsg("Done. "+(r||""));render()})
-      .catch(function(err){cmsg(cloudErrMsg(err));render()})
-      .then(function(){var b2=document.getElementById(id);if(b2)b2.disabled=false})}}
-  cloudBtn("cloud-signin",function(){return SpeakUpSync.signIn(
-    document.getElementById("cloud-email").value,document.getElementById("cloud-pass").value)
-    .then(function(){return "Signed in to cloud."})});
-  cloudBtn("cloud-signup",function(){return SpeakUpSync.signUp(
-    document.getElementById("cloud-email").value,document.getElementById("cloud-pass").value)
-    .then(function(){return "Cloud account created."})});
-  cloudBtn("cloud-google",function(){return SpeakUpSync.signInGoogle()
-    .then(function(){return "Signed in with Google."})});
-  cloudBtn("cloud-push",function(){return SpeakUpSync.push()
-    .then(function(t){return "Pushed "+t})});
-  cloudBtn("cloud-pull",function(){return SpeakUpSync.pull()
-    .then(function(t){return "Pulled cloud copy from "+t})});
-  cloudBtn("cloud-out",function(){return SpeakUpSync.signOut()
-    .then(function(){return "Signed out of cloud."})});
 }
 
 /* ---------- Scenes: VR-style roleplay (isolated) ----------
@@ -6219,13 +6331,11 @@ function liteHome(){
   h+=gardenHtml(true);
   h+=liteToggleHtml();
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
-  h+=accountHtml();
   h+='<h2 class="sec" data-no-i18n>📖 Today’s passage 今日文章 · '+esc(pick.level)+'</h2>';
   if(done)h+='<div class="ok" data-no-i18n>✓ Done today. A new passage comes tomorrow — tap below to re-read this one. 今天已完成，明天有新文章；点下面可以再读一遍。</div>';
   h+='<div class="grid">'+passageCard(pick,"Why this: "+pick.level+" level, picked for today")+'</div>';
   if(!state.diagResult)h+='<div class="card" data-no-i18n><p class="note">No diagnostic yet, so today’s level is a guess ('+esc(lvl)+'). 还没做水平测试，今天的水平是估计的。</p><div class="row"><button class="btn ghost" id="diag-open" type="button">🎯 Diagnostic test 水平测试 (2 min)</button></div></div>';
   app.innerHTML=h;
-  wireAccount();
   var diagOpen=document.getElementById("diag-open");
   if(diagOpen)diagOpen.onclick=startDiagnostic;
   app.querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){var p=findPassage(b.dataset.p);if(p)openPassage(p)}});
@@ -6257,6 +6367,7 @@ function render(){
   else if(state.view==="progress")progress();
   else if(state.view==="diagnostic")diagnostic();
   else if(state.view==="settings")settings();
+  else if(state.view==="profile")profilePage();
   else if(state.view==="scenes")scenes();
   else home();
   restoreDrafts();
@@ -6291,7 +6402,12 @@ window.__SPEAKUP__={state:state,tts:tts,AudioEngine:AudioEngine,stopSpeak:stopSp
   assignCefr:assignCefr,diagnosticSteps:DIAGNOSTIC_STEPS,
   startDiagnostic:startDiagnostic,finishDiagnostic:finishDiagnostic,advanceDiagnostic:advanceDiagnostic,
   kokoro:{voice:KOKORO_VOICE,model:KOKORO_MODEL,cdn:KOKORO_CDN,state:kokoro},
-  kokoroGenerate:kokoroGenerate,
+  kokoroGenerate:kokoroGenerate,kokoroWarmup:kokoroWarmup,
+  preloadSceneSprite:preloadSceneSprite,
+  playSceneOpening:function(id){var s=findScene(id);
+    if(!s||!SCENE_SPRITE_MAP[id+"-0-npc"])return null;
+    return playSceneAudio(s,0,"npc",s.npc+" \u00b7 neural voice",
+      s.turns[0].npc)},
   speakWord:speakWord,speak:speak,stopSpeak:stopSpeak,playAudioFile:playAudioFile,
   render:render,saveProgress:saveProgress,openPassage:openPassage,
   updateRecHighlight:updateRecHighlight,findPassage:findPassage,
@@ -6310,7 +6426,7 @@ window.__SPEAKUP__={state:state,tts:tts,AudioEngine:AudioEngine,stopSpeak:stopSp
       var p=findPassage(params.passage);
       if(p){state.passage=p;state.view="read";return}
     }
-    if(params.view&&["home","scenes","practice","words","progress","diagnostic","settings"].indexOf(params.view)>=0){
+    if(params.view&&["home","scenes","practice","words","progress","diagnostic","profile","settings"].indexOf(params.view)>=0){
       state.view=params.view;
       if(params.sound)state.drillSound=params.sound;
     }
@@ -7179,31 +7295,8 @@ function wireTalk(){
     var open=opener(S.brain);S.turns.push({who:"nori",text:open});
     renderTalk();speakText(open)};
 }
-function openTalk(){
-  if(!S){S={brain:newBrain("day"),turns:[],listening:false,interim:"",
-    finalText:"",voice:true,status:"",report:null,speakSecs:0,sr:null};
-    var open=opener(S.brain);S.turns.push({who:"nori",text:open});
-    S.status=L("Your turn — say anything!","Tu turno: ¡di lo que quieras!")}
-  renderTalk();
-  document.querySelectorAll("#tabs button").forEach(function(b){
-    b.classList.toggle("on",b.id==="talk-tab")});
-  window.scrollTo(0,0);
-}
-function ensureTab(){
-  var tabs=document.getElementById("tabs");if(!tabs)return;
-  if(document.getElementById("talk-tab"))return;
-  var b=document.createElement("button");
-  b.id="talk-tab";b.type="button";
-  b.textContent="💬 "+L("Talk","Hablar");
-  b.setAttribute("aria-label",L("Small talk with Nori","Charla libre con Nori"));
-  b.onclick=function(e){e.preventDefault();e.stopPropagation();openTalk()};
-  /* after Scenes/Escenas if present, else append */
-  var kids=tabs.children,inserted=false;
-  for(var i=0;i<kids.length;i++){
-    if(/Scenes|Escenas/.test(kids[i].textContent)){
-      tabs.insertBefore(b,kids[i+1]||null);inserted=true;break}}
-  if(!inserted)tabs.appendChild(b);
-}
+function openTalk(){/* Talk page removed 28 Dec: history/data kept, engine kept for AI Scenes help/corrections. */}
+function ensureTab(){var b=document.getElementById("talk-tab");if(b)b.remove()}
 if(typeof document!=="undefined"){
   /* other tabs re-render #tabs: keep our button, stop mic/voice */
   document.addEventListener("click",function(e){
@@ -7428,7 +7521,7 @@ var mode=readMode();
 /* ---- dictionary: exact UI strings (English -> 中文) ---- */
 var D={
 "Passages":"文章","Scenes":"场景","Practice":"练习","Words":"单词",
-"Progress":"进度","Settings":"设置","Talk":"对话","All":"全部",
+"Progress":"进度","Profile":"个人主页","Settings":"设置","Talk":"对话","All":"全部",
 "All levels":"全部等级","Length":"长度","Sort":"排序","Title":"标题",
 "Text":"文本","Topic":"主题","Level":"等级","Minutes":"分钟",
 "Username":"用户名","Password":"密码","Email":"邮箱","PIN":"PIN 密码",
@@ -7985,7 +8078,7 @@ function npcReply(S,text){
   var question=/\?/.test(t)||has(low,"how much how many where when what why can i could i do you is there cuanto cuanta donde cuando que porque puedo hay");
   var onTopic=has(low,ES?cat.claves:cat.keys)||has(low,"yes no please gracias por favor si vale ok okay sure claro how much many where when what why cuanto donde cuando");
   if(closing&&S.turn>=2){S.goalDone=true;return L(
-    "You're very welcome! You did that really well. Come back any time — goodbye!",
+    "You're very welcome! Well done — goodbye!",
     "¡De nada! Lo has hecho muy bien. Vuelve cuando quieras. ¡Hasta luego!")}
   if(!onTopic&&S.turn>1&&t.split(/\s+/).length>3){
     S.redirects++;
@@ -8004,13 +8097,13 @@ function pickAsk(S,cat){
 }
 function ackFor(S,t){
   var low=norm(t);
-  if(has(low,"please por favor"))return L("Of course, thank you for asking so politely.",
+  if(has(low,"please por favor"))return L("Of course.",
     "Claro, gracias por pedirlo tan educadamente.");
   if(has(low,"sorry perdon disculpe"))return L("No problem at all, don't worry.",
     "No hay problema, no te preocupes.");
   if(has(low,"yes si claro sure okay vale"))return L("Great.","Perfecto.");
   if(has(low,"no gracias no thank"))return L("No problem.","Sin problema.");
-  if(t.split(/\s+/).length>=10)return L("Thank you, that was a nice full answer.",
+  if(t.split(/\s+/).length>=10)return L("Thank you.",
     "Gracias, ha sido una respuesta muy completa.");
   var a=ES?["Entendido.","Muy bien.","Claro.","Perfecto."]:
            ["I see.","Lovely.","Of course.","Perfect."];
@@ -8034,7 +8127,7 @@ function answerQ(S,t,cat){
 /* ---------- state / UI ---------- */
 var S=null,rec=null;
 /* --- neural NPC voice: Kokoro (bf_emma EN / ef_dora ES), browser TTS only as fallback --- */
-var neural={worker:null,seq:0,pending:{},cache:{},ready:false,loading:false,audio:null,gen:0};
+var neural={worker:null,seq:0,pending:{},cache:{},ready:false,loading:false,audio:null,gen:0,busy:false,sprite:false,prefetchGen:0};
 function neuralWorker(){
   if(neural.worker)return neural.worker;
   var code="import { KokoroTTS } from 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';\n"
@@ -8109,23 +8202,109 @@ function browserSpeak(text){
     u.onstart=function(){setTalking(true)};u.onend=u.onerror=function(){setTalking(false)};
     speechSynthesis.speak(u);}catch(e){}
 }
-function speak(text){
+/* sonoro-en-scene-voice-speed-v1: EN replies stream sentence by
+   sentence (first sentence plays while the rest generates), likely
+   next-reply chunks are prefetched while the user speaks, and the
+   opening line uses its pre-recorded neural sprite slice. */
+function speakChunks(text){
+  var parts=String(text||"").match(/[^.!?…]+(?:[.!?…]+["”)]*)?\s*/g)||[String(text||"")];
+  parts=parts.map(function(s){return s.trim()}).filter(Boolean);
+  if(parts.length<=2)return parts;
+  return [parts[0],parts.slice(1).join(" ")];
+}
+function playBlob(blob,gen){
+  return new Promise(function(resolve){
+    var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
+    var done=false;
+    function fin(){if(done)return;done=true;URL.revokeObjectURL(url);resolve()}
+    a.onplay=function(){if(gen===neural.gen){setTalking(true);
+      setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))}};
+    a.onended=a.onerror=fin;
+    var p;try{p=a.play()}catch(e){fin();return}
+    if(p&&p.catch)p.catch(fin);
+  });
+}
+function prefetchLikely(){
+  if(ES||!S||!S.voice)return;
+  var cat=CAT[S.cat]||CAT.daily;
+  var list=["I see.","Lovely.","Of course.","Perfect.","Great.","Thank you.",
+    "No problem.","No problem at all, don't worry."];
+  cat.ask.forEach(function(q){list.push(q[0])});
+  list.push("You're very welcome!","Well done — goodbye!");
+  var token=++neural.prefetchGen;
+  var i=0;
+  function step(){
+    if(token!==neural.prefetchGen||ES||!S)return;
+    if(neural.busy){setTimeout(step,500);return}
+    while(i<list.length&&neural.cache["bf_emma|"+list[i]])i++;
+    if(i>=list.length)return;
+    neuralGenerate(list[i++]).then(function(){step()},
+      function(){/* prefetch is best-effort; real turn retries */});
+  }
+  step();
+}
+function warmVoice(){
+  if(ES)return;
+  var c=navigator.connection||{};
+  if(c.saveData||/2g/.test(c.effectiveType||""))return;
+  try{
+    if(window.__SPEAKUP__){
+      if(window.__SPEAKUP__.preloadSceneSprite)
+        window.__SPEAKUP__.preloadSceneSprite();
+      if(window.__SPEAKUP__.kokoroWarmup)
+        window.__SPEAKUP__.kokoroWarmup();
+    }
+  }catch(e){}
+}
+function speak(text,opts){
   if(!S||!S.voice)return;
   stopSpeak();var gen=++neural.gen;
   setVoiceStatus(L("🎙️ Neural voice…","🎙️ Voz neural…"));
-  neuralGenerate(text).then(function(blob){
-    if(gen!==neural.gen||!S||!S.voice)return;
-    var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
-    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))};
-    a.onended=a.onerror=function(){setTalking(false);URL.revokeObjectURL(url)};
-    return a.play();
-  }).catch(function(){
-    if(gen!==neural.gen)return;
-    setVoiceStatus(L("Neural voice unavailable here — browser voice","Voz neural no disponible aquí — voz del navegador"));
-    browserSpeak(text);
-  });
+  if(!ES&&opts&&opts.spriteId&&window.__SPEAKUP__
+     &&window.__SPEAKUP__.playSceneOpening){
+    var played=null;
+    try{played=window.__SPEAKUP__.playSceneOpening(opts.spriteId)}catch(e){}
+    if(played&&played.then){
+      neural.sprite=true;neural.busy=true;setTalking(true);
+      played.then(function(){
+        neural.sprite=false;neural.busy=false;
+        if(gen===neural.gen){setTalking(false);
+          setVoiceStatus("🎙️ Neural voice");prefetchLikely()}
+      },function(){
+        neural.sprite=false;neural.busy=false;
+        if(gen===neural.gen)speakNeural(text,gen);
+      });
+      return;
+    }
+  }
+  speakNeural(text,gen);
 }
-function stopSpeak(){neural.gen++;setTalking(false);
+function speakNeural(text,gen){
+  var chunks=ES?[text]:speakChunks(text);
+  neural.busy=true;
+  function step(i){
+    if(gen!==neural.gen||!S||!S.voice){neural.busy=false;return}
+    if(i>=chunks.length){neural.busy=false;setTalking(false);
+      prefetchLikely();return}
+    neuralGenerate(chunks[i]).then(function(blob){
+      if(gen!==neural.gen||!S||!S.voice){neural.busy=false;return}
+      if(i+1<chunks.length)
+        neuralGenerate(chunks[i+1]).catch(function(){});
+      return playBlob(blob,gen).then(function(){step(i+1)});
+    }).catch(function(){
+      neural.busy=false;
+      if(gen!==neural.gen)return;
+      setTalking(false);
+      setVoiceStatus(L("Neural voice unavailable here — browser voice","Voz neural no disponible aquí — voz del navegador"));
+      browserSpeak(chunks.slice(i).join(" "));
+    });
+  }
+  step(0);
+}
+function stopSpeak(){neural.gen++;neural.busy=false;setTalking(false);
+  if(neural.sprite){neural.sprite=false;
+    try{if(window.__SPEAKUP__&&window.__SPEAKUP__.stopSpeak)
+      window.__SPEAKUP__.stopSpeak()}catch(e){}}
   if(neural.audio){try{neural.audio.pause()}catch(e){}neural.audio=null}
   try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
 function bubble(who,text){
@@ -8293,7 +8472,7 @@ function startListening(){
       "Micrófono bloqueado: permítelo en la barra de direcciones o escribe.");render()}};
   rec.onend=function(){if(S&&S.listening){S._srSeen={};try{rec.start()}catch(e){}}};
   try{rec.start()}catch(e){}
-  render();
+  render();prefetchLikely();
 }
 function stopListening(send){
   if(rec){try{rec.onend=null;rec.stop()}catch(e){}rec=null}
@@ -8447,7 +8626,8 @@ function openSceneAI(id,title,npc,opening,cat){
      helpOpen:false,report:null,
      status:L("Your turn — say anything. No fixed lines!",
               "Tu turno: di lo que quieras. ¡Sin frases fijas!")};
-  render();speak(opening);window.scrollTo(0,0);
+  render();warmVoice();speak(opening,{spriteId:id});
+  window.scrollTo(0,0);
 }
 
 /* ---------- custom AI scenario generator ---------- */
@@ -8556,6 +8736,17 @@ function enhance(){
   var app=document.getElementById("app");if(!app||S)return;
   var cards=app.querySelectorAll("[data-scene],.pcard[onclick*='openScene']");
   if(!cards.length)return;
+  if(!ES){
+    cards.forEach(function(card){
+      if(card.__warmWired)return;card.__warmWired=1;
+      card.addEventListener("pointerenter",warmVoice);
+      card.addEventListener("focus",warmVoice);
+    });
+    if(!neural.listWarmed){neural.listWarmed=1;
+      if(window.requestIdleCallback)
+        requestIdleCallback(warmVoice,{timeout:2500});
+      else setTimeout(warmVoice,800);}
+  }
   if(!document.getElementById("ai-gen-btn")){
     var grid=app.querySelector(".scene-grid,.grid");
     if(grid){var wrap=document.createElement("div");
