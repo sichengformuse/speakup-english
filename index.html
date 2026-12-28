@@ -7024,7 +7024,7 @@ window.__SPEAKUP__={state:state,tts:tts,AudioEngine:AudioEngine,stopSpeak:stopSp
   assignCefr:assignCefr,diagnosticSteps:DIAGNOSTIC_STEPS,
   startDiagnostic:startDiagnostic,finishDiagnostic:finishDiagnostic,advanceDiagnostic:advanceDiagnostic,
   kokoro:{voice:KOKORO_VOICE,model:KOKORO_MODEL,cdn:KOKORO_CDN,state:kokoro},
-  kokoroGenerate:kokoroGenerate,kokoroWarmup:kokoroWarmup,
+  kokoroGenerate:kokoroGenerate,kokoroWarmup:kokoroWarmup,kokoroChunks:kokoroChunks,
     kokoroInfo:function(){return{ready:kokoro.ready,device:kokoro.device,dtype:kokoro.dtype,lastMs:kokoro.lastMs}},
     kokoroInfo:function(){return{ready:kokoro.ready,device:kokoro.device,dtype:kokoro.dtype,lastMs:kokoro.lastMs}},
   preloadSceneSprite:preloadSceneSprite,
@@ -7068,7 +7068,7 @@ render();
   try{
     var warm=function(){
       if(document.hidden){setTimeout(warm,4000);return}
-      if(kokoroWarmAllowed())kokoroWarmup();
+      if(kokoroWarmAllowed()){kokoroWarmup();if(window.SonoroNpcSprite)SonoroNpcSprite.load();}
     };
     setTimeout(warm,700); /* sonoro-neural-mt-v1: warm early, page is one file */
   }catch(e){}
@@ -9788,7 +9788,7 @@ function prefetchLikely(){/* sonoro-latency-root-v1: runtime ack prefetch remove
    it occupied the single Kokoro worker and blocked real replies.
    Acks are now a pre-recorded sprite (instant). */ return; }
 function warmVoice(){
-  preloadAck();
+  preloadAck();npcLoad();
   if(ES)return;
   var c=navigator.connection||{};
   if(c.saveData||/2g/.test(c.effectiveType||""))return;
@@ -9822,6 +9822,74 @@ function playAck(ack){
       Math.round((hit[1]-hit[0])*1000)+80);
   }catch(e){ackUntil=0}
 }
+
+/* sonoro-npc-sprite-v1: pre-recorded NPC clause sprite — instant reply audio.
+   Greedy longest-clause match against manifest; dynamic sentences
+   generate in parallel while sprite clauses play. */
+var NPC_MANIFEST={"And then?":[0.0,0.713],"Are you travelling with any bags today?":[0.963,1.802],"Are you walking there, or taking the bus?":[3.014,1.982],"Breakfast is from seven to ten in the morning.":[5.247,2.446],"Can you give me a real example of that?":[7.943,2.144],"Can you tell me a little more about that?":[10.337,1.935],"Check-out is at eleven in the morning.":[12.522,1.963],"Do you have any questions for me?":[14.736,1.562],"Do you need breakfast or a wake-up call?":[16.547,2.067],"Good question — yes, I think so.":[18.864,1.845],"Goodbye!":[20.959,0.75],"Great.":[21.959,0.867],"Ha — no prices here!":[23.076,1.441],"Ha, let's not wander off — we're still here together.":[24.767,2.484],"Have you taken any medicine for it?":[27.502,1.77],"Hello!":[29.522,0.948],"How do you work with other people in a team?":[30.719,1.996],"How many nights will you stay with us?":[32.965,1.77],"I see.":[34.985,0.71],"I'm really glad you told me.":[35.945,1.655],"I'm really sorry about that.":[37.85,1.637],"I'm sorry to hear that.":[39.737,1.378],"If you might act on these feelings, call your local emergency number now.":[41.365,3.747],"It leaves at half past nine — please be there an hour early.":[45.362,3.148],"Just over there, you can't miss it — go straight, then turn left at the corner.":[48.76,3.826],"Let me fix that for you right away.":[52.836,1.813],"Let me move you to a better room and check it myself.":[54.898,2.655],"Let me replace that for you right away, free of charge.":[57.803,2.836],"Let's keep it polite — that will help you in real life too.":[60.889,2.859],"Let's keep practising.":[63.998,1.409],"Let's keep this a safe, friendly scene.":[65.656,2.093],"Lovely to meet you.":[67.999,1.209],"Lovely.":[69.458,1.015],"Most things here are between five and fifteen dollars.":[70.723,2.643],"No problem.":[73.616,0.956],"Of course — I have that booked.":[74.822,1.661],"Of course.":[76.733,0.75],"Perfect.":[77.732,0.713],"Shall I explain what to do if it does not improve?":[78.696,2.553],"Shall I repeat the last part more slowly?":[81.499,2.115],"Shall I wrap it up for you?":[83.864,1.382],"Shall we agree the next step and the deadline?":[85.496,2.072],"Tell me a little more about that.":[87.818,1.578],"Tell me a little more.":[89.646,1.188],"Thank you for telling me — I will make sure there is none of that in it.":[91.084,3.266],"Thank you for telling me — I will note that allergy and avoid anything with it.":[94.6,3.984],"Thank you!":[98.833,1.151],"Thank you.":[100.234,1.085],"We can pause the scene; I'm here with you.":[101.569,2.081],"We open at nine and close at eight.":[103.9,1.93],"Well done Goodbye!":[106.08,1.209],"What else?":[107.539,0.795],"What evidence supports that number?":[108.584,1.874],"What happened next?":[110.708,1.222],"What is the biggest risk, and how do we reduce it?":[112.18,2.581],"What size or colour are you looking for?":[115.011,2.072],"What will you do before tomorrow's lesson?":[117.334,2.036],"What will you do next?":[119.619,1.242],"What would you like today?":[121.112,1.32],"When did it start, and is it getting better or worse?":[122.682,2.57],"Which part is the hardest for you?":[125.501,1.689],"Will you pay by cash or by card?":[127.44,1.982],"Would a map help you?":[129.672,1.171],"Would you like a window seat or an aisle seat?":[131.094,2.299],"Would you like anything else, or is that everything?":[133.642,2.54],"Would you like to try it, or shall I show you another one?":[136.432,2.69],"You can exchange it or have a full refund — your choice.":[139.373,2.862],"You don't need to share private details with me.":[142.485,2.242],"You have done everything in this scene — say thank you and goodbye when you are ready, or keep chatting.":[144.976,4.73],"You matter — please tell a trusted adult, family member or teacher right away, or contact a local crisis helpline.":[149.956,6.75],"You're very welcome!":[156.956,1.137],"What would you like to drink with that?":[158.343,1.69],"Is everything all right with your order?":[160.283,1.982],"Is there anything else you want to ask me?":[162.515,2.114],"Is that within your budget?":[164.879,1.641],"Are you sleeping and drinking enough water?":[166.769,2.123],"Do you know the name of the street?":[169.142,1.581],"What would you like to learn in this role?":[170.973,1.684],"What do you need from the rest of the team?":[172.907,1.831],"How do you feel about it?":[174.988,1.399],"Let's keep this a safe, friendly scene. Back to us here —":[176.637,3.05],"Let's keep it polite — that will help you in real life too. So,":[179.937,3.358],"You don't need to share private details with me. Let's stay in our scene —":[183.545,3.69],"Of course — before you go,":[187.485,1.485],"One coffee":[189.22,0.722],"One tea":[190.193,0.695],"One chocolate":[191.138,0.923],"One cake":[192.311,0.696],"One sandwich":[193.257,1.046],"One water":[194.553,0.82],"One juice":[195.623,0.871],"One cola":[196.744,0.806],"One beer":[197.801,0.68],"One wine":[198.73,0.732],"One bread":[199.712,0.759],"One noodles":[200.721,0.869],"One rice":[201.84,0.762],"One chicken":[202.852,0.859],"One beef":[203.96,0.673],"One fish":[204.884,0.686],"One salad":[205.82,0.829],"One soup":[206.899,0.764],"One pizza":[207.913,0.858],"One burger":[209.022,0.753],"One egg":[210.025,0.839],"One milk":[211.114,0.669],"One shoes":[212.032,0.804],"One shirt":[213.087,0.728],"One dress":[214.065,0.763],"One scarf":[215.078,0.848],"One hat":[216.176,0.702],"One coat":[217.128,0.751],"One trousers":[218.13,1.017],"One watch":[219.396,0.709],"One phone":[220.355,0.784],"One book":[221.389,0.633],"One present":[222.272,0.921],"One gift":[223.443,0.703],"One ticket":[224.395,0.86],"One room":[225.505,0.773],"One bed":[226.528,0.692],"One towel":[227.47,0.813],"One medicine":[228.533,0.891],"One plaster":[229.673,0.953],"One umbrella":[230.876,0.921],"One bag":[232.047,0.731],"One suitcase":[233.028,1.123],"and one coffee — got it.":[234.402,1.504],"and one tea — got it.":[236.156,1.433],"and one chocolate — got it.":[237.839,1.674],"and one cake — got it.":[239.763,1.426],"and one sandwich — got it.":[241.439,1.605],"and one water — got it.":[243.293,1.531],"and one juice — got it.":[245.074,1.48],"and one cola — got it.":[246.805,1.481],"and one beer — got it.":[248.536,1.43],"and one wine — got it.":[250.216,1.481],"and one bread — got it.":[251.947,1.428],"and one noodles — got it.":[253.624,1.555],"and one rice — got it.":[255.429,1.486],"and one chicken — got it.":[257.165,1.576],"and one beef — got it.":[258.991,1.428],"and one fish — got it.":[260.669,1.412],"and one salad — got it.":[262.33,1.481],"and one soup — got it.":[264.062,1.473],"and one pizza — got it.":[265.785,1.596],"and one burger — got it.":[267.631,1.53],"and one egg — got it.":[269.411,1.357],"and one milk — got it.":[271.017,1.411],"and one shoes — got it.":[272.679,1.479],"and one shirt — got it.":[274.408,1.505],"and one dress — got it.":[276.163,1.456],"and one scarf — got it.":[277.869,1.48],"and one hat — got it.":[279.599,1.431],"and one coat — got it.":[281.28,1.506],"and one trousers — got it.":[283.036,1.611],"and one watch — got it.":[284.897,1.466],"and one phone — got it.":[286.613,1.48],"and one book — got it.":[288.342,1.433],"and one present — got it.":[290.026,1.581],"and one gift — got it.":[291.856,1.484],"and one ticket — got it.":[293.591,1.596],"and one room — got it.":[295.437,1.459],"and one bed — got it.":[297.146,1.393],"and one towel — got it.":[298.788,1.509],"and one medicine — got it.":[300.548,1.613],"and one plaster — got it.":[302.411,1.61],"and one umbrella — got it.":[304.27,1.595],"and one bag — got it.":[306.115,1.413],"and one suitcase — got it.":[307.778,1.671],"— got it.":[309.7,1.097],"Black it is.":[311.047,0.888],"Blue it is.":[312.185,0.842],"Brown it is.":[313.277,0.906],"Gray it is.":[314.432,0.959],"Green it is.":[315.641,0.979],"Grey it is.":[316.87,0.959],"Orange it is.":[318.079,1.012],"Pink it is.":[319.341,0.98],"Purple it is.":[320.571,1.028],"Red it is.":[321.85,0.967],"White it is.":[323.066,0.925],"Yellow it is.":[324.241,1.062],"A present for your brother — lovely.":[325.554,1.779],"A present for your dad — lovely.":[327.582,1.742],"A present for your family — lovely.":[329.574,1.88],"A present for your father — lovely.":[331.704,1.813],"A present for your friend — lovely.":[333.767,1.766],"A present for your mom — lovely.":[335.783,1.748],"A present for your mother — lovely.":[337.781,1.73],"A present for your mum — lovely.":[339.761,1.729],"A present for your sister — lovely.":[341.739,1.954],"A present for your teacher — lovely.":[343.943,1.913],"The book is 15 dollars.":[346.106,1.514],"The burger is 12 dollars.":[347.87,1.56],"The cake is 6 dollars.":[349.68,1.491],"The chocolate is 6 dollars.":[351.421,1.607],"The coat is 70 dollars.":[353.277,1.598],"The coffee is 5 dollars.":[355.125,1.575],"The dress is 40 dollars.":[356.951,1.5],"The hat is 18 dollars.":[358.701,1.613],"The juice is 5 dollars.":[360.564,1.59],"The pizza is 14 dollars.":[362.403,1.683],"The room is 90 dollars.":[364.337,1.5],"The salad is 10 dollars.":[366.087,1.527],"The sandwich is 8 dollars.":[367.864,1.603],"The scarf is 20 dollars.":[369.717,1.652],"The shirt is 25 dollars.":[371.619,1.776],"The shoes is 60 dollars.":[373.644,1.614],"The soup is 7 dollars.":[375.508,1.478],"The tea is 4 dollars.":[377.236,1.396],"The ticket is 12 dollars.":[378.881,1.617],"The watch is 45 dollars.":[380.748,1.794],"The water is 2 dollars.":[382.792,1.499],"I'm sorry to hear that — a back pain can be miserable.":[384.541,2.669],"I'm sorry to hear that — a cough can be miserable.":[387.46,2.354],"I'm sorry to hear that — a dizzy can be miserable.":[390.064,2.548],"I'm sorry to hear that — a fever can be miserable.":[392.862,2.496],"I'm sorry to hear that — a headache can be miserable.":[395.608,2.523],"I'm sorry to hear that — a sore throat can be miserable.":[398.381,2.793],"I'm sorry to hear that — a stomach ache can be miserable.":[401.424,2.769],"I'm sorry to hear that — a toothache can be miserable.":[404.443,2.598],"Thank you — enjoy your bag!":[407.291,1.682],"Thank you — enjoy your bed!":[409.223,1.656],"Thank you — enjoy your beef!":[411.13,1.662],"Thank you — enjoy your beer!":[413.042,1.633],"Thank you — enjoy your book!":[414.925,1.642],"Thank you — enjoy your bread!":[416.817,1.658],"Thank you — enjoy your burger!":[418.725,1.758],"Thank you — enjoy your cake!":[420.734,1.707],"Thank you — enjoy your chicken!":[422.69,1.703],"Thank you — enjoy your chocolate!":[424.644,1.801],"Thank you — enjoy your coat!":[426.695,1.671],"Thank you — enjoy your coffee!":[428.616,1.767],"Thank you — enjoy your cola!":[430.632,1.686],"Thank you — enjoy your dress!":[432.568,1.705],"Thank you — enjoy your egg!":[434.523,1.649],"Thank you — enjoy your fish!":[436.421,1.65],"Thank you — enjoy your gift!":[438.321,1.695],"Thank you — enjoy your hat!":[440.266,1.635],"Thank you — enjoy your juice!":[442.151,1.707],"Thank you — enjoy your medicine!":[444.108,1.772],"Thank you — enjoy your milk!":[446.13,1.642],"Thank you — enjoy your noodles!":[448.022,1.733],"Thank you — enjoy your phone!":[450.004,1.667],"Thank you — enjoy your pizza!":[451.921,1.683],"Thank you — enjoy your plaster!":[453.854,1.774],"Thank you — enjoy your present!":[455.878,1.748],"Thank you — enjoy your rice!":[457.876,1.706],"Thank you — enjoy your room!":[459.832,1.631],"Thank you — enjoy your salad!":[461.713,1.721],"Thank you — enjoy your sandwich!":[463.684,1.865],"Thank you — enjoy your scarf!":[465.799,1.695],"Thank you — enjoy your shirt!":[467.745,1.7],"Thank you — enjoy your shoes!":[469.695,1.704],"Thank you — enjoy your soup!":[471.65,1.646],"Thank you — enjoy your suitcase!":[473.545,1.854],"Thank you — enjoy your tea!":[475.65,1.581],"Thank you — enjoy your ticket!":[477.481,1.695],"Thank you — enjoy your towel!":[479.426,1.656],"Thank you — enjoy your trousers!":[481.333,1.917],"Thank you — enjoy your umbrella!":[483.5,1.883],"Thank you — enjoy your watch!":[485.633,1.673],"Thank you — enjoy your water!":[487.556,1.759],"Thank you — enjoy your wine!":[489.565,1.667],"Noted — bag.":[491.483,1.095],"Noted — bed.":[492.828,1.11],"Noted — beef.":[494.188,1.148],"Noted — beer.":[495.586,1.116],"Noted — bread.":[496.951,1.139],"Noted — burger.":[498.34,1.231],"Noted — cake.":[499.821,1.121],"Noted — chicken.":[501.192,1.21],"Noted — chocolate.":[502.652,1.28],"Noted — coat.":[504.182,1.153],"Noted — coffee.":[505.585,1.17],"Noted — cola.":[507.005,1.183],"Noted — dress.":[508.438,1.164],"Noted — egg.":[509.852,1.088],"Noted — fish.":[511.19,1.072],"Noted — gift.":[512.512,1.15],"Noted — hat.":[513.912,1.092],"Noted — juice.":[515.254,1.172],"Noted — medicine.":[516.676,1.236],"Noted — milk.":[518.162,1.147],"Noted — noodles.":[519.559,1.215],"Noted — phone.":[521.024,1.12],"Noted — pizza.":[522.394,1.33],"Noted — plaster.":[523.974,1.327],"Noted — present.":[525.551,1.248],"Noted — rice.":[527.048,1.111],"Noted — room.":[528.409,1.09],"Noted — salad.":[529.748,1.145],"Noted — sandwich.":[531.143,1.316],"Noted — scarf.":[532.709,1.202],"Noted — shirt.":[534.161,1.157],"Noted — shoes.":[535.568,1.16],"Noted — soup.":[536.978,1.11],"Noted — suitcase.":[538.338,1.322],"Noted — tea.":[539.91,1.071],"Noted — ticket.":[541.231,1.258],"Noted — towel.":[542.738,1.195],"Noted — trousers.":[544.183,1.376],"Noted — umbrella.":[545.809,1.291],"Noted — watch.":[547.35,1.12],"Noted — water.":[548.72,1.24],"Noted — wine.":[550.21,1.092]};
+var NPC_KEYS=Object.keys(NPC_MANIFEST).sort(function(a,b){return b.length-a.length});
+var npcBuf=null,npcBufPromise=null,npcCtx=null,npcSrc=null,npcLastStart=0;
+function npcLoad(){
+  if(npcBuf)return Promise.resolve(npcBuf);
+  if(npcBufPromise)return npcBufPromise;
+  npcBufPromise=fetch("assets/audio/npc-sprite.m4a?v=1")
+    .then(function(r){if(!r.ok)throw new Error("sprite "+r.status);return r.arrayBuffer()})
+    .then(function(ab){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)throw new Error("no AudioContext");
+      if(!npcCtx)npcCtx=new AC();
+      return npcCtx.decodeAudioData(ab);
+    }).then(function(b){npcBuf=b;return b})
+    .catch(function(){npcBufPromise=null;return null});
+  return npcBufPromise;
+}
+function npcResolve(text){
+  var rest=String(text||"").trim(),plan=[];
+  while(rest){
+    var hit=null;
+    for(var i=0;i<NPC_KEYS.length;i++){
+      var k=NPC_KEYS[i];
+      if(rest===k){hit=k;rest="";break}
+      if(rest.indexOf(k)===0&&/^[\s,;.]/.test(rest.slice(k.length))){
+        hit=k;rest=rest.slice(k.length).replace(/^[\s,;.]+/,"");break}
+    }
+    if(hit){plan.push({clip:hit});continue}
+    /* capitalised variant (early-closing lowercased ask, ES price) */
+    var cap=rest.charAt(0).toUpperCase()+rest.slice(1),hit2=null;
+    for(var j=0;j<NPC_KEYS.length;j++){
+      var k2=NPC_KEYS[j];
+      if(cap===k2){hit2=k2;rest="";break}
+      if(cap.indexOf(k2)===0&&/^[\s,;.]/.test(cap.slice(k2.length))){
+        hit2=k2;rest=cap.slice(k2.length).replace(/^[\s,;.]+/,"");break}
+    }
+    if(hit2){plan.push({clip:hit2});continue}
+    var m=rest.match(/^[^.!?…]+(?:[.!?…]+["”»)]*)?/);
+    var sent=(m?m[0]:rest).trim();
+    if(!sent)sent=rest;
+    plan.push({dynamic:sent});
+    rest=rest.slice(sent.length).trim();
+  }
+  return plan;
+}
+function npcPlayClip(text,gen){
+  return npcLoad().then(function(buf){
+    return new Promise(function(resolve){
+      var hit=NPC_MANIFEST[text];
+      if(!buf||!hit||gen!==neural.gen)return resolve(false);
+      try{
+        if(npcCtx.state==="suspended")npcCtx.resume();
+        var src=npcCtx.createBufferSource();
+        src.buffer=buf;src.connect(npcCtx.destination);npcSrc=src;
+        setTalking(true);npcLastStart=performance.now();
+        var done=false,fin=function(){if(!done){done=true;resolve(true)}};
+        src.onended=fin;
+        src.start(0,hit[0],hit[1]+0.04);
+        setTimeout(fin,(hit[1]+0.35)*1000);
+      }catch(e){resolve(false)}
+    });
+  });
+}
+function npcStopClip(){if(npcSrc){try{npcSrc.stop()}catch(e){}npcSrc=null}}
 function speak(text,opts){
   if(!S||!S.voice)return;
   stopSpeak();var gen=++neural.gen;
@@ -9851,27 +9919,44 @@ function speak(text,opts){
   /* single voice: stop any passage/word audio before the NPC speaks */
   try{if(window.__SPEAKUP__&&window.__SPEAKUP__.stopSpeak)
     window.__SPEAKUP__.stopSpeak()}catch(e){}
-  /* latency-root: recorded ack now, dynamic reply generates behind it */
-  var spoken=text,ack=null;
-  var firstSent=(text.match(/^[^.!?…]+[.!?…]/)||[""])[0].trim();
-  if(ACK_EN[firstSent]&&text.length>firstSent.length+4){
-    ack=firstSent;spoken=text.slice(firstSent.length).trim();
-  }else if(!cached&&text.length>30){
+  /* npc-sprite: clause sprite instant; dynamic segments generate
+     in parallel from now, ack only if first segment is dynamic */
+  var plan=npcResolve(text);
+  plan.forEach(function(seg){
+    if(seg.dynamic)speakChunks(seg.dynamic).forEach(function(c){
+      neuralGenerate(c,{pri:1,tag:"scene-reply"}).catch(function(){});});
+  });
+  if(plan.length&&plan[0].dynamic&&!cached&&text.length>30){
     var acks=Object.keys(ACK_EN);
-    ack=acks[ackIdx++%acks.length];
-    if(text.indexOf(ack)===0)ack=acks[ackIdx++%acks.length];
+    var ack=acks[ackIdx++%acks.length];
+    setTalking(true);playAck(ack);
   }
-  if(ack){setTalking(true);playAck(ack);}
-  speakNeural(spoken,gen);
+  neural.busy=true;
+  (function step(i){
+    if(gen!==neural.gen||!S||!S.voice){neural.busy=false;return}
+    if(i>=plan.length){neural.busy=false;setTalking(false);
+      setVoiceStatus("🎙️ Neural voice");return}
+    var seg=plan[i];
+    if(seg.clip){
+      setVoiceStatus("🎙️ Neural voice");
+      npcPlayClip(seg.clip,gen).then(function(ok){
+        if(!ok&&gen===neural.gen){
+          return speakNeural(seg.clip,gen).then(function(){step(i+1)});
+        }
+        step(i+1);
+      });
+    }else{
+      speakNeural(seg.dynamic,gen).then(function(){step(i+1)});
+    }
+  })(0);
 }
 function speakNeural(text,gen){
   var chunks=ES?[text]:speakChunks(text);
   neural.busy=true;
+  return new Promise(function(doneAll){
   function step(i){
-    if(gen!==neural.gen||!S||!S.voice){neural.busy=false;return}
-    if(i>=chunks.length){neural.busy=false;setTalking(false);
-      setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"));
-      prefetchLikely();return}
+    if(gen!==neural.gen||!S||!S.voice){neural.busy=false;doneAll();return}
+    if(i>=chunks.length){neural.busy=false;doneAll();return}
     if(i+1<chunks.length)
       neuralGenerate(chunks[i+1],{pri:0,tag:"scene-next"}).catch(function(){});
     neuralGenerate(chunks[i],{pri:2,tag:"scene-reply"}).then(function(blob){
@@ -9881,15 +9966,27 @@ function speakNeural(text,gen){
       return playBlob(blob,gen).then(function(){step(i+1)});
     }).catch(function(err){
       neural.busy=false;
-      if(gen!==neural.gen)return;
+      if(gen!==neural.gen){doneAll();return}
       setTalking(false);
       setVoiceStatus(L("Neural voice unavailable here — browser voice (not neural)","Voz neural no disponible aquí — voz del navegador"));
-      browserSpeak(chunks.slice(i).join(" "));
+      browserSpeak(chunks.slice(i).join(" "));doneAll();
     });
   }
   step(0);
+  });
 }
-function stopSpeak(){neural.gen++;neural.busy=false;setTalking(false);ackUntil=0;if(ackAudio){try{ackAudio.pause()}catch(e){}}
+/* npc-sprite: SOS/translator pre-generation matching Hear cache keys */
+function npcPregen(text){
+  npcLoad();
+  npcResolve(text).forEach(function(seg){
+    if(seg.dynamic)speakChunks(seg.dynamic).forEach(function(c){
+      neuralGenerate(c,{pri:1,tag:"sos-pregen"}).catch(function(){});});
+  });
+}
+if(typeof window!=="undefined")window.SonoroNpcSprite={
+  resolve:npcResolve,load:npcLoad,play:function(t){return npcPlayClip(t,neural.gen)},pregen:npcPregen,
+  lastStart:function(){return npcLastStart}};
+function stopSpeak(){neural.gen++;neural.busy=false;setTalking(false);ackUntil=0;npcStopClip();if(ackAudio){try{ackAudio.pause()}catch(e){}}
   if(neural.sprite){neural.sprite=false;
     try{if(window.__SPEAKUP__&&window.__SPEAKUP__.stopSpeak)
       window.__SPEAKUP__.stopSpeak()}catch(e){}}
@@ -10442,7 +10539,7 @@ function wire(){
      '<button type="button" id="ai-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
      '<button type="button" id="ai-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
      '<button type="button" id="ai-help-send" class="alt">'+L("Send as typed","Enviar escrita")+"</button></div>";
-    if(!ES)neuralGenerate(h.say,{pri:0,tag:"help-phrase"}).catch(function(){});
+    if(!ES)npcPregen(h.say);
     q("ai-help-hear").onclick=function(){var v=S.voice;S.voice=true;speak(h.say);S.voice=v};
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
@@ -12131,6 +12228,17 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
         lastResult=r;q("st-out").textContent=r.text;
         q("st-simple").textContent=(r.simple&&r.simple!==r.text)
           ?L("Simpler: ","Más simple: ")+r.simple:"";
+        /* npc-sprite: pre-generate Hear audio now, chunk-matched */
+        try{
+          if(r.tgt==="en"&&window.__SPEAKUP__&&__SPEAKUP__.kokoroGenerate){
+            var _sents=String(r.text).match(/[^.!?…]+(?:[.!?…]+["”)]*)?\s*/g)||[r.text];
+            _sents.forEach(function(_s){
+              (__SPEAKUP__.kokoroChunks?__SPEAKUP__.kokoroChunks(_s.trim()):[_s.trim()])
+              .forEach(function(_c){if(_c)__SPEAKUP__.kokoroGenerate(_c,1,
+                {pri:1,tag:"translator-pregen"}).catch(function(){});});});
+          }
+          if(window.SonoroNpcSprite)SonoroNpcSprite.load();
+        }catch(e){}
         q("st-status").textContent="✓ "+({phrase:L("instant phrase","frase instantánea"),
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
           "deepl-proxy":"DeepL via your proxy",same:""}[r.engine]||r.engine);
@@ -12171,8 +12279,21 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       var t=lastResult.text,tgt=lastResult.tgt;
       if(tgt!=="zh"&&window.SonoroNeuralFast&&ES){SonoroNeuralFast.speakText(t,1);return}
       if(tgt==="en"&&window.__SPEAKUP__&&__SPEAKUP__.kokoroGenerate){
-        __SPEAKUP__.kokoroGenerate(t,1,{pri:2,tag:"translator"}).then(function(b){
-          var a=new Audio(URL.createObjectURL(b));a.play()}).catch(function(){browserSay(t,"en-GB")});
+        /* npc-sprite: chunked Hear, pre-generated on result = instant */
+        var _sents=String(t).match(/[^.!?…]+(?:[.!?…]+["”)]*)?\s*/g)||[t];
+        var _chunks=[];
+        _sents.forEach(function(_s){
+          (__SPEAKUP__.kokoroChunks?__SPEAKUP__.kokoroChunks(_s.trim()):[_s.trim()])
+          .forEach(function(_c){if(_c)_chunks.push(_c)});});
+        (function _next(i){
+          if(i>=_chunks.length)return;
+          __SPEAKUP__.kokoroGenerate(_chunks[i],1,{pri:2,tag:"translator"})
+          .then(function(b){
+            var a=new Audio(URL.createObjectURL(b));
+            a.onended=function(){_next(i+1)};
+            var p=a.play();if(p&&p.catch)p.catch(function(){_next(i+1)});
+          }).catch(function(){browserSay(t,"en-GB")});
+        })(0);
         return;
       }
       browserSay(t,tgt==="es"?"es-ES":tgt==="zh"?"zh-CN":"en-GB");
