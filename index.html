@@ -12333,9 +12333,169 @@ function closePopup(){
   if(lastFocus&&lastFocus.isConnected)lastFocus.focus();
   lastFocus=null;
 }
+
+/* sonoro-word-context-v1 */
+var PHRASES={
+"bus stop":["a place where buses stop for passengers","公交车站；巴士站"],
+"bus station":["a building/place where buses start and end trips","公交车站（总站）"],
+"train station":["a place where trains stop","火车站"],
+"post office":["a place where you send letters and parcels","邮局"],
+"take off":["leave the ground (plane); remove clothing","起飞；脱下"],
+"look after":["take care of someone/something","照顾"],
+"look for":["try to find","寻找"],
+"look up":["search for information","查阅；查找"],
+"pick up":["lift; collect someone","拿起；接（人）"],
+"put on":["wear clothing","穿上"],
+"take care":["be careful; look after","小心；照顾"],
+"get up":["leave bed; stand up","起床；站起来"],
+"wake up":["stop sleeping","醒来"],
+"come back":["return","回来"],
+"go back":["return to a place","回去"],
+"find out":["discover information","查明；得知"],
+"turn on":["switch on","打开（电器）"],
+"turn off":["switch off","关掉（电器）"],
+"turn left":["go to the left","左转"],
+"turn right":["go to the right","右转"],
+"go straight":["continue in the same direction","直走"],
+"next to":["beside","在……旁边"],
+"in front of":["before / facing the front of","在……前面"],
+"a lot of":["many / much","许多"],
+"a few":["a small number","几个；一些"],
+"a little":["a small amount","一点"],
+"of course":["yes, certainly","当然"],
+"thank you":["words to show gratitude","谢谢"],
+"excuse me":["sorry to interrupt / get attention","打扰一下；请问"],
+"how much":["what price / amount","多少钱；多少"],
+"how many":["what number","多少个"],
+"ice cream":["frozen sweet dessert","冰淇淋"],
+"hot dog":["sausage in a bread roll","热狗"],
+"living room":["room for sitting and relaxing","客厅"],
+"dining room":["room for eating meals","餐厅（房间）"],
+"high school":["school for older students","中学；高中"],
+"primary school":["school for young children","小学"],
+"credit card":["plastic card used to pay later","信用卡"],
+"phone number":["number used to call someone","电话号码"],
+"email address":["address for email","电子邮箱地址"],
+"first name":["given name","名字"],
+"last name":["family name","姓"],
+"ice water":["very cold water","冰水"],
+"fried rice":["rice cooked in a pan with oil","炒饭"],
+"chicken rice":["rice cooked/served with chicken","海南鸡饭；鸡饭"],
+"traffic light":["lights that control traffic","红绿灯"],
+"zebra crossing":["striped place to cross the road","斑马线"],
+"car park":["place to park cars","停车场"],
+"swimming pool":["pool for swimming","游泳池"],
+"shopping centre":["building with many shops","购物中心"],
+"shopping center":["building with many shops","购物中心"],
+"department store":["large shop with many sections","百货商店"],
+"convenience store":["small shop open long hours","便利店"],
+"fast food":["quick restaurant food","快餐"],
+"soft drink":["sweet fizzy drink","汽水；软饮料"],
+"orange juice":["juice from oranges","橙汁"],
+"apple juice":["juice from apples","苹果汁"],
+"black coffee":["coffee without milk","黑咖啡"],
+"white coffee":["coffee with milk","加奶咖啡"],
+"green tea":["tea made from green tea leaves","绿茶"],
+"bubble tea":["sweet tea with tapioca pearls","珍珠奶茶"],
+"take away":["food to eat elsewhere","外带；打包"],
+"takeaway":["food to eat elsewhere","外带；打包"],
+"check in":["register on arrival","办理入住；报到"],
+"check out":["leave a hotel; pay and leave","退房；结账离开"],
+"wake-up call":["phone call to wake you","叫醒电话"],
+"room service":["food/service brought to hotel room","客房服务"],
+"boarding pass":["ticket to get on a plane","登机牌"],
+"round trip":["journey there and back","往返行程"],
+"one way":["only in one direction","单程"],
+"full time":["working all normal hours","全职"],
+"part time":["working only some hours","兼职"],
+"in charge":["responsible; the boss","负责"],
+"on time":["not late","准时"],
+"in time":["early enough","及时"],
+"at least":["not less than","至少"],
+"at most":["not more than","至多"],
+"as well":["also; too","也"],
+"each other":["one another","互相"],
+"every day":["each day","每天"],
+"last night":["the night before today","昨晚"],
+"this morning":["morning of today","今天早上"],
+"good morning":["morning greeting","早上好"],
+"good afternoon":["afternoon greeting","下午好"],
+"good evening":["evening greeting","晚上好"],
+"good night":["said before sleep / leaving at night","晚安"],
+"see you":["goodbye for now","再见"],
+"never mind":["it does not matter","没关系；不要紧"],
+"well done":["good job","做得好"],
+"good luck":["wish for success","祝好运"],
+"happy birthday":["birthday greeting","生日快乐"]
+};
+function sentenceFor(anchor,word){
+  try{
+    var box=anchor&&anchor.closest?anchor.closest(".sent,.ai-line,.choice,.vr-hud .line,p,li,.passage"):null;
+    var text=box?box.textContent.replace(/\s+/g," ").trim():"";
+    if(!text)return "";
+    var parts=text.match(/[^.!?…]+[.!?…]?/g)||[text];
+    for(var i=0;i<parts.length;i++)
+      if(new RegExp("\\b"+word.replace(/'/g,"\\'")+"\\b","i").test(parts[i]))
+        return parts[i].trim().slice(0,300);
+    return text.slice(0,300);
+  }catch(e){return ""}
+}
+function phraseFor(word,sentence){
+  if(!sentence)return null;
+  var toks=sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g)||[];
+  var idx=-1;
+  for(var i=0;i<toks.length;i++)if(toks[i]===word){idx=i;break}
+  if(idx<0)return null;
+  for(var n=3;n>=2;n--)
+    for(var s=Math.max(0,idx-n+1);s<=idx&&s+n<=toks.length;s++){
+      var p=toks.slice(s,s+n).join(" ");
+      if(PHRASES[p])return{phrase:p,en:PHRASES[p][0],zh:PHRASES[p][1]};
+    }
+  return null;
+}
+var ctxCache={};
+function contextMeaning(word,phrase,sentence){
+  var key="sonoro-word-ctx-v1|"+(phrase||word)+"|"+sentence;
+  if(ctxCache[key])return Promise.resolve(ctxCache[key]);
+  try{var hit=localStorage.getItem(key);
+    if(hit){var o=JSON.parse(hit);ctxCache[key]=o;return Promise.resolve(o)}}catch(e){}
+  var ctrl=("AbortController" in window)?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort()},8000):null;
+  return fetch("https://sonoro-ai.sichengformuse.workers.dev/",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    signal:ctrl?ctrl.signal:undefined,
+    body:JSON.stringify({temperature:0.2,max_tokens:220,messages:[
+      {role:"system",content:"You explain English words for a learner. Reply with ONLY a JSON object, no markdown: {\"phrase\":\"the word or multiword phrase as used\",\"en\":\"simple English meaning of that sense in this sentence\",\"zh\":\"Chinese meaning of that sense\",\"ipa\":\"IPA of phrase\",\"example\":\"one short new example sentence\"}. Choose the sense that fits the sentence context, including phrasal verbs and compounds. Keep en under 18 words."},
+      {role:"user",content:"Word tapped: "+word+(phrase?"\nPhrase detected: "+phrase:"")+"\nSentence: "+sentence}
+    ]})
+  }).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.text()})
+  .then(function(t){
+    var out="";
+    t.split("\n").forEach(function(line){
+      line=line.trim();if(line.indexOf("data:")!==0)return;
+      var d=line.slice(5).trim();if(!d||d==="[DONE]")return;
+      try{var j=JSON.parse(d);
+        var delta=j.choices&&j.choices[0]&&j.choices[0].delta;
+        if(delta&&typeof delta.content==="string")out+=delta.content;
+      }catch(e){}
+    });
+    if(!out)out=t;
+    var m=out.match(/\{[\s\S]*\}/);if(!m)throw new Error("no json");
+    var o=JSON.parse(m[0]);
+    if(!o.en&&!o.zh)throw new Error("empty");
+    ctxCache[key]=o;
+    try{localStorage.setItem(key,JSON.stringify(o))}catch(e){}
+    return o;
+  }).finally(function(){if(timer)clearTimeout(timer)});
+}
+
 function openPopup(raw,anchor){
   var info=lookup(raw);
   if(!info.word)return;
+  var sentence=sentenceFor(anchor,info.word);
+  var ph=phraseFor(info.word,sentence);
+  info.sentence=sentence;info.phrase=ph?ph.phrase:"";
+  info.ctxEn=ph?ph.en:"";info.ctxZh=ph?ph.zh:"";info.ctxExample="";
   closePopup();
   lastFocus=anchor||document.activeElement;
   currentWord=info.word;
@@ -12369,7 +12529,14 @@ function openPopup(raw,anchor){
   pop.setAttribute("aria-label","Word: "+info.word);
   pop.setAttribute("data-no-i18n","");
   pop.innerHTML='<button type="button" class="wt-close" id="wt-close" aria-label="Close">✕</button>'
-    +"<h3>"+esc(info.word)+"</h3>"
+    +"<h3>"+esc(info.phrase||info.word)+"</h3>"
+    +(info.phrase?'<div class="wt-ipa" style="font-size:14px">'+esc(mode.ui==="zh"?"短语 · 点的是：":"phrase · you tapped: ")+esc(info.word)+"</div>":"")
+    +'<div id="wt-context" class="wt-meaning" style="background:#fff7ed;border-radius:12px;padding:10px 12px;margin:8px 0">'
+    +(info.ctxEn||info.ctxZh
+      ?"<b>"+esc(mode.ui==="zh"?"在这句话里：":"In this sentence: ")+"</b>"+esc(info.ctxZh&&mode.ui==="zh"?info.ctxZh:info.ctxEn)+(info.ctxZh&&mode.ui!=="zh"?' <span lang="zh-CN">'+esc(info.ctxZh)+"</span>":"")
+      :esc(sentence?(mode.ui==="zh"?"正在看上下文意思…":"Checking meaning in this sentence…"):""))
+    +"</div>"
+    +(sentence?'<div class="wt-ipa" style="font-size:14px">“'+esc(sentence)+'”</div>':"")
     +(info.ipa?'<div class="wt-ipa">'+esc(info.ipa)
       +' <span style="font-size:13px">(approx. IPA)</span></div>':"")
     +(info.base!==info.word?'<div class="wt-ipa" style="font-size:14px">'
@@ -12404,6 +12571,23 @@ function openPopup(raw,anchor){
     if(showZh&&!info.zh)fill("wt-zh","en","zh",function(t){info.zh=t});
     if(showEn&&!info.en)fill("wt-en",info.zh?"zh":"en","en",function(t){info.en=t});
   })();
+  if(sentence&&!ph){
+    contextMeaning(info.word,"",sentence).then(function(o){
+      if(currentWord!==info.word)return;
+      info.ctxEn=o.en||"";info.ctxZh=o.zh||"";
+      info.ctxExample=o.example||"";
+      if(o.phrase&&o.phrase.toLowerCase()!==info.word)info.phrase=o.phrase.toLowerCase();
+      var el=document.getElementById("wt-context");if(!el)return;
+      el.innerHTML="<b>"+esc(mode.ui==="zh"?"在这句话里：":"In this sentence: ")+"</b>"
+        +esc(mode.ui==="zh"&&info.ctxZh?info.ctxZh:info.ctxEn)
+        +(info.ctxZh&&mode.ui!=="zh"?' <span lang="zh-CN">'+esc(info.ctxZh)+"</span>":"")
+        +(info.ctxExample?'<div style="font-size:14px;margin-top:4px">'+esc(info.ctxExample)+"</div>":"");
+      var h=pop.querySelector("h3");if(h&&info.phrase)h.textContent=info.phrase;
+    }).catch(function(){
+      var el=document.getElementById("wt-context");
+      if(el)el.textContent=mode.ui==="zh"?"上下文意思暂时查不到，下面是一般意思。":"Context meaning unavailable — general meaning below.";
+    });
+  }
   try{if(window.__SPEAKUP__&&window.__SPEAKUP__.preloadWord)
     window.__SPEAKUP__.preloadWord(info.word)}catch(e){}
   document.getElementById("wt-close").onclick=closePopup;
@@ -12411,23 +12595,28 @@ function openPopup(raw,anchor){
     try{if(window.SonoroAIScenes&&window.SonoroAIScenes.stopVoice)
       window.SonoroAIScenes.stopVoice()}catch(e){}
     if(window.__SPEAKUP__&&window.__SPEAKUP__.speakWord)
-      window.__SPEAKUP__.speakWord(info.word,slow);
+      window.__SPEAKUP__.speakWord(info.phrase||info.word,slow);
   }
   document.getElementById("wt-hear").onclick=function(){hear(false)};
   document.getElementById("wt-slow").onclick=function(){hear(true)};
   document.getElementById("wt-add").onclick=function(){
     var st=window.__SPEAKUP__&&window.__SPEAKUP__.state;
-    if(st&&st.vocab&&st.vocab[info.word]){
+    var saveKey=info.phrase||info.word;
+    if(st&&st.vocab&&st.vocab[saveKey]){
       toast(mode.ui==="zh"?"已经在单词本里了 ✓":"Already in Words ✓");
       return;
     }
-    var meaning=info.zh||info.en||"";
+    var meaning=info.ctxZh||info.ctxEn||info.zh||info.en||"";
     var ok=false;
-    try{ok=window.__SPEAKUP__.addWord(info.word,meaning)}catch(e){}
+    try{ok=window.__SPEAKUP__.addWord(saveKey,meaning)}catch(e){}
+    if(ok&&st&&st.vocab&&st.vocab[saveKey]){
+      st.vocab[saveKey].meaning=meaning;
+      st.vocab[saveKey].example=info.sentence||info.ctxExample||"";
+    }
     if(ok){
       this.textContent=mode.ui==="zh"?"✓ 已在单词本":"✓ In Words";
-      toast(mode.ui==="zh"?("已加入单词本："+info.word+" ✓")
-        :("Added to Words: "+info.word+" ✓"));
+      toast(mode.ui==="zh"?("已加入单词本："+saveKey+" ✓")
+        :("Added to Words: "+saveKey+" ✓"));
     }else toast("Could not add — try again.");
   };
   var closeBtn=document.getElementById("wt-close");
@@ -12531,7 +12720,7 @@ if(typeof document!=="undefined"&&document.body){
     .observe(document.body,{childList:true,subtree:true})}catch(e){}
   linkify();
 }
-window.SonoroWordTap={open:openPopup,close:closePopup,lookup:lookup,
+window.SonoroWordTap={open:openPopup,close:closePopup,lookup:lookup,phraseFor:phraseFor,sentenceFor:sentenceFor,contextMeaning:contextMeaning,
   linkify:linkify,toast:toast,
   dictSize:Object.keys(EN_DICT).length+Object.keys(ZH_SUPP).length};
 })();
