@@ -600,7 +600,7 @@ var state = { view:"home", level:"All", cat:"All", len:"All", sort:"recommended"
   drillSound:null, drill:null, quiz:null, pairQuiz:null, wordQ:"", diagnostics:[], queueDone:{},customPlans:[],
   accountId:"guest", accountName:"Guest", accountPanel:false, accountMsg:"",
   diag:null, diagResult:null, recordMode:"whole", sectionIdx:0, sectionReports:{},
-  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}}, notice:"" };
+  prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,uiLang:"en",calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}}, notice:"" };
 var BASE_PASSAGES=E.PASSAGES.slice();
 var ACCOUNT_KEYS={accounts:"speakup.accounts.v1",session:"speakup.session.v1",
   device:"speakup.device.v1"};
@@ -626,7 +626,7 @@ function loadAccounts(){
 function saveAccounts(data){return lsSet(ACCOUNT_KEYS.accounts,data)}
 function defaultPrefs(){
   return {rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,
-    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
+    deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,uiLang:"en",calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}};
 }
 function emptyAccountData(){
   return {version:1,updatedAt:new Date().toISOString(),
@@ -689,6 +689,7 @@ function applyAccountData(data){
   if(data.prefs)Object.keys(state.prefs).forEach(function(k){
     if(data.prefs[k]!=null)state.prefs[k]=data.prefs[k]});
   state.prefs.speed=Math.max(0.75,Math.min(1.25,+state.prefs.speed||1.15));
+  state.prefs.uiLang=["en","zh","both"].indexOf(state.prefs.uiLang)>=0?state.prefs.uiLang:"en";
   state._dataRevision=(data.cloud&&data.cloud.revision)||0;
   state._lastSyncedAt=(data.cloud&&data.cloud.lastSyncedAt)||null;
   /* Custom passages belong to the account: swap them in/out of the library. */
@@ -943,6 +944,15 @@ var SpeakUpSync={provider:firebaseConfigured()?"firebase":null,
       return payload.updatedAt})})},
   exportCode:syncCodeExport,importCode:syncCodeImport};
 window.SpeakUpSync=SpeakUpSync;
+function cloudErrMsg(err){var c=(err&&err.code)||"";
+  if(c==="auth/operation-not-allowed")return "Cloud sign-in is not switched on yet in Firebase (enable Email/Password + Google in Authentication).";
+  if(c==="auth/unauthorized-domain")return "This site is not an authorised domain yet in Firebase Authentication settings.";
+  if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found")return "Email or password not recognised — check it, or create a cloud account first.";
+  if(c==="auth/email-already-in-use")return "That email already has a cloud account — use Cloud sign in.";
+  if(c==="auth/weak-password")return "Password too weak — use at least 6 characters.";
+  if(c==="auth/popup-closed-by-user")return "Google sign-in was closed before finishing.";
+  if(c==="permission-denied")return "Firestore rules are not set up yet (own-doc rules in firebase-config.js).";
+  return (err&&err.message)||String(err)}
 /* Boot: migrate legacy data into Guest, then restore the last profile. */
 migrateLegacyGuest();
 (function bootAccount(){
@@ -5224,6 +5234,7 @@ function advanceDiagnostic(){
 
 function settings(){
   var h='<h1>Settings 设置</h1><p class="sub">Chinese help is off by default — turn on what you want. Saved for '+esc(state.accountName)+' on this device.</p>'
+   +'<div class="card" data-no-i18n><h2 class="sec" style="margin-top:0">🌐 Interface language 界面语言</h2>'+'<p class="note">Choose the language for buttons and labels. Passages and practice stay in English. 选择按钮和标签的语言，文章和练习仍是英文。</p>'+'<div class="row"><button class="btn" data-uilang="en" type="button" onclick="setUiLang(\'en\')">English</button><button class="btn ghost" data-uilang="zh" type="button" onclick="setUiLang(\'zh\')">中文</button><button class="btn ghost" data-uilang="both" type="button" onclick="setUiLang(\'both\')">English / 中文 · Bilingual</button></div></div>'
    +noriCustomHtml()
    +'<div class="card"><h2 class="sec" style="margin-top:0">🎚️ Scoring calibration</h2>'
    +'<p class="note">Same phoneme model either way. <strong>B (calibrated)</strong> is stricter when a sound clearly becomes another sound (think → sink) and fairer to quiet function words. <strong>A (classic)</strong> is the original scoring. Every report shows A, B and C from the same recording; C is a newer candidate (smoother confusable-sound handling, completeness-aware overall) — try it and compare.</p>'
@@ -5236,7 +5247,7 @@ function settings(){
    +'<p class="note">Custom passages have no pre-made Chinese captions yet; word translations still work for known words.</p></div>'
    +'<div class="card"><h2 class="sec" style="margin-top:0">☁️ Cloud sync</h2>'
    +(firebaseConfigured()
-     ?'<p class="note">Firebase is configured. Sign in with email or Google, then Push to save this profile to the cloud, Pull on another device.</p>'
+     ?'<p class="note">Cloud login is wired (Firebase project-sonoro). Sign in with email or Google, then Push to save this profile to the cloud, Pull on another device. If sign-in says it is not switched on yet, enable Email/Password + Google in Firebase Authentication first.</p>'
        +'<label class="fl">Email</label><input class="txt" id="cloud-email" type="email" autocomplete="email">'
        +'<label class="fl">Password</label><input class="txt" id="cloud-pass" type="password" autocomplete="current-password">'
        +'<div class="row" style="margin-top:10px"><button class="btn" id="cloud-signin" type="button">Cloud sign in</button>'
@@ -5273,7 +5284,7 @@ function settings(){
       }).catch(function(err){cmsg(err.message||String(err))})};
   function cloudBtn(id,fn){var b=document.getElementById(id);if(b)b.onclick=function(){
     b.disabled=true;fn().then(function(r){cmsg("Done. "+(r||""));render()})
-      .catch(function(err){cmsg(err.message||String(err))})
+      .catch(function(err){cmsg(cloudErrMsg(err))})
       .then(function(){b.disabled=false})}}
   cloudBtn("cloud-signin",function(){return SpeakUpSync.signIn(
     document.getElementById("cloud-email").value,document.getElementById("cloud-pass").value)
@@ -5502,7 +5513,7 @@ function sceneArt(s){
    instant slice, through the single-voice AudioEngine (killAudio stops
    the buffer source; buttons lock until end). Individual scene-*.m4a
    files are no longer referenced / need not be uploaded. */
-var SCENE_SPRITE_FILES=["assets/audio/scenes-sprite-0.m4a"];
+var SCENE_SPRITE_FILES=["assets/audio/scenes-sprite-0.m4a?v=2"];
 var SCENE_SPRITE_MAP={"airport-0-a": [0, 0.0, 1.875], "airport-0-b": [0, 2.225, 4.925], "airport-0-npc": [0, 5.275, 8.675], "airport-1-a": [0, 9.025, 11.275], "airport-1-b": [0, 11.625, 13.975], "airport-1-npc": [0, 14.325, 16.925], "airport-2-a": [0, 17.275, 19.9], "airport-2-b": [0, 20.25, 23.325], "airport-2-npc": [0, 23.675, 26.925], "cafe-0-a": [0, 27.275, 29.675], "cafe-0-b": [0, 30.025, 32.375], "cafe-0-npc": [0, 32.725, 35.7], "cafe-1-a": [0, 36.05, 38.575], "cafe-1-b": [0, 38.925, 41.5], "cafe-1-npc": [0, 41.85, 45.1], "cafe-2-a": [0, 45.45, 48.25], "cafe-2-b": [0, 48.6, 51.525], "cafe-2-npc": [0, 51.875, 55.0], "interview-0-a": [0, 55.35, 60.05], "interview-0-b": [0, 60.4, 64.8], "interview-0-npc": [0, 65.15, 68.775], "interview-1-a": [0, 69.125, 72.975], "interview-1-b": [0, 73.325, 76.925], "interview-1-npc": [0, 77.275, 80.25], "interview-2-a": [0, 80.6, 83.5], "interview-2-b": [0, 83.85, 86.725], "interview-2-npc": [0, 87.075, 89.575], "school-0-a": [0, 89.925, 92.65], "school-0-b": [0, 93.0, 96.375], "school-0-npc": [0, 96.725, 100.35], "school-1-a": [0, 100.7, 103.075], "school-1-b": [0, 103.425, 106.85], "school-1-npc": [0, 107.2, 110.375], "school-2-a": [0, 110.725, 112.75], "school-2-b": [0, 113.1, 115.75], "school-2-npc": [0, 116.1, 119.05], "shop-0-a": [0, 119.4, 123.05], "shop-0-b": [0, 123.4, 125.875], "shop-0-npc": [0, 126.225, 128.95], "shop-1-a": [0, 129.3, 132.05], "shop-1-b": [0, 132.4, 134.675], "shop-1-npc": [0, 135.025, 138.425], "shop-2-a": [0, 138.775, 141.475], "shop-2-b": [0, 141.825, 144.625], "shop-2-npc": [0, 144.975, 148.4], "directions-0-a": [0, 213.175, 216.025], "directions-0-b": [0, 216.375, 219.075], "directions-0-npc": [0, 209.95, 212.825], "directions-1-a": [0, 223.15, 225.775], "directions-1-b": [0, 226.125, 229.175], "directions-1-npc": [0, 219.425, 222.8], "directions-2-a": [0, 232.825, 235.5], "directions-2-b": [0, 235.85, 238.175], "directions-2-npc": [0, 229.525, 232.475], "doctor-0-a": [0, 184.175, 187.725], "doctor-0-b": [0, 188.075, 190.45], "doctor-0-npc": [0, 180.725, 183.825], "doctor-1-a": [0, 193.8, 197.275], "doctor-1-b": [0, 197.625, 200.075], "doctor-1-npc": [0, 190.8, 193.45], "doctor-2-a": [0, 203.825, 206.725], "doctor-2-b": [0, 207.075, 209.6], "doctor-2-npc": [0, 200.425, 203.475], "hotel-0-a": [0, 152.55, 155.45], "hotel-0-b": [0, 155.8, 158.65], "hotel-0-npc": [0, 149.1, 152.2], "hotel-1-a": [0, 162.975, 166.675], "hotel-1-b": [0, 167.025, 170.0], "hotel-1-npc": [0, 159.0, 162.625], "hotel-2-a": [0, 174.575, 177.225], "hotel-2-b": [0, 177.575, 180.375], "hotel-2-npc": [0, 170.35, 174.225], "interview2-0-a": [0, 269.875, 275.05], "interview2-0-b": [0, 275.4, 278.9], "interview2-0-npc": [0, 266.375, 269.525], "interview2-1-a": [0, 282.75, 286.375], "interview2-1-b": [0, 286.725, 290.85], "interview2-1-npc": [0, 279.25, 282.4], "interview2-2-a": [0, 294.175, 299.025], "interview2-2-b": [0, 299.375, 303.225], "interview2-2-npc": [0, 291.2, 293.825], "meeting-0-a": [0, 337.6, 342.3], "meeting-0-b": [0, 342.65, 346.3], "meeting-0-npc": [0, 332.95, 337.25], "meeting-1-a": [0, 350.375, 354.025], "meeting-1-b": [0, 354.375, 357.625], "meeting-1-npc": [0, 346.65, 350.025], "meeting-2-a": [0, 361.375, 365.525], "meeting-2-b": [0, 365.875, 369.525], "meeting-2-npc": [0, 357.975, 361.025], "negotiation-0-a": [0, 375.05, 379.7], "negotiation-0-b": [0, 380.05, 383.175], "negotiation-0-npc": [0, 369.875, 374.7], "negotiation-1-a": [0, 387.775, 392.3], "negotiation-1-b": [0, 392.65, 397.1], "negotiation-1-npc": [0, 383.525, 387.425], "negotiation-2-a": [0, 401.4, 405.15], "negotiation-2-b": [0, 405.5, 409.175], "negotiation-2-npc": [0, 397.45, 401.05], "presentation-0-a": [0, 413.25, 417.6], "presentation-0-b": [0, 417.95, 421.75], "presentation-0-npc": [0, 409.525, 412.9], "presentation-1-a": [0, 425.9, 430.55], "presentation-1-b": [0, 430.9, 435.325], "presentation-1-npc": [0, 422.1, 425.55], "presentation-2-a": [0, 439.3, 443.675], "presentation-2-b": [0, 444.025, 447.875], "presentation-2-npc": [0, 435.675, 438.95], "restaurant-0-a": [0, 241.875, 244.8], "restaurant-0-b": [0, 245.15, 247.6], "restaurant-0-npc": [0, 238.525, 241.525], "restaurant-1-a": [0, 251.65, 254.175], "restaurant-1-b": [0, 254.525, 256.475], "restaurant-1-npc": [0, 247.95, 251.3], "restaurant-2-a": [0, 260.25, 263.325], "restaurant-2-b": [0, 263.675, 266.025], "restaurant-2-npc": [0, 256.825, 259.9], "shopping2-0-a": [0, 307.1, 310.55], "shopping2-0-b": [0, 310.9, 313.75], "shopping2-0-npc": [0, 303.575, 306.75], "shopping2-1-a": [0, 317.0, 319.475], "shopping2-1-b": [0, 319.825, 322.8], "shopping2-1-npc": [0, 314.1, 316.65], "shopping2-2-a": [0, 326.625, 329.475], "shopping2-2-b": [0, 329.825, 332.6], "shopping2-2-npc": [0, 323.15, 326.275]};
 var sceneBuffers={},scenePromises={};
 function loadSceneBuffer(idx){
@@ -6861,5 +6872,967 @@ if(window.MutationObserver)new MutationObserver(add).observe(document.documentEl
 add();
 })();
 </script>
+
+<!-- sonoro-en-uilang-v1 -->
+<script>
+/* sonoro-en-uilang-v1: UI language for Sonoro EN.
+   prefs.uiLang = "en" (default, unchanged) | "zh" | "both".
+   Saved per account in state.prefs (export/sync/cloud included). */
+(function(){
+"use strict";
+var MODES=["en","zh","both"];
+function readMode(){
+  try{
+    if(window.state&&state.prefs&&MODES.indexOf(state.prefs.uiLang)>=0)
+      return state.prefs.uiLang;
+    var session=JSON.parse(localStorage.getItem("speakup.session.v1")||"null");
+    var id=(session&&session.accountId)||"guest";
+    var data=JSON.parse(localStorage.getItem(
+      "speakup.account."+id+".data.v1")||"null");
+    var m=data&&data.prefs&&data.prefs.uiLang;
+    return MODES.indexOf(m)>=0?m:"en";
+  }catch(e){return "en"}
+}
+var mode=readMode();
+
+/* ---- dictionary: exact UI strings (English -> 中文) ---- */
+var D={
+"Passages":"文章","Scenes":"场景","Practice":"练习","Words":"单词",
+"Progress":"进度","Settings":"设置","Talk":"对话","All":"全部",
+"All levels":"全部等级","Length":"长度","Sort":"排序","Title":"标题",
+"Text":"文本","Topic":"主题","Level":"等级","Minutes":"分钟",
+"Username":"用户名","Password":"密码","Email":"邮箱","PIN":"PIN 密码",
+"Log out":"退出登录","Log in":"登录","Create profile":"创建账号",
+"Create & log in":"创建并登录","Repeat PIN":"再次输入 PIN",
+"PIN (4–8 digits)":"PIN（4–8 位数字）","Log out to Guest":"退出到访客模式",
+"Device-local profile":"本机账号","Export / import profile":"导出 / 导入账号",
+"PIN for imported profile":"导入账号的 PIN","⬆ Import profile JSON":"⬆ 导入账号 JSON",
+"🎤 Your Nori avatar":"🎤 你的 Nori 头像","🎲 Surprise me":"🎲 随机一个",
+"Sonoro EN":"Sonoro EN","EN":"EN",
+"Read a passage aloud. Get word-by-word feedback — including words people understand but that are not quite accurate yet.":
+ "大声朗读一篇文章，得到逐词反馈——包括那些别人能听懂、但还不够准确的词。",
+"Hi, I’m Nori! Pick a passage and let’s make some sounds together. 🎵":
+ "你好，我是 Nori！选一篇文章，我们一起练发音吧。🎵",
+"🎯 Diagnostic test":"🎯 水平测试","How it works":"怎么用",
+"passages":"篇文章","readings done":"次朗读","average score":"平均分",
+"📰 News passages":"📰 新闻文章",
+"Real neutral articles from the daily news research, with source and date. New ones are added as they are collected.":
+ "来自每日新闻研究的真实中立报道，附来源和日期，收集到新的就会加入。",
+"✍️ Custom passage":"✍️ 自定义文章","Source URL (optional)":"来源链接（可选）",
+"Save & practise":"保存并练习","My custom passages":"我的自定义文章",
+"🗑 Delete":"🗑 删除","Recommended passages":"推荐文章",
+"Passage library":"文章库","Search passages…":"搜索文章…",
+"No passages match. Try clearing the search or filters.":
+ "没有符合的文章，试试清除搜索或筛选。",
+"✓ read":"✓ 已读","Whole passage":"整篇文章","Section by section":"分段朗读",
+"← All passages":"← 全部文章","🗑 Delete this custom passage":"🗑 删除这篇自定义文章",
+"Read original ↗":"阅读原文 ↗",
+"Tap any word to hear it and see how it should sound.":
+ "点任意单词，听发音并看正确读法。",
+"Step 1 · Hear it":"第 1 步 · 先听","▶ Hear the passage":"▶ 听这篇文章",
+"More listening options":"更多听力选项","Slow":"慢速","Normal":"正常速度",
+"■ Stop":"■ 停止","Speed":"速度","← Sentence":"← 上一句",
+"↻ Repeat sentence":"↻ 重复这句","Sentence →":"下一句 →","Loop sentence":"循环这句",
+"Speed, sentence repeat and loop. Double-tap a sentence in the passage to hear just it.":
+ "可调速度、重复和循环句子。双击文章中的句子可只听那一句。",
+"Step 2 · Say it":"第 2 步 · 你来说","More: record section by section":"更多：分段录音",
+"▶ Hear it":"▶ 听一听","🐢 Hear it slowly":"🐢 慢速听","✓ In Words":"✓ 已在单词本",
+"＋ Add to Words":"＋ 加入单词本","Read this aloud":"大声读出来",
+"● Record":"● 录音","■ Stop recording":"■ 停止录音","Upload audio":"上传音频",
+"Prepare phoneme model":"准备发音模型","Listening…":"正在听…","Heard so far":"已听到",
+"Scoring…":"评分中…","Waiting for the microphone…":"等待麦克风…",
+"More recording options":"更多录音选项",
+"↗ Recorder in its own tab (fallback)":"↗ 在新标签页录音（备用）",
+"Tap to open the recorder tab":"点这里打开录音标签页",
+"🎙 Device recorder / upload audio":"🎙 本机录音 / 上传音频",
+"↗ Own-tab recorder":"↗ 新标签页录音",
+"Prepare phoneme model (first score)":"准备发音模型（首次评分）",
+"Playback goes through the same single audio player as the sample, so voices never overlap.":
+ "回放和范读共用同一个播放器，声音不会重叠。",
+"▶ B · My recording":"▶ B · 我的录音","A · Sample":"A · 范读","A then B":"先 A 后 B",
+"Top waveform: you. Bottom: sample. Compare where the strong beats and pauses fall.":
+ "上面的波形是你，下面的波形是范读。对比重音和停顿的位置。",
+"Discard":"放弃","Microphone":"麦克风","Microphone check":"麦克风检查",
+"🎙 Test microphone":"🎙 测试麦克风","System default microphone":"系统默认麦克风",
+"Mic not working? Recovery steps":"麦克风不能用？恢复步骤",
+"Echo cancellation":"消除回声","Noise suppression":"降噪","Auto volume":"自动音量",
+"Permission:":"权限：","🧪 Trial mode":"🧪 试用模式",
+"ON — this run will not be saved (no history, garden or progress)":
+ "已开启——这次不保存（不计入历史、花园和进度）",
+"🗑 Don't count this run":"🗑 这次不算",
+"Misclick or just trying? Removes it from history, garden and progress.":
+ "误点了或只是试试？会从历史、花园和进度中移除。",
+"🗑 Removed — this run no longer counts in history, garden or progress.":
+ "🗑 已移除——这次不再计入历史、花园和进度。",
+"🧪 Trial run — not saved to history, garden or progress.":
+ "🧪 试用——未保存到历史、花园或进度。",
+"Pronunciation report":"发音报告","Phoneme report":"发音报告",
+"OVERALL":"总分","ACCURACY":"准确度","FLUENCY":"流利度","COMPLETENESS":"完整度",
+"Scoring calibration":"评分校准","Accurate":"准确",
+"Understandable, not accurate":"能听懂，但不够准确","Needs work":"需要练习",
+"Tap any word to see each sound and what to change.":
+ "点任意单词，查看每个音和需要改的地方。",
+"Tap any word to see each sound.":"点任意单词，查看每个音。",
+"Sounds to practise":"需要练习的音","Sounds heard (phoneme transcript)":"听到的音（音素记录）",
+"What was heard":"听到的内容","Read it again":"再读一次","Another passage":"换一篇文章",
+"Accurate — nicely said.":"读得很准，很好。",
+"What was heard does not match the passage.":"听到的内容和文章不一致。",
+"▶ B · My word":"▶ B · 我的发音","▶ A · Sample word":"▶ A · 范读单词",
+"🐢 Sample slowly":"🐢 范读慢速","🐢 My word slowly":"🐢 我的发音慢速",
+"Weakest-sounds practice queue":"最弱发音练习队列","vs":"对比",
+"Undo done":"取消完成","Mark practised today":"标记今天已练",
+"✨ Build my practice":"✨ 生成我的练习",
+"What do you need? (English or 中文)":"你需要什么？（英文或中文都可以）",
+"Weak sounds to include":"要包含的弱音","✨ Generate my practice":"✨ 生成练习",
+"My generated practices":"我生成的练习","Scene dialogue":"场景对话",
+"🎯 Start drills":"🎯 开始发音练习","📖 Read passage":"📖 读文章",
+"🎭 Open scene":"🎭 打开场景","🗑 Delete plan":"🗑 删除计划",
+"One word at a time: hear it, say it, instant phoneme feedback, next.":
+ "一次一个词：先听、再说、立刻得到发音反馈，然后下一个。",
+"Weakest sounds so far:":"目前最弱的音：","Sound drills":"发音练习",
+"Weakest word:":"最弱的词：","↻ Do it again":"↻ 再来一次",
+"▶ Hear word":"▶ 听这个词","🐢 Slowly":"🐢 慢速听",
+"🧪 Trial run — not counted.":"🧪 试用——不计入。","🗑 Removed — not counted.":"🗑 已移除——不计入。",
+"↻ Try again":"↻ 再试一次","Word quiz":"单词小测",
+"Save a few more words with meanings to unlock the quiz.":
+ "再保存几个带意思的单词，就能解锁小测。",
+"See a meaning, choose the right word. Uses saved words.":
+ "看意思，选正确的词。用的是你保存的单词。",
+"Start quiz":"开始小测","Which word means:":"哪个词的意思是：",
+"You scored":"你的得分","Play again":"再玩一次",
+"Only words you add yourself — nothing is added automatically. Tap ▶ to hear each one, then repeat it aloud.":
+ "只有你自己加入的词——不会自动添加。点 ▶ 听发音，然后大声跟读。",
+"Add a word":"添加单词","Word":"单词","Meaning (optional)":"意思（可选）",
+"No words match the search.":"没有符合搜索的单词。","Search words…":"搜索单词…",
+"📊 Progress":"📊 进度","practices":"次练习","average":"平均","best":"最高",
+"passages read":"已读文章","🎯 Your level":"🎯 你的水平","Test details":"测试详情",
+"No diagnostic yet. A 2-minute test estimates your CEFR level and weakest sounds.":
+ "还没有做水平测试。2 分钟测试可估算你的 CEFR 水平和最弱发音。",
+"🔊 Focus next":"🔊 接下来重点练","Open practice drills":"打开练习",
+"No weak sounds spotted yet — read a passage and Nori will find what to work on.":
+ "还没发现弱音——读一篇文章，Nori 会找出需要练的地方。",
+"No readings yet. Your scores and history will grow here.":
+ "还没有朗读记录。你的分数和历史会在这里慢慢长出来。",
+"Choose a passage":"选一篇文章","Trend:":"趋势：","📈 Recent scores":"📈 最近分数",
+"🕘 History":"🕘 历史记录",
+"Tap ✕ to remove a misclick or trial run — garden and progress stop counting it.":
+ "点 ✕ 可移除误点或试用记录——花园和进度就不再计算它。",
+"Sound Garden":"声音花园","How it grows:":"它怎么长大：",
+"practices ·":"次练习 ·","growing days ·":"个成长日 ·",
+"🌱 First sprout":"🌱 第一棵芽","🌼 Daisies":"🌼 雏菊","🌻 Sunflowers":"🌻 向日葵",
+"🌷 Tulips":"🌷 郁金香","🪻 Lavender":"🪻 薰衣草","🌳 The big tree":"🌳 大树",
+"← Passages":"← 文章","Diagnostic test":"水平测试",
+"You’ve got this! Read naturally — I’m listening for your sounds, not perfection. 💪":
+ "你可以的！自然地读——我听的是你的发音，不是追求完美。💪",
+"Great effort! Here’s where your sounds are shining. 🌟":
+ "很努力！来看看你的发音哪里最出色。🌟",
+"Weakest sounds":"最弱发音","🧪 Trial diagnostic — not saved to progress.":
+ "🧪 试用测试——未保存到进度。",
+"Retake diagnostic":"重新测试","See progress":"查看进度",
+"🗑 Don't count this diagnostic":"🗑 这次测试不算","Start diagnostic":"开始测试",
+"skipped":"已跳过","Done — next step":"完成——下一步","Skip vocabulary":"跳过词汇",
+"▶ Hear it first":"▶ 先听一听","Record your reading":"录下你的朗读",
+"Skip this step":"跳过这一步","Settings 设置":"设置",
+"🎚️ Scoring calibration":"🎚️ 评分校准","B · Calibrated":"B · 校准版",
+"C · Candidate":"C · 候选版","A · Classic":"A · 经典版",
+"Chinese 中文帮助":"中文帮助",
+"Chinese captions under passage":"文章下显示中文翻译",
+"Chinese translation when tapping a word":"点单词时显示中文意思",
+"Custom passages have no pre-made Chinese captions yet; word translations still work for known words.":
+ "自定义文章还没有现成的中文翻译；已知单词的中文意思仍然可用。",
+"☁️ Cloud sync":"☁️ 云同步","Cloud sign in":"云登录",
+"Create cloud account":"创建云账号","Google sign in":"用 Google 登录",
+"⬆ Push to cloud":"⬆ 上传到云端","⬇ Pull from cloud":"⬇ 从云端下载",
+"Cloud sign out":"退出云账号","Not set up yet.":"尚未设置。",
+"Sync code (works today, no account)":"同步码（现在就能用，无需账号）",
+"Copy this code to another device and import it there with a PIN. Keep it private — it contains your progress.":
+ "把这个同步码复制到另一台设备，用 PIN 导入。请保密——里面有你的进度。",
+"Copy sync code":"复制同步码","Import sync code":"导入同步码",
+"PIN for imported profile (4–8 digits)":"导入账号的 PIN（4–8 位数字）",
+"Words are manual-only. Reports, drills and the diagnostic never add words automatically — tap “Add to Words” yourself.":
+ "单词只能手动添加。报告、练习和测试都不会自动加词——请自己点“加入单词本”。",
+"Paste sync code":"粘贴同步码","My passage":"我的文章",
+"Paste the passage text here…":"把文章粘贴到这里…",
+"e.g. thorough":"例如 thorough","Search passages":"搜索文章",
+"Search words":"搜索单词","Sample speed":"范读速度",
+"Sample reading speed":"范读速度","Microphone level":"麦克风音量",
+"Microphone processing":"麦克风处理","Recording mode":"录音模式",
+"Play your recording":"播放你的录音","Remove this run from history":"从历史中移除这次记录",
+"Drag to look around the scene":"拖动查看场景","Nori the Sound Blob":"Nori 声音团子",
+"Scenes 🎬":"场景 🎬","← All scenes":"← 全部场景","🥽 Enter VR":"🥽 进入 VR",
+"Your line — choose, then say it":"你的台词——先选一句，再说出来",
+"▶ Hear my line":"▶ 听我的台词","Line score:":"这句得分：",
+"— say it again to improve, or continue.":"——再说一次提高分数，或继续。",
+"Finish scene ✓":"完成场景 ✓","Next turn →":"下一轮 →",
+"Listen":"听一听","Choose your line":"选一句","Say it aloud":"大声说",
+"💬 Small talk with Nori":"💬 和 Nori 自由聊天",
+"Small talk with Nori":"和 Nori 自由聊天","Start speaking":"开始说话",
+"Done — your turn, Nori":"说完了——轮到你，Nori","End & get report":"结束并看报告",
+"Trial mode":"试用模式",
+"on = this chat is not saved to Progress or the garden":
+ "开启 = 这次聊天不保存到进度或花园",
+"…or type what you want to say":"…或打字说你想说的话","Send":"发送",
+"🆘 Help me say it":"🆘 帮我怎么说","Help me say it":"帮我怎么说",
+"Stuck? Describe what you want to say in simple English or Chinese （中文）, and Nori will phrase it for you to repeat.":
+ "卡住了？用简单英文或中文描述你想说的话，Nori 会帮你组织成句子跟读。",
+"Phrase it":"帮我组织","Talk again":"再聊一次",
+"🗑 Don't count this chat":"🗑 这次聊天不算","Don't count this chat":"这次聊天不算",
+"🔊 Nori voice on":"🔊 Nori 语音开","🔇 Nori voice off":"🔇 Nori 语音关",
+"Conversation report":"对话报告","practice score":"练习分",
+"Say it even better":"这样说更好","Simpler: ":"更简单：",
+"▶ Hear it":"▶ 听一听","🎤 Now I say it":"🎤 现在我来说",
+"Send as typed":"按打字发送","turns":"轮","words":"个词",
+"words per turn":"每轮词数","different words":"不同单词",
+"questions you asked":"你问的问题","Big words you used: ":"你用到的难词：",
+"No common mistakes spotted — nice!":"没发现常见错误——很好！",
+"Saved to your Progress ✓ (it also waters your garden).":
+ "已保存到进度 ✓（也会给花园浇水）。",
+"Trial chat — not saved to Progress or the garden.":"试用聊天——未保存到进度或花园。",
+"Removed — this chat no longer counts in Progress or the garden.":
+ "已移除——这次聊天不再计入进度或花园。",
+"Score = turn length + turns + vocabulary variety. A practice score, not an exam mark.":
+ "分数 = 每轮长度 + 轮数 + 词汇丰富度。这是练习分，不是考试成绩。",
+"Article":"文章类","Science":"科学","History":"历史","Daily life":"日常生活",
+"Story":"故事","Sport":"运动","Nature":"自然","Technology":"科技",
+"News":"新闻","Custom":"自定义","Generated":"已生成","Your own":"你自己的",
+"Guest":"访客","New":"新","done today ✓":"今天已完成 ✓"
+};
+/* ---- patterns for dynamic strings ---- */
+var KINDS={passage:"文章",scene:"场景",drill:"练习",section:"分段",
+ talk:"对话",diagnostic:"测试",grammar:"语法"};
+var P=[
+ [/^🔥 (\d+)-day streak( · best (\d+))?( · done today ✓| · practice today to keep it)?$/,
+  function(m){return "🔥 连续 "+m[1]+" 天"+(m[3]?" · 最高 "+m[3]:"")+
+    (m[4]===" · done today ✓"?" · 今天已完成 ✓":
+     m[4]?" · 今天练习就能保持":"")}],
+ [/^(\d+) words · ~(\d+) min$/,"$1 个词 · 约 $2 分钟"],
+ [/^(\d+) words$/,"$1 个词"],
+ [/^Section (\d+)( · (\d+))?$/,function(m){
+   return "第 "+m[1]+" 段"+(m[3]?" · "+m[3]:"")}],
+ [/^Section (\d+) of (\d+)$/,"第 $1 段，共 $2 段"],
+ [/^Sentence (\d+) of (\d+)$/,"第 $1 句，共 $2 句"],
+ [/^Step (\d+) of (\d+) · (.+)$/,function(m){
+   var s={"Vocabulary 词汇":"词汇","Sounds":"发音"}[m[3]]||m[3];
+   return "第 "+m[1]+" 步，共 "+m[2]+" 步 · "+s}],
+ [/^(\d+) passages? shown$/,"显示 $1 篇文章"],
+ [/^Show all (\d+) practices$/,"显示全部 $1 次练习"],
+ [/^(\d+) words?$/,"$1 个单词"],
+ [/^Question (\d+) of (\d+) · score (\d+)$/,"第 $1 题，共 $2 题 · 得分 $3"],
+ [/^Need: (.+)$/,"需求：$1"],
+ [/^📖 Passage: (.+)$/,"📖 文章：$1"],
+ [/^🎭 Scene: (.+)$/,"🎭 场景：$1"],
+ [/^🎯 Drills: (.+)$/,"🎯 练习：$1"],
+ [/^(\d+)\/(\d+) steps$/,"$1/$2 步"],
+ [/^\(~(\d+) min\)$/,"（约 $1 分钟）"],
+ [/^(\d+) min$/,"$1 分钟"],
+ [/^Drill finished — average (\d+)\/100\.$/,"练习完成——平均 $1/100。"],
+ [/^Practise “(.+)”$/,"练习 “$1”"],
+ [/^▶ Hear “(.+)”$/,"▶ 听 “$1”"],
+ [/^Record drill: (.+)$/,"录音练习：$1"],
+ [/^(\d+) of (\d+) tries were weak$/,"$2 次尝试中有 $1 次偏弱"],
+ [/^Saved for (.+) on this device\.$/,"已为 $1 保存在这台设备上。"],
+ [/^Chinese help is off by default — turn on what you want\. Saved for (.+) on this device\.$/,
+  "中文帮助默认关闭——按需要开启。已为 $1 保存在这台设备上。"],
+ [/^Deleted “(.+)”\.$/,"已删除“$1”。"],
+ [/^Removed that run — history, garden and progress no longer include it\.$/,
+  "已移除这次记录——历史、花园和进度不再包含它。"],
+ [/^(passage|scene|drill|section|talk|diagnostic|grammar) · (.*)$/,
+  function(m){return KINDS[m[1]]+" · "+m[2]}],
+ [/^Hear (.+)$/,"听 $1"],
+ [/^Remove (.+)$/,"移除 $1"],
+ [/^Hi, (.+)! 👋$/,"你好，$1！👋"],
+ [/^Your level: (.+)$/,"你的水平：$1"],
+ [/^Level: (.+)$/,"等级：$1"]
+];
+function translateZh(s){
+  if(D[s])return D[s];
+  for(var i=0;i<P.length;i++){
+    var m=s.match(P[i][0]);
+    if(m)return typeof P[i][1]==="function"?P[i][1](m):s.replace(P[i][0],P[i][1]);
+  }
+  return null;
+}
+function stripEmoji(s){
+  return s.replace(/^[^A-Za-z0-9\u4e00-\u9fff]+/,"");
+}
+function renderString(en){
+  var zh=translateZh(en);
+  if(zh==null||zh===en)return null;
+  if(mode==="en")return null;
+  if(mode==="zh")return zh;
+  /* both: short labels dual, sentences English + （中文） */
+  var t=en.trim();
+  if(t.length<=48&&!/[.!?]$/.test(t)){
+    var z=stripEmoji(zh),e=stripEmoji(en);
+    if(z===e)return null;
+    return en.replace(e,e.replace(/:\s*$/,"")+" / "+z);
+  }
+  if(/[.!?…]$/.test(t))return en+"（"+zh+"）";
+  return null;
+}
+
+/* ---- DOM application, originals remembered ---- */
+var SKIP=".passage,.pcard,.words,.zhcap,.zhtitle,.garden-scene,.transcript,"+
+ "#talk-log,.choice,.hud,.vr-hud,.phonemes,script,style,textarea,[data-no-i18n]";
+var textOrig=new Map(),textApplied=new Map(),
+    attrOrig=new Map(),attrApplied=new Map(),applying=false;
+function skipped(node){
+  var el=node.nodeType===1?node:node.parentElement;
+  return !el||!!el.closest(SKIP);
+}
+function applyText(node){
+  if(skipped(node))return;
+  if(textOrig.has(node)&&node.nodeValue!==textApplied.get(node))
+    textOrig.set(node,node.nodeValue);
+  var orig=textOrig.has(node)?textOrig.get(node):node.nodeValue;
+  if(!orig||!orig.trim())return;
+  var lead=orig.match(/^\s*/)[0],trail=orig.match(/\s*$/)[0],core=orig.trim();
+  var out=mode==="en"?orig:null;
+  if(mode!=="en"){
+    var r=renderString(core);
+    out=r==null?orig:lead+r+trail;
+  }
+  if(node.nodeValue!==out){
+    if(!textOrig.has(node))textOrig.set(node,orig);
+    node.nodeValue=out;textApplied.set(node,out);
+  }
+}
+function applyAttrs(el){
+  if(skipped(el))return;
+  ["placeholder","aria-label","title"].forEach(function(a){
+    if(!el.hasAttribute||!el.hasAttribute(a))return;
+    var saved=attrOrig.get(el)||{},applied=attrApplied.get(el)||{};
+    if(a in saved&&el.getAttribute(a)!==applied[a])saved[a]=el.getAttribute(a);
+    var orig=a in saved?saved[a]:el.getAttribute(a);
+    var out=mode==="en"?orig:(renderString(orig.trim())||orig);
+    if(el.getAttribute(a)!==out){
+      saved[a]=orig;attrOrig.set(el,saved);el.setAttribute(a,out);
+      applied[a]=out;attrApplied.set(el,applied);
+    }
+  });
+}
+function apply(){
+  if(applying||typeof document==="undefined")return;
+  var live=readMode();
+  if(live!==mode)mode=live;
+  applying=true;
+  try{
+    document.documentElement.lang=mode==="zh"?"zh-CN":"en";
+    document.title=mode==="zh"?"Sonoro EN — 英语发音练习":
+      mode==="both"?"Sonoro EN — English pronunciation / 英语发音练习":
+      "Sonoro EN — English pronunciation practice";
+    [document.getElementById("app"),document.getElementById("tabs"),
+     document.getElementById("ttsbar")]
+    .forEach(function(root){
+      if(!root)return;
+      var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      var nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+      nodes.forEach(applyText);
+      root.querySelectorAll("[placeholder],[aria-label],[title]")
+        .forEach(applyAttrs);
+      applyAttrs(root);
+    });
+    textOrig.forEach(function(v,k){
+      if(!k.isConnected){textOrig.delete(k);textApplied.delete(k)}});
+    attrOrig.forEach(function(v,k){
+      if(!k.isConnected){attrOrig.delete(k);attrApplied.delete(k)}});
+    syncControls();
+  }finally{applying=false}
+}
+function syncControls(){
+  if(typeof document==="undefined")return;
+  document.querySelectorAll("[data-uilang]").forEach(function(b){
+    var on=b.getAttribute("data-uilang")===mode;
+    b.className="btn"+(on?"":" ghost");
+    b.setAttribute("aria-pressed",on?"true":"false");
+  });
+  var sel=document.getElementById("uilang-select");
+  if(sel&&sel.value!==mode)sel.value=mode;
+}
+function ensureHeaderControl(){
+  if(typeof document==="undefined"||document.getElementById("uilangbar"))return;
+  var app=document.getElementById("app");if(!app||!app.parentNode)return;
+  var bar=document.createElement("div");
+  bar.id="uilangbar";bar.setAttribute("data-no-i18n","");
+  bar.style.cssText="max-width:880px;margin:0 auto;padding:14px 16px 0;"+
+    "font-weight:800;text-align:right";
+  bar.innerHTML='<label>🌐 <select id="uilang-select" '+
+    'aria-label="Interface language / 界面语言" '+
+    'style="width:auto;padding:7px 12px;border-radius:999px;'+
+    'font-weight:800;font-family:inherit;border:2px solid #171321;'+
+    'background:#fff;color:#171321">'+
+    '<option value="en">English</option><option value="zh">中文</option>'+
+    '<option value="both">English / 中文 · Bilingual</option></select></label>';
+  app.parentNode.insertBefore(bar,app);
+  bar.querySelector("select").addEventListener("change",function(){
+    window.setUiLang(this.value);
+  });
+}
+window.setUiLang=function(m){
+  if(MODES.indexOf(m)<0)m="en";
+  mode=m;
+  try{
+    if(window.state){
+      state.prefs=state.prefs||{};state.prefs.uiLang=m;
+      if(typeof savePrefs==="function")savePrefs();
+    }
+  }catch(e){}
+  ensureHeaderControl();apply();
+};
+window.SonoroUiLang={mode:function(){return mode},apply:apply,
+  translate:function(s){return renderString(String(s).trim())},
+  set:window.setUiLang};
+if(typeof document!=="undefined"&&document.body){
+  ensureHeaderControl();apply();
+  var queued=false;
+  new MutationObserver(function(){
+    if(applying||queued)return;queued=true;
+    requestAnimationFrame(function(){
+      queued=false;ensureHeaderControl();apply()});
+  }).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+})();
+</script>
+<!-- /sonoro-en-uilang-v1 -->
+<!-- sonoro-ai-scenes-v1 -->
+<script>
+/* sonoro-ai-scenes-v1: FREE AI scenes (EN + ES parity).
+   No fixed lines, no choices to pick: the user says anything (voice or
+   typed), the NPC answers in character and keeps the conversation inside
+   the scenario. Guardrails: unsafe / rude / personal-data / off-topic
+   turns are gently redirected back into the scene, in character; the NPC
+   never repeats profanity and never asks for personal details.
+   "Help me out" pauses the scene: type the idea in simple English or
+   Chinese, get a phrase, hear it, then say it yourself.
+   Honest label: small on-device AI NPC engine, not a cloud LLM. */
+(function(){
+"use strict";
+var ES=(typeof document!=="undefined"&&document.documentElement&&
+  (document.documentElement.lang||"").indexOf("es")===0);
+function L(en,es){return ES?es:en}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function norm(s){return String(s||"").toLowerCase().normalize("NFD")
+  .replace(/[\u0300-\u036f]/g,"")}
+function has(t,keys){var ws=norm(t).replace(/[^a-z0-9 ]/g," ").split(/\s+/);
+  return keys.split(" ").some(function(k){return k&&ws.some(function(w){
+    return w===k||(k.length>=5&&w.indexOf(k)===0)})})}
+
+/* ---------- scenario brains: goal, stages, in-character prompts ---------- */
+var CAT={
+ food:{emo:"🍽️",goal:["Order what you want, ask one question, and pay politely.",
+   "Pide lo que quieres, haz una pregunta y paga con educación."],
+  keys:"coffee tea chocolate cake sandwich water juice menu hungry drink eat food breakfast lunch dinner bill pay card cash price delicious table reservation",
+  claves:"cafe te chocolate pastel bocadillo agua zumo menu hambre beber comer comida desayuno almuerzo cena cuenta pagar tarjeta efectivo precio delicioso mesa reserva",
+  ask:[["What would you like to drink with that?","¿Qué quieres beber con eso?"],
+       ["Would you like anything else, or is that everything?","¿Quieres algo más o eso es todo?"],
+       ["Will you pay by cash or by card?","¿Pagas en efectivo o con tarjeta?"],
+       ["Is everything all right with your order?","¿Está todo bien con tu pedido?"]]},
+ school:{emo:"🎒",goal:["Explain your situation, ask for help, and agree what to do next.",
+   "Explica tu situación, pide ayuda y acuerda qué hacer después."],
+  keys:"school class teacher homework exam subject late bus question answer book lesson study learn difficult help tomorrow",
+  claves:"escuela clase profesor tarea examen asignatura tarde autobus pregunta respuesta libro leccion estudiar aprender dificil ayuda manana colegio",
+  ask:[["Can you tell me a little more about that?","¿Puedes contarme un poco más de eso?"],
+       ["Which part is the hardest for you?","¿Qué parte es la más difícil para ti?"],
+       ["What will you do before tomorrow's lesson?","¿Qué harás antes de la clase de mañana?"],
+       ["Is there anything else you want to ask me?","¿Hay algo más que quieras preguntarme?"]]},
+ shop:{emo:"🛍️",goal:["Find what you need, ask about size/colour/price, and decide.",
+   "Encuentra lo que necesitas, pregunta talla/color/precio y decide."],
+  keys:"buy looking size colour color price cheap expensive shoes shirt dress present gift wrap smaller bigger try fitting discount",
+  claves:"comprar busco talla color precio barato caro zapatos camisa vestido regalo envolver pequeno grande probar descuento tienda",
+  ask:[["What size or colour are you looking for?","¿Qué talla o color buscas?"],
+       ["Would you like to try it, or shall I show you another one?","¿Quieres probártelo o te enseño otro?"],
+       ["Is that within your budget?","¿Eso entra en tu presupuesto?"],
+       ["Shall I wrap it up for you?","¿Te lo envuelvo?"]]},
+ travel:{emo:"✈️",goal:["Check in / get your room, ask about bags, times and breakfast.",
+   "Haz el registro, pregunta por maletas, horarios y desayuno."],
+  keys:"passport flight bag suitcase luggage ticket seat window room key breakfast wifi checkout night stay booking reservation train metro station platform",
+  claves:"pasaporte vuelo maleta equipaje billete asiento ventana habitacion llave desayuno wifi noche estancia reserva tren metro estacion anden aeropuerto hotel",
+  ask:[["Are you travelling with any bags today?","¿Viajas con maletas hoy?"],
+       ["Would you like a window seat or an aisle seat?","¿Prefieres ventana o pasillo?"],
+       ["How many nights will you stay with us?","¿Cuántas noches te quedas con nosotros?"],
+       ["Do you need breakfast or a wake-up call?","¿Necesitas desayuno o que te despertemos?"]]},
+ health:{emo:"🩺",goal:["Describe how you feel, answer questions, and understand the advice.",
+   "Describe cómo te sientes, responde preguntas y entiende el consejo."],
+  keys:"pain hurt sick fever cough headache stomach throat medicine pharmacy tired dizzy ill doctor days rest water sleep",
+  claves:"dolor duele enfermo fiebre tos cabeza estomago garganta medicina farmacia cansado mareado doctor dias descanso agua dormir",
+  ask:[["When did it start, and is it getting better or worse?","¿Cuándo empezó, y va mejor o peor?"],
+       ["Have you taken any medicine for it?","¿Has tomado alguna medicina?"],
+       ["Are you sleeping and drinking enough water?","¿Duermes y bebes suficiente agua?"],
+       ["Shall I explain what to do if it does not improve?","¿Te explico qué hacer si no mejora?"]]},
+ directions:{emo:"🧭",goal:["Ask the way, check the details, and confirm you understand.",
+   "Pregunta el camino, comprueba los detalles y confirma que entiendes."],
+  keys:"where how get station museum street left right straight corner bridge bus stop near far minutes walk map lost",
+  claves:"donde como llegar estacion museo calle izquierda derecha recto esquina puente parada cerca lejos minutos caminar mapa perdido",
+  ask:[["Are you walking there, or taking the bus?","¿Vas andando o en autobús?"],
+       ["Shall I repeat the last part more slowly?","¿Repito la última parte más despacio?"],
+       ["Do you know the name of the street?","¿Sabes el nombre de la calle?"],
+       ["Would a map help you?","¿Te ayudaría un mapa?"]]},
+ work:{emo:"💼",goal:["Introduce yourself, give examples, and ask a smart question.",
+   "Preséntate, da ejemplos y haz una buena pregunta."],
+  keys:"job work experience team project skills strengths weakness learn company role interview study school example problem solved future",
+  claves:"trabajo experiencia equipo proyecto habilidades fortalezas debilidad aprender empresa puesto entrevista estudiar escuela ejemplo problema futuro",
+  ask:[["Can you give me a real example of that?","¿Puedes darme un ejemplo real de eso?"],
+       ["How do you work with other people in a team?","¿Cómo trabajas con otras personas en un equipo?"],
+       ["What would you like to learn in this role?","¿Qué te gustaría aprender en este puesto?"],
+       ["Do you have any questions for me?","¿Tienes alguna pregunta para mí?"]]},
+ business:{emo:"📊",goal:["Present your point, respond to questions, and agree next steps.",
+   "Presenta tu idea, responde preguntas y acuerda los próximos pasos."],
+  keys:"sales figures budget price cost deal offer discount contract deadline plan idea product customers market growth risk team meeting proposal percent",
+  claves:"ventas cifras presupuesto precio coste acuerdo oferta descuento contrato plazo plan idea producto clientes mercado crecimiento riesgo equipo reunion propuesta porcentaje negocios",
+  ask:[["What evidence supports that number?","¿Qué datos apoyan esa cifra?"],
+       ["What is the biggest risk, and how do we reduce it?","¿Cuál es el mayor riesgo y cómo lo reducimos?"],
+       ["What do you need from the rest of the team?","¿Qué necesitas del resto del equipo?"],
+       ["Shall we agree the next step and the deadline?","¿Acordamos el próximo paso y el plazo?"]]},
+ daily:{emo:"💬",goal:["Have a natural conversation and reach a friendly ending.",
+   "Ten una conversación natural y llega a un final amistoso."],
+  keys:"hello hi thanks thank please today tomorrow yesterday family friend school work home food weather",
+  claves:"hola gracias por favor hoy manana ayer familia amigo escuela trabajo casa comida tiempo",
+  ask:[["Tell me a little more about that.","Cuéntame un poco más de eso."],
+       ["What happened next?","¿Y qué pasó después?"],
+       ["How do you feel about it?","¿Cómo te sientes con eso?"],
+       ["What will you do next?","¿Qué harás después?"]]}
+};
+var IDCAT={cafe:"food",restaurant:"food",restaurante:"food",school:"school",
+ escuela:"school",shop:"shop",shopping2:"shop",tienda:"shop",compras:"shop",
+ airport:"travel",aeropuerto:"travel",hotel:"travel",metro:"travel",
+ doctor:"health",farmacia:"health",directions:"directions",
+ direcciones:"direcciones",interview:"work",interview2:"work",
+ entrevista:"work",meeting:"business",reunion:"business",
+ negotiation:"business",negociacion:"business",presentation:"business",
+ presentacion:"business"};
+IDCAT.direcciones="directions";
+
+/* ---------- guardrails ---------- */
+var UNSAFE="kill murder bomb weapon gun knife suicide sex sexual naked porn drugs cocaine heroin steal rob password";
+var RUDE="fuck shit bitch bastard idiot stupid damn crap pendejo mierda idiota estupido gilipollas";
+function guard(text){
+  var t=norm(text);
+  if(/hurt myself|self harm|credit card|bank account|phone number|exam answers/.test(t))return "unsafe";
+  if(has(t,UNSAFE))return "unsafe";
+  if(/hate you|shut up/.test(t))return "rude";
+  if(has(t,RUDE))return "rude";
+  if(/\b\d{7,}\b/.test(t)||/@/.test(t))return "personal";
+  return null;
+}
+
+/* ---------- NPC brain ---------- */
+function npcReply(S,text){
+  var cat=CAT[S.cat]||CAT.daily, t=String(text||"").trim();
+  S.turn++;
+  var g=guard(t);
+  if(g==="unsafe")return L(
+    "Let's keep this a safe, friendly scene. Back to us here — "+pickAsk(S,cat),
+    "Mantengamos esta escena segura y amable. Volvamos a lo nuestro: "+pickAsk(S,cat));
+  if(g==="rude")return L(
+    "Let's keep it polite — that will help you in real life too. So, "+pickAsk(S,cat),
+    "Seamos educados, eso también te ayuda en la vida real. Entonces, "+pickAsk(S,cat));
+  if(g==="personal")return L(
+    "You don't need to share private details with me. Let's stay in our scene — "+pickAsk(S,cat),
+    "No necesitas compartir datos privados conmigo. Sigamos en nuestra escena: "+pickAsk(S,cat));
+  var low=norm(t);
+  var closing=has(low,"thank thanks bye goodbye gracias adios")||/see you|that is all|eso es todo|hasta luego/.test(low);
+  var question=/\?/.test(t)||has(low,"how much how many where when what why can i could i do you is there cuanto cuanta donde cuando que porque puedo hay");
+  var onTopic=has(low,ES?cat.claves:cat.keys)||has(low,"yes no please gracias por favor si vale ok okay sure claro how much many where when what why cuanto donde cuando");
+  if(closing&&S.turn>=2){S.goalDone=true;return L(
+    "You're very welcome! You did that really well. Come back any time — goodbye!",
+    "¡De nada! Lo has hecho muy bien. Vuelve cuando quieras. ¡Hasta luego!")}
+  if(!onTopic&&S.turn>1&&t.split(/\s+/).length>3){
+    S.redirects++;
+    return L("Ha, let's not wander off — we're still here together. "+cap(pickAsk(S,cat)),
+             "Ja, no nos vayamos por las ramas: seguimos aquí juntos. "+cap(pickAsk(S,cat)))}
+  var ack=ackFor(S,t);
+  if(question&&!/^(could|can) i (have|get|order)|^puedo (pedir|tomar)/.test(low))return ack+" "+answerQ(S,t,cat);
+  return ack+" "+cap(pickAsk(S,cat));
+}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+function pickAsk(S,cat){
+  var arr=cat.ask;
+  for(var i=0;i<arr.length;i++){var q=arr[(S.turn+i)%arr.length][ES?1:0];
+    if(!S.asked[q]){S.asked[q]=1;return q}}
+  S.asked={};return pickAsk(S,cat);
+}
+function ackFor(S,t){
+  var low=norm(t);
+  if(has(low,"please por favor"))return L("Of course, thank you for asking so politely.",
+    "Claro, gracias por pedirlo tan educadamente.");
+  if(has(low,"sorry perdon disculpe"))return L("No problem at all, don't worry.",
+    "No hay problema, no te preocupes.");
+  if(has(low,"yes si claro sure okay vale"))return L("Great.","Perfecto.");
+  if(has(low,"no gracias no thank"))return L("No problem.","Sin problema.");
+  if(t.split(/\s+/).length>=10)return L("Thank you, that was a nice full answer.",
+    "Gracias, ha sido una respuesta muy completa.");
+  var a=ES?["Entendido.","Muy bien.","Claro.","Perfecto."]:
+           ["I see.","Lovely.","Of course.","Perfect."];
+  return a[S.turn%a.length];
+}
+function answerQ(S,t,cat){
+  var low=norm(t);
+  if(has(low,"how much price cost cuanto cuesta precio"))
+    return L("It depends on the size, but most people pay about ten dollars. "+cap(pickAsk(S,cat)),
+             "Depende del tamaño, pero casi todo el mundo paga unos diez euros. "+cap(pickAsk(S,cat)));
+  if(has(low,"where donde"))return L("Just over there, you can't miss it. "+cap(pickAsk(S,cat)),
+    "Justo allí, no tiene pérdida. "+cap(pickAsk(S,cat)));
+  if(has(low,"when cuando what time hora"))return L("We open at nine and close at eight. "+cap(pickAsk(S,cat)),
+    "Abrimos a las nueve y cerramos a las ocho. "+cap(pickAsk(S,cat)));
+  if(has(low,"can i could i puedo podria"))return L("Yes, of course you can. "+cap(pickAsk(S,cat)),
+    "Sí, claro que puedes. "+cap(pickAsk(S,cat)));
+  return L("Good question — yes, I think so. "+cap(pickAsk(S,cat)),
+           "Buena pregunta: sí, creo que sí. "+cap(pickAsk(S,cat)));
+}
+
+/* ---------- state / UI ---------- */
+var S=null,rec=null;
+function speak(text){
+  if(!S||!S.voice)return;
+  try{ if(!("speechSynthesis" in window))return;
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
+    var v=speechSynthesis.getVoices().find(function(x){
+      return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
+    if(v)u.voice=v;speechSynthesis.speak(u);
+  }catch(e){}}
+function stopSpeak(){try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
+function bubble(who,text){
+  return '<div style="display:flex;justify-content:'+(who==="user"?"flex-end":"flex-start")+
+   ';margin:8px 0"><div style="max-width:84%;padding:12px 16px;border:2.5px solid #171321;'+
+   'border-radius:20px;box-shadow:3px 3px 0 #171321;font-size:19px;line-height:1.45;'+
+   (who==="user"?"background:#5b2ee5;color:#fff;border-bottom-right-radius:6px":
+                 "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
+   (who==="npc"?esc(S.npc)+" · ":"")+esc(text)+"</div></div>"}
+function render(){
+  var app=document.getElementById("app");if(!app||!S)return;
+  var cat=CAT[S.cat]||CAT.daily;
+  app.innerHTML=
+   '<button type="button" class="alt" id="ai-back">← '+
+     L("All scenes","Todas las escenas")+'</button>'+
+   '<h1 style="margin:10px 0 4px">'+cat.emo+" "+esc(S.title)+
+     ' <span class="chip">🤖 AI</span></h1>'+
+   '<p class="small" style="font-size:16px">🎯 <b>'+L("Your goal:","Tu objetivo:")+
+     "</b> "+esc(cat.goal[ES?1:0])+"<br>"+
+     L("Say anything — there are no fixed lines. "+S.npc+" will answer and keep you in the scene. Pause any time; you will never be interrupted.",
+       "Di lo que quieras: no hay frases fijas. "+S.npc+" te responderá y te mantendrá en la escena. Haz pausas cuando quieras; nunca te interrumpirá.")+
+     '<br><span class="small">'+L("Small on-device AI NPC (not a cloud AI). Keep sentences simple.",
+       "NPC de IA pequeño en tu dispositivo (no es IA en la nube). Usa frases simples.")+"</span></p>"+
+   '<div id="ai-log" style="background:linear-gradient(180deg,#fff7e6,#fff);'+
+   'border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;'+
+   'padding:16px;min-height:240px;max-height:50vh;overflow:auto">'+
+   S.turns.map(function(t){return bubble(t.who,t.text)}).join("")+
+   (S.listening?bubble("user",S.interim||L("🎤 Listening… take your time, pauses are fine.",
+     "🎤 Escuchando… tómate tu tiempo, las pausas están bien.")):"")+
+   "</div>"+
+   '<div class="small" style="margin:10px 2px;font-size:15px;font-weight:700">'+esc(S.status)+"</div>"+
+   '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+   (S.listening
+     ?'<button type="button" id="ai-done" class="big" style="background:#e03131;color:#fff">■ '+
+       L("Done — your turn","Listo — tu turno")+"</button>"
+     :'<button type="button" id="ai-mic" class="big">🎤 '+
+       L("Start speaking","Empezar a hablar")+"</button>")+
+   '<button type="button" id="ai-help-open" class="alt" style="font-size:18px">🆘 '+
+     L("Help me out — pause","Ayúdame — pausa")+"</button>"+
+   '<button type="button" id="ai-voice" class="alt">'+
+     (S.voice?L("🔊 NPC voice on","🔊 Voz sí"):L("🔇 NPC voice off","🔇 Voz no"))+"</button>"+
+   '<button type="button" id="ai-end" class="alt">🏁 '+
+     L("End & report","Terminar e informe")+"</button></div>"+
+   '<div style="display:flex;gap:8px;margin-top:14px">'+
+   '<input id="ai-input" type="text" placeholder="'+
+     L("…or type what you want to say","…o escribe lo que quieres decir")+
+     '" style="flex:1;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
+   '<button type="button" id="ai-send">'+L("Send","Enviar")+"</button></div>"+
+   (S.helpOpen?helpHtml():"")+
+   (S.report?reportHtml():"");
+  wire();
+  var log=document.getElementById("ai-log");if(log)log.scrollTop=log.scrollHeight;
+}
+function helpHtml(){
+  return '<div class="card" style="margin-top:16px"><h3 style="margin-top:0">🆘 '+
+   L("Help me out — scene paused","Ayúdame — escena en pausa")+"</h3>"+
+   '<p class="small">'+L("Type what you want to say in simple English or Chinese （中文）. I'll phrase it, then you say it yourself — the scene waits for you.",
+     "Escribe lo que quieres decir en inglés simple o chino （中文）. Te lo fraseo y luego lo dices tú: la escena te espera.")+"</p>"+
+   '<div style="display:flex;gap:8px"><input id="ai-help-input" type="text" placeholder="'+
+   L("e.g. 我想买一杯咖啡 / I want a cheaper one","ej. 我想买一杯咖啡 / I want a cheaper one")+
+   '" style="flex:1;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
+   '<button type="button" id="ai-help-btn">'+L("Phrase it","Frasearlo")+"</button></div>"+
+   '<div id="ai-help-out" style="margin-top:10px"></div></div>';
+}
+function reportHtml(){
+  var r=S.report;
+  return '<div class="card" style="margin-top:16px;border:3px solid #171321">'+
+   "<h2 style=\"margin-top:0\">🏁 "+L("Scene report","Informe de la escena")+"</h2>"+
+   '<div style="font-size:44px;font-weight:900">'+r.score+
+   '<span class="small">/100 '+L("practice score","nota de práctica")+"</span></div>"+
+   "<p>"+(r.goalDone?"🎯 "+L("Goal reached — you finished the scene politely!",
+        "Objetivo cumplido: ¡terminaste la escena con educación!")
+      :"🎯 "+L("Goal not finished yet — next time, try to reach a polite ending (thank you + goodbye).",
+        "Objetivo sin terminar: la próxima vez intenta un final educado (gracias + adiós)."))+"</p>"+
+   "<p>🗣️ "+r.turns+" "+L("turns","turnos")+" · "+r.words+" "+L("words","palabras")+
+   " · "+r.unique+" "+L("different words","palabras distintas")+"</p>"+
+   (r.fixes.length?"<h3>✏️ "+L("Say it even better","Dilo aún mejor")+"</h3><ul>"+
+     r.fixes.map(function(f){return "<li>“"+esc(f.said)+"” → <b>"+esc(f.fix)+"</b></li>"}).join("")+"</ul>":"")+
+   '<p class="small">'+L("Saved to Progress ✓ — it waters your garden.",
+     "Guardado en Progreso ✓: riega tu jardín.")+"</p>"+
+   '<button type="button" id="ai-again" class="big">↻ '+L("Play again","Otra vez")+"</button></div>";
+}
+function addUser(text){
+  text=String(text||"").trim();if(!text)return;
+  S.turns.push({who:"user",text:text});
+  var reply=npcReply(S,text);
+  S.turns.push({who:"npc",text:reply});
+  S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
+                         "¡Escena completa! Termina para ver tu informe o sigue hablando.")
+                      :L("Your turn — say anything.","Tu turno: di lo que quieras.");
+  render();speak(reply);
+}
+function startListening(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){S.status=L("Speech recognition needs Chrome — type instead.",
+    "El reconocimiento de voz necesita Chrome: escribe en su lugar.");render();return}
+  stopSpeak();
+  rec=new SR();rec.lang=ES?"es-ES":"en-GB";rec.continuous=true;rec.interimResults=true;
+  S.listening=true;S.interim="";S.final="";S.startedAt=Date.now();
+  rec.onresult=function(e){
+    var interim="";
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)S.final+=e.results[i][0].transcript+" ";
+      else interim+=e.results[i][0].transcript;}
+    S.interim=(S.final+interim).trim();render();};
+  rec.onerror=function(e){if(e.error==="not-allowed"){
+    S.listening=false;S.status=L("Microphone blocked — allow it in the address bar, or type.",
+      "Micrófono bloqueado: permítelo en la barra de direcciones o escribe.");render()}};
+  rec.onend=function(){if(S&&S.listening){try{rec.start()}catch(e){}}};
+  try{rec.start()}catch(e){}
+  render();
+}
+function stopListening(send){
+  if(rec){try{rec.onend=null;rec.stop()}catch(e){}rec=null}
+  if(!S)return;
+  S.listening=false;
+  var text=(S.final||S.interim||"").trim();S.final="";S.interim="";
+  if(send&&text)addUser(text);
+  else{S.status=text?L("Paused. Tap Start speaking when ready.","En pausa. Pulsa Empezar a hablar cuando quieras.")
+                    :L("I didn't hear that — try again or type.","No lo escuché: inténtalo otra vez o escríbelo.");
+       render()}
+}
+function endScene(){
+  if(S.listening)stopListening(false);
+  var user=S.turns.filter(function(t){return t.who==="user"});
+  var all=[];user.forEach(function(t){all=all.concat(norm(t.text).split(/\s+/).filter(Boolean))});
+  var uniq={};all.forEach(function(w){uniq[w]=1});
+  var fixes=[];
+  if(window.SonoroTalk&&SonoroTalk.corrections)
+    user.forEach(function(t){SonoroTalk.corrections(t.text).forEach(function(c){
+      if(!fixes.some(function(f){return f.said===c.said}))fixes.push(c)})});
+  var score=user.length?Math.round(Math.max(5,Math.min(98,
+    30+Math.min(30,user.length*6)+Math.min(25,all.length/2)+
+    (S.goalDone?15:0)-S.redirects*3))):0;
+  S.report={score:score,turns:user.length,words:all.length,
+    unique:Object.keys(uniq).length,fixes:fixes.slice(0,5),goalDone:S.goalDone};
+  if(user.length)saveReport(score);
+  render();
+}
+function saveReport(score){
+  try{
+    if(ES&&typeof saveAttempt==="function")saveAttempt("escena",S.title+" (AI)",score);
+    else if(window.__SPEAKUP__&&window.__SPEAKUP__.state){
+      var st=window.__SPEAKUP__.state;
+      st.sessions.push({id:"run-"+Date.now().toString(36)+"-aiscene",
+        kind:"scene",title:S.title+" (AI)",overall:score,
+        at:new Date().toISOString(),problemWords:[]});
+      if(window.__SPEAKUP__.saveProgress)window.__SPEAKUP__.saveProgress();
+    }
+  }catch(e){}
+}
+
+function localHelp(input){
+  var s=String(input||"").trim();
+  var items={"咖啡":["a coffee","un café"],"茶":["a tea","un té"],"水":["some water","agua"],
+   "票":["a ticket","un billete"],"药":["some medicine","una medicina"],
+   "鞋":["some shoes","unos zapatos"],"饭":["some food","comida"],"面包":["some bread","pan"]};
+  var item="";for(var k in items)if(s.indexOf(k)>=0){item=items[k][ES?1:0];break}
+  function out(say){return{say:say,simple:say}}
+  if(/多少钱|how much/i.test(s))return out(ES?"¿Cuánto cuesta?":"How much is it?");
+  if(/我想买|我要买|我想喝|我想要/.test(s)&&item)
+    return out(ES?("Quiero "+item+", por favor."):("Could I have "+item+", please?"));
+  if(/我想去/.test(s))return out(ES?"Quiero ir allí, por favor.":"I would like to go there, please.");
+  if(/我饿了/.test(s))return out(ES?"Tengo hambre.":"I am hungry.");
+  if(/我累了/.test(s))return out(ES?"Estoy cansado.":"I am tired.");
+  if(/听不懂|再说一遍/.test(s))return out(ES?"¿Puedes repetirlo más despacio, por favor?":"Could you say that again more slowly, please?");
+  if(/便宜一点/.test(s))return out(ES?"¿Tienes algo más barato?":"Do you have anything cheaper?");
+  if(/刷卡/.test(s))return out(ES?"Pago con tarjeta, por favor.":"By card, please.");
+  if(/现金/.test(s))return out(ES?"Pago en efectivo, por favor.":"By cash, please.");
+  return null;
+}
+function wire(){
+  var q=function(id){return document.getElementById(id)};
+  if(q("ai-back"))q("ai-back").onclick=function(){
+    if(S.listening)stopListening(false);stopSpeak();S=null;
+    if(ES){try{sceneState=null}catch(e){} if(typeof go==="function")go("scenes")}
+    else if(typeof render==="function")render();};
+  if(q("ai-mic"))q("ai-mic").onclick=startListening;
+  if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
+  if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
+  if(q("ai-end"))q("ai-end").onclick=endScene;
+  if(q("ai-again"))q("ai-again").onclick=function(){openSceneAI(S.sceneId,S.title,S.npc,S.opening,S.cat)};
+  if(q("ai-send"))q("ai-send").onclick=function(){addUser(q("ai-input").value)};
+  if(q("ai-input"))q("ai-input").onkeydown=function(e){if(e.key==="Enter")addUser(e.target.value)};
+  if(q("ai-help-open"))q("ai-help-open").onclick=function(){
+    if(S.listening)stopListening(false);
+    S.helpOpen=!S.helpOpen;S.status=L("Scene paused — take your time.","Escena en pausa: tómate tu tiempo.");
+    render();
+    var i=q("ai-help-input");if(i)i.focus();};
+  var doHelp=function(){
+    var inp=q("ai-help-input"),out=q("ai-help-out");if(!inp||!out)return;
+    var h=localHelp(inp.value)||(window.SonoroTalk&&SonoroTalk.helpPhrase?SonoroTalk.helpPhrase(inp.value):null);
+    if(!h){out.innerHTML='<p class="small">'+L("Try simple words, e.g. 我饿了 or I want water.",
+      "Prueba con palabras simples, ej. 我饿了 o I want water.")+"</p>";return}
+    out.innerHTML='<div style="font-size:22px;font-weight:800">'+esc(h.say)+"</div>"+
+     (h.simple&&h.simple!==h.say?'<div class="small">'+L("Simpler: ","Más simple: ")+esc(h.simple)+"</div>":"")+
+     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
+     '<button type="button" id="ai-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
+     '<button type="button" id="ai-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
+     '<button type="button" id="ai-help-send" class="alt">'+L("Send as typed","Enviar escrita")+"</button></div>";
+    q("ai-help-hear").onclick=function(){var v=S.voice;S.voice=true;speak(h.say);S.voice=v};
+    q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
+    q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
+  };
+  if(q("ai-help-btn"))q("ai-help-btn").onclick=doHelp;
+  if(q("ai-help-input"))q("ai-help-input").onkeydown=function(e){if(e.key==="Enter")doHelp()};
+}
+function openSceneAI(id,title,npc,opening,cat){
+  S={sceneId:id,title:title,npc:npc,opening:opening,cat:cat||IDCAT[id]||"daily",
+     turns:[{who:"npc",text:opening}],turn:0,asked:{},redirects:0,
+     goalDone:false,listening:false,interim:"",final:"",voice:true,
+     helpOpen:false,report:null,
+     status:L("Your turn — say anything. No fixed lines!",
+              "Tu turno: di lo que quieras. ¡Sin frases fijas!")};
+  render();speak(opening);window.scrollTo(0,0);
+}
+
+/* ---------- custom AI scenario generator ---------- */
+var LSKEY=ES?"sonoro.aiScenes.es":"sonoro.aiScenes.en";
+function customScenes(){try{return JSON.parse(localStorage.getItem(LSKEY)||"[]")}catch(e){return[]}}
+function saveCustom(list){try{localStorage.setItem(LSKEY,JSON.stringify(list.slice(-12)))}catch(e){}}
+function inferCat(text){
+  var t=norm(text);
+  if(/药店|医生|医院/.test(text))return "health";
+  if(/咖啡|餐厅|吃饭/.test(text))return "food";
+  if(/机场|酒店|火车/.test(text))return "travel";
+  if(/商店|买东西/.test(text))return "shop";
+  if(/学校|老师/.test(text))return "school";
+  if(/面试|工作/.test(text))return "work";
+  if(/会议|谈判|生意/.test(text))return "business";
+  var map=[["business","business meeting negotiate deal present sales clientes negocios reunion negociar presentar"],
+           ["work","interview job trabajo entrevista empleo"],
+           ["health","doctor pharmacy sick pain medico farmacia enfermo dolor 药店 医生 医院"],
+           ["travel","airport hotel train metro flight vuelo aeropuerto tren 机场 酒店 火车"],
+           ["food","cafe restaurant food coffee restaurante cafe comida 咖啡 餐厅 吃饭"],
+           ["shop","shop buy shopping tienda comprar compras 商店 买"],
+           ["school","school teacher class escuela profesor clase 学校 老师"],
+           ["directions","directions lost where way direcciones perdido camino"]];
+  for(var i=0;i<map.length;i++)if(has(t,map[i][1]))return map[i][0];
+  return "daily";
+}
+function generateScene(desc){
+  desc=String(desc||"").trim();if(!desc)return null;
+  var cat=inferCat(desc);
+  var npc=ES?"Tu interlocutor":"Your partner";
+  var m=desc.match(/(?:with|con)\s+(?:a|an|the|un|una|el|la)?\s*([a-záéíóúñ ]{3,24})/i);
+  if(m)npc=cap(m[1].trim());
+  var opening=ES?("¡Hola! Encantado. Estamos aquí para: "+desc+". ¿Por dónde empezamos?")
+                :("Hello! Lovely to meet you. We're here for: "+desc+". Where shall we start?");
+  var sc={id:"ai-"+Date.now().toString(36),title:desc.slice(0,60),npc:npc,
+          opening:opening,cat:cat,custom:true};
+  var list=customScenes();list.push(sc);saveCustom(list);
+  return sc;
+}
+function generatorHtml(){
+  var list=customScenes();
+  return '<div class="card" style="margin:14px 0"><h3 style="margin-top:0">🤖 '+
+   L("AI scenes — say anything, no fixed lines","Escenas IA — di lo que quieras, sin frases fijas")+"</h3>"+
+   '<p class="small">'+L("Pick any scene below and talk freely: the NPC answers and keeps you in the scenario. Or describe your own situation (English or 中文） and generate a scene.",
+     "Elige una escena y habla libremente: el NPC responde y te mantiene en la situación. O describe tu propia situación (inglés o 中文） y genera una escena.")+"</p>"+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+   '<input id="ai-gen-input" type="text" placeholder="'+
+   L("e.g. buying train tickets with a station worker / 在药店买药",
+     "ej. buying train tickets / 在药店买药")+
+   '" style="flex:1;min-width:220px;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
+   '<button type="button" id="ai-gen-btn">✨ '+L("Generate scene","Generar escena")+"</button></div>"+
+   (list.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
+     list.map(function(c){return '<span><button type="button" class="alt" data-ai-custom="'+c.id+'">🤖 '+
+       esc(c.title)+'</button> <button type="button" class="alt" data-ai-del="'+c.id+'" aria-label="delete">✕</button></span>'}).join("")+
+     "</div>":"")+"</div>";
+}
+function wireGenerator(){
+  var b=document.getElementById("ai-gen-btn");
+  if(b&&!b.__wired){b.__wired=1;b.onclick=function(){
+    var inp=document.getElementById("ai-gen-input");
+    var sc=generateScene(inp&&inp.value);
+    if(sc)openSceneAI(sc.id,sc.title,sc.npc,sc.opening,sc.cat);};}
+  document.querySelectorAll("[data-ai-custom]").forEach(function(el){
+    if(el.__wired)return;el.__wired=1;
+    el.onclick=function(){var sc=customScenes().filter(function(c){
+      return c.id===el.dataset.aiCustom})[0];
+      if(sc)openSceneAI(sc.id,sc.title,sc.npc,sc.opening,sc.cat)};});
+  document.querySelectorAll("[data-ai-del]").forEach(function(el){
+    if(el.__wired)return;el.__wired=1;
+    el.onclick=function(){saveCustom(customScenes().filter(function(c){
+      return c.id!==el.dataset.aiDel}));el.parentNode.remove()};});
+}
+
+/* ---------- hook into existing scene lists (replace fixed-choice flow) ---------- */
+function openingFor(id,title){
+  try{
+    if(!ES&&typeof SCENES!=="undefined"){
+      var s=SCENES.filter(function(x){return x.id===id})[0];
+      if(s)return{npc:s.npc,title:s.title,opening:s.turns[0].npc};
+    }
+    if(ES&&typeof DATA!=="undefined"){
+      var d=DATA.scenes.filter(function(x){return x.id===id})[0];
+      if(d)return{npc:d.npcName||d.npc||"NPC",title:d.title,opening:d.turns[0][0]};
+    }
+  }catch(e){}
+  return{npc:ES?"Tu interlocutor":"Your partner",title:title||id,
+         opening:ES?"¡Hola! ¿En qué puedo ayudarte?":"Hello! How can I help you today?"};
+}
+function enhance(){
+  var app=document.getElementById("app");if(!app||S)return;
+  var cards=app.querySelectorAll("[data-scene],.pcard[onclick*='openScene']");
+  if(!cards.length)return;
+  if(!document.getElementById("ai-gen-btn")){
+    var grid=app.querySelector(".scene-grid,.grid");
+    if(grid){var wrap=document.createElement("div");
+      wrap.innerHTML=generatorHtml();
+      grid.parentNode.insertBefore(wrap,grid);wireGenerator();}
+  }
+}
+document.addEventListener("click",function(e){
+  var card=e.target.closest?e.target.closest("[data-scene]"):null;
+  if(card&&card.dataset.scene){
+    e.preventDefault();e.stopPropagation();
+    var info=openingFor(card.dataset.scene);
+    openSceneAI(card.dataset.scene,info.title,info.npc,info.opening);
+    return;
+  }
+},true);
+if(ES){
+  var origOpen=window.openScene;
+  window.openScene=function(id){
+    var info=openingFor(id);
+    openSceneAI(id,info.title,info.npc,info.opening);
+  };
+}
+if(typeof document!=="undefined"){
+  try{new MutationObserver(function(){enhance()})
+    .observe(document.body,{childList:true,subtree:true})}catch(e){}
+  enhance();
+}
+var api={open:openSceneAI,reply:npcReply,guard:guard,generate:generateScene,
+         inferCat:inferCat,version:"ai-scenes-v1"};
+if(typeof window!=="undefined")window.SonoroAIScenes=api;
+if(typeof module!=="undefined"&&module.exports)module.exports=api;
+})();
+</script>
+<!-- /sonoro-ai-scenes-v1 -->
+
 </body>
 </html>

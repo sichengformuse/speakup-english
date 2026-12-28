@@ -1,14 +1,27 @@
-/* SpeakUp cloud sync config — fill in from Firebase console (free Spark plan).
-   1. console.firebase.google.com -> Add project "speakup-english"
-   2. Build > Authentication > Get started > enable Email/Password + Google
-   3. Build > Firestore Database > Create (production mode, asia-southeast1)
-   4. Firestore Rules: allow read/write only own doc:
-      rules_version='2'; service cloud.firestore { match /databases/{db}/documents {
-        match /speakup/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid; } } }
-   5. Project settings > Your apps > Web </> register, copy config below.
-   6. Authentication > Settings > Authorized domains: add sichengformuse.github.io
-   Until filled, SpeakUp uses local profiles + sync-code export/import. */
+/* sonoro-firebase-v1 — Sonoro cloud login (Firebase project-sonoro, free Spark plan).
+   Web config is public by design; security comes from Auth + Firestore rules.
+   Still required in Firebase console before sign-in works:
+   1. Authentication > Get started > enable Email/Password + Google
+   2. Firestore Database > Create (production mode)
+   3. Firestore Rules (own doc only, both apps):
+      rules_version = '2';
+      service cloud.firestore {
+        match /databases/{database}/documents {
+          match /speakup/{uid} {
+            allow read, write: if request.auth != null && request.auth.uid == uid;
+          }
+          match /sonoro-es/{uid} {
+            allow read, write: if request.auth != null && request.auth.uid == uid;
+          }
+        }
+      }
+   4. Authentication > Settings > Authorized domains: sichengformuse.github.io
+   Until then local profiles + sync-code export/import keep working. */
 window.SPEAKUP_FIREBASE_CONFIG = {
-  apiKey: "", authDomain: "", projectId: "", storageBucket: "",
-  messagingSenderId: "", appId: ""
+  apiKey: "AIzaSyAcJbulZDaScLYxGPACc0vXdFZZrAnyimo",
+  authDomain: "project-sonoro.firebaseapp.com",
+  projectId: "project-sonoro",
+  storageBucket: "project-sonoro.firebasestorage.app",
+  messagingSenderId: "336694173845",
+  appId: "1:336694173845:web:0a2b107f47f4ab252dbb9c"
 };
