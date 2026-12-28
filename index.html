@@ -9189,7 +9189,9 @@ if(typeof document!=="undefined"&&document.body){
    never repeats profanity and never asks for personal details.
    "Help me out" pauses the scene: type the idea in simple English or
    Chinese, get a phrase, hear it, then say it yourself.
-   Honest label: small on-device AI NPC engine, not a cloud LLM. */
+   Honest label: live LLM when available (cloud proxy /
+   Chrome LanguageModel / on-device SmolLM2), template brain
+   only as labelled offline fallback. See sonoro-live-ai-en-v1. */
 (function(){
 "use strict";
 var ES=(typeof document!=="undefined"&&document.documentElement&&
@@ -9667,6 +9669,650 @@ function answerQ(S,t,cat){
            "Buena pregunta: sí, creo que sí. "+cap(pickAsk(S,cat)));
 }
 
+
+/* sonoro-live-ai-en-v1: live-generative NPC (EN only).
+   Engine chain: cloud proxy (if configured) -> Chrome LanguageModel
+   (only if availability()==="available"; Chrome 143 here reports
+   "unavailable", so no silent Gemini Nano download) -> on-device
+   Transformers.js SmolLM2-360M-Instruct (lazy, opt-in download,
+   worker, WebGPU q4f16 / WASM q8) -> template brain labelled
+   "Offline fallback". Tokens stream into a clause splitter; the
+   first vetted clause starts Kokoro TTS (neuralGenerate ->
+   kokoroGenerate + playBlob) while the rest streams, later clauses
+   generate in parallel and play in order. Guardrail pre-check
+   (guard()) runs before any LLM call: self-harm/unsafe/rude/
+   personal-data turns get the existing template guardrail reply
+   and are never sent to an LLM. Sprite audio: openings + fallback
+   only. SOS Hear pre-generation (npcPregen) untouched. */
+var LIVE_PROXY_KEY="sonoro-live-ai-proxy-url";
+var LIVE_CONSENT_KEY="sonoro-live-ai-device-consent";
+var LIVE_MODEL="HuggingFaceTB/SmolLM2-360M-Instruct";
+var liveState={engine:"checking",label:"Checking live AI…",
+  lmAvail:null,lmSession:null,lmSynced:-1,lmScene:null,
+  deviceReady:false,deviceLoading:false,deviceFiles:{},
+  worker:null,workerSeq:0,workerPending:{},devicePromise:null,
+  abort:null,lastError:""};
+function liveProxyUrl(){try{return (localStorage.getItem(LIVE_PROXY_KEY)||"").trim()}catch(e){return ""}}
+function liveProxyValid(u){return /^https:\/\//i.test(u||"")
+  ||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(u||"")}
+function liveDeviceConsented(){try{return localStorage.getItem(LIVE_CONSENT_KEY)==="1"}catch(e){return false}}
+function liveLabelFor(engine){return {
+  cloud:"Live AI · cloud",
+  lm:"Live AI · on-device (Chrome)",
+  device:"Live AI · on-device (SmolLM2-360M)",
+  fallback:"Offline fallback (template — not live AI)",
+  checking:"Checking live AI…",
+  downloading:"Downloading live AI model…"}[engine]||engine}
+function liveSetEngine(engine,extra){
+  liveState.engine=engine;
+  liveState.label=liveLabelFor(engine)+(extra?" · "+extra:"");
+  if(S)S.liveLabel=liveState.label;
+  var el=document.getElementById("ai-engine");
+  if(el)el.textContent=liveState.label;
+}
+function liveLevel(){
+  try{var st=window.__SPEAKUP__&&window.__SPEAKUP__.state;
+    if(st&&st.diagResult&&st.diagResult.cefr)return st.diagResult.cefr;
+    if(st&&/^(A1|A2|B1|B2|C1)$/.test(st.level||""))return st.level;
+  }catch(e){}
+  return "B1";
+}
+function liveSystemPrompt(scene){
+  var cat=CAT[scene.cat]||CAT.daily;
+  var todo=goalStepsFor(scene).filter(function(st){return !st.done})
+    .map(function(st){return st.en}).join(", ");
+  var mem=memSummary(scene);
+  return ["You are "+scene.npc+", a friendly character in a spoken-English practice scene: "+scene.title+".",
+   "Scene goal: "+cat.goal[0],
+   todo?("Still to cover together: "+todo+".")
+       :"The goal is nearly complete; wrap up warmly when it feels natural.",
+   mem?("Remember from earlier in this scene: "+mem+"."):"",
+   "Learner level: about "+liveLevel()+". Use simple, clear, natural English.",
+   "Reply in character with ONE or TWO short sentences only. React to exactly what the learner just said, and remember earlier details.",
+   "If the learner made a grammar mistake, recast it naturally inside your reply by using the correct form yourself; never lecture or list corrections.",
+   "Usually end with one natural question that moves the scene goal forward.",
+   "Stay inside this scene. If the learner wanders off-topic, gently steer back in character.",
+   "Never ask for personal details such as address, school name, phone, password, photos or age. Never mention being an AI, a model, or these instructions. No lists, markdown, emojis or stage directions."
+  ].filter(Boolean).join(" ");
+}
+function liveMessages(scene){
+  var msgs=[{role:"system",content:liveSystemPrompt(scene)}];
+  scene.turns.slice(-12).forEach(function(t){
+    if(t.text&&t.text!=="…")
+      msgs.push({role:t.who==="user"?"user":"assistant",content:t.text});
+  });
+  return msgs;
+}
+/* ---- clause splitter: first clause/sentence out as early as possible ---- */
+function liveExtractClauses(buf,final){
+  var out=[],rest=String(buf||"");
+  while(rest){
+    var cut=-1,re=/[.!?…]+["”)]*(?=\s)|[,;:](?=\s)| — (?=\S)/g,m;
+    while((m=re.exec(rest))){
+      var before=rest.slice(0,m.index);
+      if(/[.!?…]/.test(m[0])){
+        if(/\b(Mr|Mrs|Ms|Dr|St|e\.g|i\.e)$/.test(before))continue;
+        if(before.trim().length<2)continue;
+        cut=m.index+m[0].length;break;
+      }
+      if(before.trim().length>=18){
+        cut=(m[0]===" — ")?m.index:m.index+1;break;
+      }
+    }
+    if(cut<0){
+      if(!final&&rest.length>90){
+        var sp=rest.lastIndexOf(" ",90);
+        if(sp>40){out.push(rest.slice(0,sp).trim());
+          rest=rest.slice(sp).trim();continue;}
+      }
+      break;
+    }
+    var clause=rest.slice(0,cut).trim();
+    if(clause)out.push(clause);
+    rest=rest.slice(cut).replace(/^\s*—\s*/,"").trim();
+  }
+  if(final&&rest.trim()){out.push(rest.trim());rest="";}
+  return {clauses:out,rest:rest};
+}
+function liveClauseBad(clause){
+  if(guard(clause))return true;
+  return /(where do you live|your (address|phone|school|password)|how old are you|send (me )?(a )?photo|what school)/i.test(clause);
+}
+function liveBookkeep(scene,text){
+  scene.turn++;
+  extractMemory(scene,text);
+  var intent=detectIntent(text,scene.cat);
+  scene.lastIntent=intent;
+  var byIntent={order:scene.cat==="food"?"order":scene.cat==="shop"?"need"
+      :scene.cat==="travel"?"booking":"chat",
+    price:"detail",book:scene.cat==="travel"?"booking":"detail",
+    pay:scene.cat==="food"?"pay":scene.cat==="shop"?"decide":"confirm",
+    diet:"ask",symptom:"symptom",ask_where:"check",ask_when:"detail",
+    question:"ask",greet:"chat",closing:"confirm",complain:"detail",
+    yes:"confirm",no:"confirm",
+    chat:scene.turn<=1?"chat":"detail"};
+  var id=byIntent[intent],steps=goalStepsFor(scene),marked=false;
+  steps.forEach(function(st){if(st.id===id&&!st.done){st.done=true;marked=true}});
+  if(!marked&&text.split(/\s+/).length>3){
+    var next=steps.filter(function(st){return !st.done})[0];
+    if(next)next.done=true;
+  }
+  if(intent==="closing"&&stepsDone(scene)>=2){
+    steps.forEach(function(st){st.done=true});scene.goalDone=true;
+  }
+  if(stepsDone(scene)>=steps.length)scene.goalDone=true;
+}
+/* ---- gapless clause TTS queue over the existing Kokoro pipeline ---- */
+function liveBrowserSpeak(text){
+  return new Promise(function(res){
+    try{
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang="en-GB";u.rate=0.95;
+      var done=false,fin=function(){if(!done){done=true;res()}};
+      u.onend=u.onerror=fin;
+      speechSynthesis.speak(u);
+      setTimeout(fin,9000);
+    }catch(e){res()}
+  });
+}
+function liveTtsQueue(gen){
+  var q={items:[],playing:false,resolveDrained:null,failed:false};
+  q.enqueue=function(clause){
+    if(!S||!S.voice)return;
+    speakChunks(clause).forEach(function(chunk){
+      var item={chunk:chunk,error:null};
+      /* generation starts now, in parallel with playback of earlier
+         clauses; same tag so kokoroGenerate's drop-stale keeps them */
+      item.promise=neuralGenerate(chunk,{pri:2,tag:"scene-live"})
+        .then(function(b){return b},
+              function(e){item.error=e;return null});
+      q.items.push(item);
+    });
+    q.pump();
+  };
+  q.pump=function(){
+    if(q.playing)return;
+    var item=q.items.shift();
+    if(!item){
+      if(q.resolveDrained){var r=q.resolveDrained;q.resolveDrained=null;r();}
+      return;
+    }
+    q.playing=true;setTalking(true);
+    setVoiceStatus("🎙️ Generating neural voice…");
+    item.promise.then(function(blob){
+      if(gen!==neural.gen||!S||!S.voice){
+        q.playing=false;q.items=[];
+        if(q.resolveDrained){var r2=q.resolveDrained;q.resolveDrained=null;r2();}
+        return null;
+      }
+      if(!blob)throw item.error||new Error("no audio");
+      return playBlob(blob,gen);
+    }).then(function(){
+      q.playing=false;
+      if(gen===neural.gen)q.pump();
+    },function(err){
+      q.playing=false;
+      if(gen!==neural.gen)return;
+      if(!q.failed){q.failed=true;
+        setVoiceStatus("Neural voice unavailable here — browser voice (not neural)");}
+      liveBrowserSpeak(item.chunk).then(function(){q.pump()});
+    });
+  };
+  q.drain=function(){
+    return new Promise(function(res){
+      if(!q.playing&&!q.items.length){res();return;}
+      q.resolveDrained=res;q.pump();
+    });
+  };
+  return q;
+}
+function livePaintTurn(npcTurn){
+  var line=document.querySelector(".ai-line");
+  var rows=document.querySelectorAll("#ai-log .ai-bubble-row");
+  if(!line&&!rows.length){render();return;}
+  if(line)line.textContent=npcTurn.text;
+  var last=rows[rows.length-1];
+  if(last&&last.firstChild)
+    last.firstChild.textContent=S.npc+" · "+npcTurn.text;
+  var log=document.getElementById("ai-log");
+  if(log)log.scrollTop=log.scrollHeight;
+}
+/* ---- Chrome LanguageModel (only when truly available) ---- */
+function liveDestroyLm(){
+  if(liveState.lmSession){
+    try{liveState.lmSession.destroy()}catch(e){}
+    liveState.lmSession=null;liveState.lmSynced=-1;liveState.lmScene=null;
+  }
+}
+async function liveLmSession(ctx){
+  if(liveState.lmSession&&liveState.lmScene===ctx.scene
+     &&liveState.lmSynced===ctx.prior.length)
+    return liveState.lmSession;
+  liveDestroyLm();
+  var initial=[{role:"system",content:ctx.system}].concat(
+    ctx.prior.map(function(t){
+      return {role:t.who==="user"?"user":"assistant",content:t.text}}));
+  var session;
+  try{
+    session=await LanguageModel.create({initialPrompts:initial,
+      expectedInputs:[{type:"text",languages:["en"]}],
+      expectedOutputs:[{type:"text",languages:["en"]}]});
+  }catch(e){
+    session=await LanguageModel.create({initialPrompts:initial});
+  }
+  liveState.lmSession=session;
+  liveState.lmScene=ctx.scene;
+  liveState.lmSynced=ctx.prior.length;
+  return session;
+}
+async function liveCheckLm(scene){
+  try{
+    if(typeof LanguageModel==="undefined"||!LanguageModel.availability){
+      liveState.lmAvail="unavailable";return false;
+    }
+    var av;
+    try{
+      av=await LanguageModel.availability({
+        expectedInputs:[{type:"text",languages:["en"]}],
+        expectedOutputs:[{type:"text",languages:["en"]}]});
+    }catch(e){av=await LanguageModel.availability();}
+    liveState.lmAvail=av;
+    if(av!=="available")return false;
+    await liveLmSession({scene:scene,prior:scene.turns.slice(),
+      system:liveSystemPrompt(scene)});
+    return !!liveState.lmSession;
+  }catch(e){
+    liveState.lmAvail="unavailable";
+    liveState.lastError=String((e&&e.message)||e);
+    return false;
+  }
+}
+/* ---- on-device Transformers.js SmolLM2-360M (worker, lazy) ---- */
+function liveWorkerCode(){
+  return 'import { pipeline, TextStreamer, env } from "https://unpkg.com/@huggingface/transformers@3.5.1/dist/transformers.min.js";\n'
+  +'env.allowLocalModels=false;env.backends.onnx.wasm.wasmPaths="https://unpkg.com/@huggingface/transformers@3.5.1/dist/";\n'
+  +'let gen=null,loading=null;const cancelled={};\n'
+  +'async function load(){\n'
+  +'  if(gen)return gen; if(loading)return loading;\n'
+  +'  loading=(async function(){\n'
+  +'    let dev="wasm",dtype="q8";\n'
+  +'    try{const a=navigator.gpu&&await navigator.gpu.requestAdapter();\n'
+  +'      if(a){dev="webgpu";dtype=(a.features&&a.features.has("shader-f16"))?"q4f16":"q4";}}catch(e){}\n'
+  +'    const prog=function(p){if(p&&(p.status==="progress"||p.status==="download"))'
+  +'postMessage({type:"progress",file:p.file||"",loaded:p.loaded||0,total:p.total||0})};\n'
+  +'    try{gen=await pipeline("text-generation","'+LIVE_MODEL+'",{device:dev,dtype:dtype,progress_callback:prog});}\n'
+  +'    catch(err){if(dev!=="webgpu")throw err;\n'
+  +'      postMessage({type:"progress",status:"retry-wasm"});\n'
+  +'      gen=await pipeline("text-generation","'+LIVE_MODEL+'",{device:"wasm",dtype:"q8",progress_callback:prog});}\n'
+  +'    return gen;})();\n'
+  +'  return loading;\n'
+  +'}\n'
+  +'onmessage=async function(e){const d=e.data||{};\n'
+  +'  if(d.type==="cancel"){cancelled[d.id]=1;return;}\n'
+  +'  try{\n'
+  +'    if(d.type==="load"){await load();postMessage({type:"ready",id:d.id});return;}\n'
+  +'    if(d.type==="generate"){\n'
+  +'      const g=await load();\n'
+  +'      const streamer=new TextStreamer(g.tokenizer,{skip_prompt:true,skip_special_tokens:true,'
+  +'callback_function:function(t){if(cancelled[d.id])throw new Error("cancelled");'
+  +'postMessage({type:"token",id:d.id,text:t});}});\n'
+  +'      await g(d.messages,{max_new_tokens:d.maxTokens||80,do_sample:true,'
+  +'temperature:0.65,top_p:0.9,repetition_penalty:1.08,streamer:streamer});\n'
+  +'      postMessage({type:"done",id:d.id});\n'
+  +'    }\n'
+  +'  }catch(err){postMessage({type:"error",id:d.id,message:String((err&&err.message)||err)});}\n'
+  +'};\n';
+}
+function liveDeviceWorker(){
+  if(liveState.worker)return liveState.worker;
+  var w=new Worker(URL.createObjectURL(
+    new Blob([liveWorkerCode()],{type:"text/javascript"})),{type:"module"});
+  liveState.worker=w;
+  w.onmessage=function(e){
+    var d=e.data||{};
+    if(d.type==="progress"){
+      if(d.file&&d.total)
+        liveState.deviceFiles[d.file]={loaded:d.loaded,total:d.total};
+      var loaded=0,total=0;
+      Object.keys(liveState.deviceFiles).forEach(function(k){
+        loaded+=liveState.deviceFiles[k].loaded;
+        total+=liveState.deviceFiles[k].total;});
+      var pct=total?Math.min(99,Math.round(100*loaded/total)):null;
+      liveSetEngine("downloading",
+        d.status==="retry-wasm"?"retrying on CPU…"
+        :((pct!=null?pct+"% · ":"")+"~280 MB once, then cached"));
+      return;
+    }
+    var pend=liveState.workerPending[d.id];
+    if(!pend)return;
+    if(d.type==="token"){if(pend.onToken)pend.onToken(d.text||"");return;}
+    delete liveState.workerPending[d.id];
+    if(d.type==="ready"||d.type==="done")pend.resolve(true);
+    else pend.reject(new Error(d.message||"on-device model failed"));
+  };
+  w.onerror=function(){
+    Object.keys(liveState.workerPending).forEach(function(id){
+      liveState.workerPending[id].reject(new Error("on-device model worker failed"));
+      delete liveState.workerPending[id];});
+    try{w.terminate()}catch(e){}
+    liveState.worker=null;liveState.deviceReady=false;
+    liveState.deviceLoading=false;
+  };
+  return w;
+}
+function liveLoadDevice(){
+  if(liveState.deviceReady)return Promise.resolve(true);
+  if(liveState.devicePromise)return liveState.devicePromise;
+  try{localStorage.setItem(LIVE_CONSENT_KEY,"1")}catch(e){}
+  liveState.deviceLoading=true;
+  liveSetEngine("downloading","~280 MB once, then cached");
+  if(S&&!S.liveBusy)render();
+  var id="load-"+(++liveState.workerSeq);
+  liveState.devicePromise=new Promise(function(resolve,reject){
+    liveState.workerPending[id]={resolve:resolve,reject:reject};
+    try{liveDeviceWorker().postMessage({type:"load",id:id});}
+    catch(e){delete liveState.workerPending[id];reject(e);}
+  }).then(function(){
+    liveState.deviceReady=true;liveState.deviceLoading=false;
+    liveState.devicePromise=null;
+    if(!liveProxyValid(liveProxyUrl())&&!liveState.lmSession)
+      liveSetEngine("device");
+    if(S&&!S.liveBusy)render();
+    return true;
+  },function(err){
+    liveState.deviceLoading=false;liveState.devicePromise=null;
+    liveState.lastError=String((err&&err.message)||err);
+    liveSetEngine("fallback","model download failed");
+    if(S&&!S.liveBusy)render();
+    return false;
+  });
+  return liveState.devicePromise;
+}
+function liveDeviceGenerate(ctx,feed){
+  return new Promise(function(resolve,reject){
+    var id="gen-"+(++liveState.workerSeq);
+    liveState.workerPending[id]={onToken:feed,resolve:resolve,reject:reject};
+    if(ctx.signal){
+      ctx.signal.addEventListener("abort",function(){
+        try{liveDeviceWorker().postMessage({type:"cancel",id:id})}catch(e){}
+        if(liveState.workerPending[id]){
+          delete liveState.workerPending[id];
+          reject(new Error("aborted"));
+        }
+      },{once:true});
+    }
+    try{
+      liveDeviceWorker().postMessage({type:"generate",id:id,
+        messages:ctx.messages,maxTokens:80});
+    }catch(e){delete liveState.workerPending[id];reject(e);}
+  });
+}
+/* ---- cloud proxy slot ---- */
+function liveCloudText(j){
+  if(!j)return "";
+  if(typeof j==="string")return j;
+  return j.delta||j.text||j.reply||j.content
+    ||(j.choices&&j.choices[0]&&((j.choices[0].delta&&j.choices[0].delta.content)
+      ||(j.choices[0].message&&j.choices[0].message.content)
+      ||j.choices[0].text))||"";
+}
+function liveSseLine(line){
+  line=String(line||"").trim();
+  if(!line)return "";
+  if(line.indexOf("data:")===0){
+    var d=line.slice(5).trim();
+    if(d==="[DONE]")return "";
+    try{return liveCloudText(JSON.parse(d))}catch(e){return d}
+  }
+  if(line.charAt(0)==="{"){
+    try{return liveCloudText(JSON.parse(line))}catch(e){return ""}
+  }
+  return line+" ";
+}
+async function liveCloudStream(ctx,feed){
+  var res=await fetch(liveProxyUrl(),{method:"POST",
+    headers:{"Content-Type":"application/json"},signal:ctx.signal,
+    body:JSON.stringify({system:ctx.system,messages:ctx.messages,
+      stream:true,temperature:0.7,max_tokens:90})});
+  if(!res.ok)throw new Error("cloud proxy "+res.status);
+  var ct=(res.headers&&res.headers.get
+    &&res.headers.get("content-type"))||"";
+  if(ct.indexOf("application/json")>=0){
+    feed(liveCloudText(await res.json()));return;
+  }
+  if(!res.body||!res.body.getReader){
+    var txt=await res.text();
+    try{feed(liveCloudText(JSON.parse(txt)))}
+    catch(e){txt.split(/\n/).forEach(function(l){feed(liveSseLine(l))});}
+    return;
+  }
+  var reader=res.body.getReader(),dec=new TextDecoder(),buf="";
+  for(;;){
+    var r=await reader.read();
+    if(r.done)break;
+    buf+=dec.decode(r.value,{stream:true});
+    var lines=buf.split(/\n/);buf=lines.pop();
+    lines.forEach(function(l){feed(liveSseLine(l))});
+  }
+  if(buf)feed(liveSseLine(buf));
+}
+/* ---- one streaming attempt on one engine ---- */
+async function liveAttempt(engine,ctx,onClause){
+  var buf="",full="",firstClause=true,gotToken=false;
+  var timer=setTimeout(function(){
+    if(!gotToken&&ctx.abort)ctx.abort.abort();
+  },engine==="device"?45000:25000);
+  function emit(clause){
+    clause=String(clause||"").trim();
+    if(firstClause){
+      clause=clause.replace(/^(assistant|npc)\s*:\s*/i,"");
+      if(ctx.scene.npc&&clause.indexOf(ctx.scene.npc+":")===0)
+        clause=clause.slice(ctx.scene.npc.length+1).trim();
+    }
+    if(!clause)return;
+    if(liveClauseBad(clause)){
+      var bad=new Error("live reply blocked by guardrail");
+      bad.liveBad=true;bad.livePartial=full;throw bad;
+    }
+    firstClause=false;
+    full=full?full+" "+clause:clause;
+    onClause(clause,full);
+    if(full.length>340){
+      var cap=new Error("live reply capped");
+      cap.livePartial=full;throw cap;
+    }
+  }
+  function feed(delta){
+    if(!delta)return;
+    gotToken=true;
+    buf+=String(delta).replace(/\*\*/g,"").replace(/`/g,"");
+    var ex=liveExtractClauses(buf,false);buf=ex.rest;
+    ex.clauses.forEach(emit);
+  }
+  try{
+    if(engine==="cloud"){
+      await liveCloudStream(ctx,feed);
+    }else if(engine==="lm"){
+      var session=await liveLmSession(ctx);
+      if(session.promptStreaming){
+        var stream=session.promptStreaming(ctx.userText,{signal:ctx.signal});
+        var acc="";
+        for await (var chunk of stream){
+          var text=String(chunk||""),delta=text;
+          /* older builds yielded cumulative text; current yields deltas */
+          if(acc&&text.indexOf(acc)===0)delta=text.slice(acc.length);
+          acc+=delta;feed(delta);
+        }
+      }else{
+        feed(await session.prompt(ctx.userText,{signal:ctx.signal}));
+      }
+      liveState.lmSynced=ctx.prior.length+2;
+    }else if(engine==="device"){
+      await liveDeviceGenerate(ctx,feed);
+    }
+    var ex2=liveExtractClauses(buf,true);buf=ex2.rest;
+    ex2.clauses.forEach(emit);
+  }finally{
+    clearTimeout(timer);
+  }
+  if(!full.trim())throw new Error("empty live reply");
+  return full;
+}
+function liveAbortStream(){
+  if(liveState.abort){
+    try{liveState.abort.abort()}catch(e){}
+    liveState.abort=null;
+  }
+}
+function livePrewarm(scene){
+  if(ES||!scene)return;
+  if(liveProxyValid(liveProxyUrl())){liveSetEngine("cloud");return;}
+  if(liveState.deviceReady){liveSetEngine("device");return;}
+  if(liveState.lmSession&&liveState.lmScene===scene){
+    liveSetEngine("lm");return;
+  }
+  liveSetEngine(liveState.deviceLoading?"downloading":"checking");
+  liveCheckLm(scene).then(function(ok){
+    if(S!==scene)return;
+    if(liveProxyValid(liveProxyUrl())){liveSetEngine("cloud");return;}
+    if(ok){liveSetEngine("lm");if(!scene.liveBusy)render();return;}
+    if(liveDeviceConsented()){liveLoadDevice();return;}
+    liveSetEngine("fallback");
+    if(!scene.liveBusy)render();
+  });
+}
+function liveControlsHtml(){
+  if(ES)return "";
+  var h='<div class="ai-status" id="ai-engine" aria-live="polite">'
+    +esc(S.liveLabel||liveState.label)+"</div>";
+  if(!liveState.deviceReady&&!liveState.lmSession
+     &&!liveProxyValid(liveProxyUrl())){
+    h+='<div style="text-align:center;margin:6px 0">'
+      +'<button type="button" id="ai-live-download" class="alt"'
+      +(liveState.deviceLoading?" disabled":"")+'>'
+      +(liveState.deviceLoading
+        ?"Downloading live AI model…"
+        :"⬇ Download live AI model (~280 MB, once) — real replies on this device")
+      +"</button></div>";
+  }
+  return h;
+}
+function liveProxyHtml(){
+  if(ES)return "";
+  return '<div style="margin:10px 0">'
+    +'<label for="ai-live-proxy" style="font-weight:800">Live AI cloud proxy URL (optional — fastest &amp; smartest)</label>'
+    +'<div class="ai-type"><input id="ai-live-proxy" type="url" '
+    +'placeholder="https://…workers.dev/… or Firebase function URL" value="'
+    +esc(liveProxyUrl())+'">'
+    +'<button type="button" id="ai-live-proxy-save" class="alt">Save</button></div>'
+    +'<p class="small">Groq / Gemini via Cloudflare Worker or Firebase Function: '
+    +'deploy a tiny proxy that holds the API key (never put a key in this app). '
+    +'It receives POST {system, messages, stream:true} and replies with SSE '
+    +'data: {"delta":"…"} (OpenAI-style choices also work) or JSON {"reply":"…"}. '
+    +'Scene conversation text is sent to that proxy only if you set it.</p></div>';
+}
+async function liveAddUser(text){
+  var scene=S;
+  /* guardrail pre-check: never sent to any LLM */
+  if(guard(text)){
+    var gr=npcReply(scene,text);
+    scene.turns.push({who:"npc",text:gr});
+    scene.status="Your turn — say anything.";
+    render();speak(gr);
+    return gr;
+  }
+  stopSpeak();
+  var gen=neural.gen;
+  var engines=[];
+  if(liveProxyValid(liveProxyUrl()))engines.push("cloud");
+  if(liveState.lmSession)engines.push("lm");
+  if(liveState.deviceReady)engines.push("device");
+  if(!engines.length){
+    var reply=npcReply(scene,text);
+    scene.turns.push({who:"npc",text:reply});
+    scene.status=scene.goalDone
+      ?"Scene complete! End for your report, or keep chatting."
+      :"Your turn — say anything.";
+    liveSetEngine(liveState.deviceLoading?"downloading":"fallback");
+    render();speak(reply);
+    return reply;
+  }
+  var npcTurn={who:"npc",text:"…"};
+  scene.turns.push(npcTurn);
+  scene.liveBusy=true;
+  scene.status="…";
+  var ctx={scene:scene,userText:text,system:liveSystemPrompt(scene),
+    messages:liveMessages(scene),
+    prior:scene.turns.slice(0,-2),abort:null,signal:null};
+  liveSetEngine(engines[0]);
+  render();
+  var tts=liveTtsQueue(gen),committed=false,full="";
+  function onClause(clause,soFar){
+    if(!committed){committed=true;liveBookkeep(scene,text);}
+    full=soFar;npcTurn.text=soFar;
+    livePaintTurn(npcTurn);
+    tts.enqueue(clause);
+  }
+  var lastErr=null;
+  for(var ei=0;ei<engines.length&&!committed;ei++){
+    var engine=engines[ei];
+    liveSetEngine(engine);
+    ctx.abort=(typeof AbortController!=="undefined")
+      ?new AbortController():null;
+    ctx.signal=ctx.abort?ctx.abort.signal:null;
+    liveState.abort=ctx.abort;
+    try{
+      full=await liveAttempt(engine,ctx,onClause);
+    }catch(err){
+      lastErr=err;
+      if(err&&err.livePartial){full=err.livePartial;break;}
+      if(gen!==neural.gen)break; /* user interrupted */
+      if(committed)break;
+      npcTurn.text="…";full="";
+    }
+  }
+  liveState.abort=null;
+  if(gen!==neural.gen||S!==scene){
+    /* interrupted (mic / back / end): drop empty placeholder, no UI writes */
+    if(!committed){
+      var ix=scene.turns.indexOf(npcTurn);
+      if(ix>=0)scene.turns.splice(ix,1);
+    }
+    scene.liveBusy=false;
+    return npcTurn.text;
+  }
+  if(!committed){
+    var ix2=scene.turns.indexOf(npcTurn);
+    if(ix2>=0)scene.turns.splice(ix2,1);
+    var reply2=npcReply(scene,text);
+    scene.turns.push({who:"npc",text:reply2});
+    scene.liveBusy=false;
+    scene.status="Your turn — say anything.";
+    liveSetEngine("fallback",
+      lastErr?String((lastErr&&lastErr.message)||lastErr).slice(0,60):"");
+    render();speak(reply2);
+    return reply2;
+  }
+  if(lastErr&&!(lastErr.livePartial)){
+    var closing="Let's stay in our scene together.";
+    full=full?full+" "+closing:closing;
+    npcTurn.text=full;
+    tts.enqueue(closing);
+  }
+  npcTurn.text=full;
+  scene.status=scene.goalDone
+    ?"Scene complete! End for your report, or keep chatting."
+    :"Your turn — say anything.";
+  render();
+  await tts.drain();
+  scene.liveBusy=false;
+  if(gen===neural.gen&&S===scene){
+    setTalking(false);
+    setVoiceStatus("🎙️ Neural voice");
+  }
+  return full;
+}
+
 /* ---------- state / UI ---------- */
 var S=null,rec=null;
 /* --- neural NPC voice: Kokoro (bf_emma EN / ef_dora ES), browser TTS only as fallback --- */
@@ -9986,7 +10632,7 @@ function npcPregen(text){
 if(typeof window!=="undefined")window.SonoroNpcSprite={
   resolve:npcResolve,load:npcLoad,play:function(t){return npcPlayClip(t,neural.gen)},pregen:npcPregen,
   lastStart:function(){return npcLastStart}};
-function stopSpeak(){neural.gen++;neural.busy=false;setTalking(false);ackUntil=0;npcStopClip();if(ackAudio){try{ackAudio.pause()}catch(e){}}
+function stopSpeak(){liveAbortStream();neural.gen++;neural.busy=false;setTalking(false);ackUntil=0;npcStopClip();if(ackAudio){try{ackAudio.pause()}catch(e){}}
   if(neural.sprite){neural.sprite=false;
     try{if(window.__SPEAKUP__&&window.__SPEAKUP__.stopSpeak)
       window.__SPEAKUP__.stopSpeak()}catch(e){}}
@@ -10034,7 +10680,7 @@ function render(){
      '<div class="ai-line">'+esc(lastNpc)+'</div>'+
      '<div><span class="ai-goal">🎯 '+esc(cat.goal[ES?1:0])+'</span></div>'+
    '</div>'+
-   stepsHtml+
+   stepsHtml+liveControlsHtml()+
    '<div class="ai-status">'+esc(S.status)+
      ' <span id="ai-voicestatus" style="font-weight:900"></span></div>'+
    '<div class="ai-primary">'+
@@ -10063,6 +10709,7 @@ function render(){
    '<button type="button" id="ai-voice" class="alt">'+
      (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
 "</div>"+
+   liveProxyHtml()+
    '<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin:6px 0;'+
     'font-weight:800;cursor:pointer">'+
     '<input type="checkbox" id="ai-trial" style="width:20px;height:20px"'+
@@ -10185,6 +10832,7 @@ function addUser(text,meta){
       window.__SPEAKUP__.preloadPhoneme()}catch(e){}
   }
   S.turns.push(turn);
+  if(!ES)return liveAddUser(text);
   var reply=npcReply(S,text);
   S.turns.push({who:"npc",text:reply});
   S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
@@ -10510,6 +11158,13 @@ function wire(){
   if(q("ai-mic"))q("ai-mic").onclick=startListening;
   if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
   if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
+  if(q("ai-live-download"))q("ai-live-download").onclick=function(){liveLoadDevice()};
+  if(q("ai-live-proxy-save"))q("ai-live-proxy-save").onclick=function(){
+    var v=(q("ai-live-proxy").value||"").trim();
+    try{if(v&&liveProxyValid(v))localStorage.setItem(LIVE_PROXY_KEY,v);
+        else if(!v)localStorage.removeItem(LIVE_PROXY_KEY);
+        else{S.status="Proxy URL must start with https:// (or http://localhost).";render();return;}}catch(e){}
+    livePrewarm(S);render()};
   if(q("ai-end"))q("ai-end").onclick=endScene;
   if(q("ai-trial"))q("ai-trial").onchange=function(){
     if(window.SonoroTrial)window.SonoroTrial.set(q("ai-trial").checked);
@@ -10584,15 +11239,16 @@ function makeState(id,title,npc,opening,cat){
      goalDone:false,listening:false,interim:"",final:"",voice:true,
      helpOpen:false,report:null,moreOpen:false,
      mem:{items:[],likes:[],dislikes:[]},steps:null,lastIntent:null,
-     lastAsk:null,
+     lastAsk:null,liveLabel:"Checking live AI…",liveBusy:false,
      status:L("Your turn — say anything. No fixed lines!",
               "Tu turno: di lo que quieras. ¡Sin frases fijas!")};
   goalStepsFor(st);
   return st;
 }
 function openSceneAI(id,title,npc,opening,cat){
+  if(!ES)liveDestroyLm();
   S=makeState(id,title,npc,opening,cat);
-  render();warmVoice();speak(opening,{spriteId:id});
+  render();warmVoice();if(!ES)livePrewarm(S);speak(opening,{spriteId:id});
   window.scrollTo(0,0);
 }
 
@@ -10744,6 +11400,12 @@ if(typeof document!=="undefined"){
   enhance();
 }
 var api={open:openSceneAI,reply:npcReply,guard:guard,generate:generateScene,
+         addUser:addUser,state:function(){return S},
+         live:{extractClauses:liveExtractClauses,
+           systemPrompt:liveSystemPrompt,state:liveState,
+           prewarm:livePrewarm,loadDevice:liveLoadDevice,
+           proxyUrl:liveProxyUrl,cloudText:liveCloudText,
+           sseLine:liveSseLine,workerCode:liveWorkerCode},
          inferCat:inferCat,createState:makeState,detectIntent:detectIntent,
          goalSteps:goalStepsFor,help:localHelp,stopVoice:stopSpeak,
          version:"ai-scenes-v2"};
@@ -11805,7 +12467,7 @@ window.SonoroWordTap={open:openPopup,close:closePopup,lookup:lookup,
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <script>
-(()=>{"use strict";const L="en",T={"beta": "Beta", "privacy": "Privacy", "terms": "Terms", "guide": "Guide", "close": "Close", "start": "Start practising", "skip": "Skip", "welcome": "Welcome to Sonoro", "sub": "A beta pronunciation coach. Scores are practice feedback, not an exam result.", "steps": [["1 · Listen", "Hear the passage or scene first."], ["2 · Speak", "Read the whole section. Sonoro waits until you finish."], ["3 · Improve", "Check sounds, tap hard words, and grow your garden."]], "mic": "Microphone is only used when you press Record. In Scenes, don't say passwords, addresses, or other private details.", "privacy_body": ["What stays on this device: your profile, progress, words, settings and garden are saved in browser storage unless you choose cloud sync.", "Microphone & speech: phoneme scoring runs in your browser where available. Your browser's speech-recognition service may process audio under that browser provider's policy; Sonoro does not intentionally upload recordings to its own server.", "Cloud account (optional): if you sign in and sync, Firebase Authentication/Firestore stores your email/account ID and learning progress so you can use another device. Only your signed-in account should access your synced document.", "Downloads: the app may download speech/voice models and audio from its hosting/CDN providers. Those providers receive normal technical request data such as IP address and browser type. Translator: translation runs on your device where possible (Chrome Translator or OPUS-MT models); text is only sent to a translation server if you configure your own DeepL proxy URL.", "No ads and no sale of personal data. No third-party advertising analytics are included in this beta build.", "Your controls: export or delete local data from Profile/Settings where available, sign out to stop syncing, and clear this site's browser storage to remove local data. For cloud deletion, contact the beta organiser through the channel that invited you.", "Children: if you are below the age where you can consent locally, use Sonoro with a parent/guardian's permission and supervision."], "terms_body": ["Beta service: Sonoro is provided for testing and learning. Features, passages, scores and availability may change or stop without notice.", "Learning feedback: pronunciation scores and AI-scene replies can be wrong. They are not medical, educational-placement, immigration, employment or exam certification decisions.", "Your account: keep your password private and tell the beta organiser if you think someone else used your account. Don't impersonate others or try to access another person's data.", "Safe use: don't enter passwords, payment details, precise addresses or other sensitive information in scenes, custom passages or practice text. Don't use Sonoro to harass, cheat in a live assessed task, or break the law.", "Content: passages and app materials are for your personal practice. News passages remain subject to their source's rights and are labelled with source/link where provided.", "Feedback: by sending beta feedback, you allow it to be used to improve Sonoro without payment, while your personal data remains handled under the Privacy notice.", "No warranty: the beta is provided 'as is'. To the extent allowed by law, the organiser is not liable for lost progress or indirect losses from beta use. Nothing here removes rights you cannot legally waive."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
+(()=>{"use strict";const L="en",T={"beta": "Beta", "privacy": "Privacy", "terms": "Terms", "guide": "Guide", "close": "Close", "start": "Start practising", "skip": "Skip", "welcome": "Welcome to Sonoro", "sub": "A beta pronunciation coach. Scores are practice feedback, not an exam result.", "steps": [["1 · Listen", "Hear the passage or scene first."], ["2 · Speak", "Read the whole section. Sonoro waits until you finish."], ["3 · Improve", "Check sounds, tap hard words, and grow your garden."]], "mic": "Microphone is only used when you press Record. In Scenes, don't say passwords, addresses, or other private details.", "privacy_body": ["What stays on this device: your profile, progress, words, settings and garden are saved in browser storage unless you choose cloud sync.", "Microphone & speech: phoneme scoring runs in your browser where available. Your browser's speech-recognition service may process audio under that browser provider's policy; Sonoro does not intentionally upload recordings to its own server.", "Cloud account (optional): if you sign in and sync, Firebase Authentication/Firestore stores your email/account ID and learning progress so you can use another device. Only your signed-in account should access your synced document.", "Downloads: the app may download speech/voice models and audio from its hosting/CDN providers. Those providers receive normal technical request data such as IP address and browser type. Translator: translation runs on your device where possible (Chrome Translator or OPUS-MT models); text is only sent to a translation server if you configure your own DeepL proxy URL. Live AI scenes run on-device by default (downloadable model); if you set a cloud proxy URL for scenes, scene conversation text is sent to that proxy.", "No ads and no sale of personal data. No third-party advertising analytics are included in this beta build.", "Your controls: export or delete local data from Profile/Settings where available, sign out to stop syncing, and clear this site's browser storage to remove local data. For cloud deletion, contact the beta organiser through the channel that invited you.", "Children: if you are below the age where you can consent locally, use Sonoro with a parent/guardian's permission and supervision."], "terms_body": ["Beta service: Sonoro is provided for testing and learning. Features, passages, scores and availability may change or stop without notice.", "Learning feedback: pronunciation scores and AI-scene replies can be wrong. They are not medical, educational-placement, immigration, employment or exam certification decisions.", "Your account: keep your password private and tell the beta organiser if you think someone else used your account. Don't impersonate others or try to access another person's data.", "Safe use: don't enter passwords, payment details, precise addresses or other sensitive information in scenes, custom passages or practice text. Don't use Sonoro to harass, cheat in a live assessed task, or break the law.", "Content: passages and app materials are for your personal practice. News passages remain subject to their source's rights and are labelled with source/link where provided.", "Feedback: by sending beta feedback, you allow it to be used to improve Sonoro without payment, while your personal data remains handled under the Privacy notice.", "No warranty: the beta is provided 'as is'. To the extent allowed by law, the organiser is not liable for lost progress or indirect losses from beta use. Nothing here removes rights you cannot legally waive."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 function close(o){o.remove();document.body.style.overflow=""}
 function modal(title,build){document.querySelectorAll(".sonoro-beta-overlay").forEach(x=>x.remove());const o=el("div","sonoro-beta-overlay");o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);const c=el("div","sonoro-beta-card");c.append(el("h2","",title));build(c,o);o.append(c);o.addEventListener("click",e=>{if(e.target===o)close(o)});o.addEventListener("keydown",e=>{if(e.key==="Escape")close(o)});document.body.append(o);document.body.style.overflow="hidden";const b=c.querySelector("button");if(b)b.focus();return o}
