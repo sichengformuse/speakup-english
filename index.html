@@ -212,6 +212,13 @@ body.is-recording .sticky-recbar{position:fixed;left:12px;right:12px;bottom:calc
 .vr-hot{position:absolute;z-index:4;border:2px solid rgba(255,255,255,.9);background:rgba(255,217,138,.92);border-radius:999px;width:38px;height:38px;font-size:19px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .vr-tip{position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(10,25,30,.88);color:#fff;padding:8px 14px;border-radius:999px;font-weight:700;max-width:90%;text-align:center}
 .vr-floor{position:absolute;left:-260px;right:-260px;bottom:-30px;height:120px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 2px,transparent 2px 90px),linear-gradient(180deg,rgba(255,255,255,.25),rgba(0,0,0,.28));transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
+
+/* scene spring-parallax (garden standard) */
+.vr-obj{will-change:transform}
+.vr-npc{will-change:transform}
+.vr-hot{animation:vrHotPulse 2.2s ease-in-out infinite}
+@keyframes vrHotPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@media(prefers-reduced-motion:reduce){.vr-hot{animation:none}}
 .choice{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;cursor:pointer;min-height:52px}
 .choice.on{border-color:var(--teal);background:var(--chip);font-weight:700}
 
@@ -278,6 +285,7 @@ body.is-recording .passage,.rec-reading .passage{font-size:27px}
 .garden-scene.compact{max-width:780px}
 .garden-scene svg{display:block;width:100%;height:auto}
 .garden-legend{text-align:center}
+.garden-how{margin:8px 0 4px;padding:10px 14px;border:2px solid #171321;border-radius:16px;background:#e9fbe7;box-shadow:3px 3px 0 #171321;font-size:15px;line-height:1.55;color:#243b22}
 .g-cloud{animation:gCloud 10s ease-in-out infinite alternate}
 .g-cloud2{animation-duration:15s;animation-delay:-5s}
 @keyframes gCloud{from{transform:translateX(-10px)}to{transform:translateX(20px)}}
@@ -308,6 +316,8 @@ body.is-recording .passage,.rec-reading .passage{font-size:27px}
 .g-plot:hover .g-mound,.g-plot:focus .g-mound{stroke:#ffe45e;stroke-width:3.5}
 .g-plot:focus-visible .g-hit{stroke:#5b2ee5;stroke-dasharray:6 5;fill:rgba(255,228,94,.16)}
 .g-nori-tap{cursor:pointer}
+.g-clock{pointer-events:none}
+.garden-scene .g-sun,.garden-scene .g-moon{will-change:transform,opacity}
 .g-tip{pointer-events:none;opacity:0;transition:opacity .18s ease}
 .g-tip.on{opacity:1}
 .g-eye{transform-box:fill-box;transform-origin:center}
@@ -360,6 +370,32 @@ details.more>summary{cursor:pointer}details.more[open]>summary{margin-bottom:8px
 .celebrate-nori{width:52px;height:52px;flex:0 0 auto;border-radius:50% 50% 46% 46%;background:linear-gradient(140deg,#ff8a5c,#ff4d6d);border:3px solid #171321;display:flex;align-items:center;justify-content:center;font-size:24px;animation:noriCelebrate .9s cubic-bezier(.34,1.56,.64,1) .1s both}
 .celebrate-sub{display:block;font-size:13px;font-weight:700;color:#5b5470}
 @media(prefers-reduced-motion:reduce){#app.view-enter>*,.score-reveal,.word-in,.chip,.nori-react,.garden-bloom .g-plant,.celebrate-banner,.celebrate-nori{animation:none!important}button,.btn,.pcard{transition:none}}
+
+/* sonoro-progress-v1: decluttered progress */
+.prog-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.prog-head h1,.prog-head h2{margin:0}
+.prog-head .sub{margin:4px 0 0}
+.prog-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}
+.prog-stat{border:2.5px solid #171321;border-radius:20px;padding:14px 10px;text-align:center;box-shadow:4px 4px 0 #171321}
+.prog-stat b{display:block;font-size:30px;font-weight:950;line-height:1}
+.prog-stat span{display:block;margin-top:5px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;opacity:.75}
+.prog-stat.c1{background:#ffe45e}.prog-stat.c2{background:#b2f2bb}.prog-stat.c3{background:#ffc9c9}.prog-stat.c4{background:#a5d8ff}
+.prog-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.prog-grid>.card{margin:0}
+.prog-sec{margin:0 0 8px!important;font-size:19px}
+.prog-level{font-size:40px;font-weight:950;line-height:1}
+.prog-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:2px dashed rgba(23,19,33,.18)}
+.prog-row:last-child{border-bottom:none}
+.prog-row .t{font-weight:800;line-height:1.3}
+.prog-row .m{font-size:13px;color:#5d5570;margin-top:2px;line-height:1.4}
+.prog-pill{flex:0 0 auto;min-width:52px;text-align:center;border:2.5px solid #171321;border-radius:999px;padding:6px 10px;font-weight:950;box-shadow:3px 3px 0 #171321}
+.prog-pill.good{background:#b2f2bb}.prog-pill.ok{background:#ffe89a}.prog-pill.low{background:#ffc9c9}
+.prog-more{margin-top:8px}
+.prog-more summary{cursor:pointer;font-weight:900;padding:10px 0;min-height:44px}
+.prog-empty{text-align:center;padding:28px 18px}
+.prog-empty .big-emo{font-size:44px;display:block;margin-bottom:8px}
+@media(max-width:640px){.prog-stats{grid-template-columns:repeat(2,1fr)}.prog-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -561,7 +597,7 @@ function applyReadability(p){
 var state = { view:"home", level:"All", cat:"All", len:"All", sort:"recommended", q:"",
   passage:null, sessions:[], vocab:{}, readIds:{}, report:null, busy:"", error:"",
   audioBlob:null, audioUrl:null, audioName:"",
-  drillSound:null, drill:null, quiz:null, pairQuiz:null, wordQ:"", diagnostics:[], queueDone:{},
+  drillSound:null, drill:null, quiz:null, pairQuiz:null, wordQ:"", diagnostics:[], queueDone:{},customPlans:[],
   accountId:"guest", accountName:"Guest", accountPanel:false, accountMsg:"",
   diag:null, diagResult:null, recordMode:"whole", sectionIdx:0, sectionReports:{},
   prefs:{rate:1.02,ttsSlow:false,speed:1.15,echo:true,noise:true,agc:true,deviceId:"",loopSentence:false,sentence:0,zhCaptions:false,zhWords:false,calibration:"B",nori:{color:"sunset",accessory:"headphones",expression:"sing"}}, notice:"" };
@@ -595,7 +631,7 @@ function defaultPrefs(){
 function emptyAccountData(){
   return {version:1,updatedAt:new Date().toISOString(),
     cloud:{revision:0,deviceId:deviceId(),lastSyncedAt:null},
-    progress:{sessions:[],readIds:{},vocab:{},custom:[],diagnostics:[],queueDone:{}},
+    progress:{sessions:[],readIds:{},vocab:{},custom:[],diagnostics:[],queueDone:{},customPlans:[]},
     prefs:defaultPrefs()};
 }
 function migrateLegacyGuest(){
@@ -630,7 +666,7 @@ function collectAccountData(){
     progress:{sessions:state.sessions.slice(-100),readIds:state.readIds,
       vocab:state.vocab,
       custom:E.PASSAGES.filter(function(p){return p.category==="Custom"}),
-      diagnostics:state.diagnostics.slice(-20),queueDone:state.queueDone},
+      diagnostics:state.diagnostics.slice(-20),queueDone:state.queueDone,customPlans:(state.customPlans||[]).slice(-30)},
     prefs:state.prefs};
 }
 function saveAccountData(){
@@ -648,6 +684,7 @@ function applyAccountData(data){
   state.vocab=prog.vocab&&typeof prog.vocab==="object"?prog.vocab:{};
   state.diagnostics=Array.isArray(prog.diagnostics)?prog.diagnostics:[];
   state.queueDone=prog.queueDone&&typeof prog.queueDone==="object"?prog.queueDone:{};
+  state.customPlans=Array.isArray(prog.customPlans)?prog.customPlans.slice(-30):[];
   state.prefs=defaultPrefs();
   if(data.prefs)Object.keys(state.prefs).forEach(function(k){
     if(data.prefs[k]!=null)state.prefs[k]=data.prefs[k]});
@@ -2717,6 +2754,9 @@ window.addEventListener("message",function(e){
   var title=String(d.title||"Own-tab reading").slice(0,120);
   if(d.kind==="diagnostic"&&state.diag){
     var step=DIAGNOSTIC_STEPS[state.diag.step];
+    if(trialMode){state.diag.results.push({level:step.level,title:step.title,
+      overall:0,accuracy:0,fluency:0,completeness:0,skipped:true,
+      problemWords:[],soundScores:[]});advanceDiagnostic();return}
     state.diag.results.push({level:step.level,title:step.title,
       overall:num(d.overall),accuracy:num(d.accuracy),fluency:num(d.fluency),
       completeness:num(d.completeness),
@@ -2725,15 +2765,28 @@ window.addEventListener("message",function(e){
     advanceDiagnostic();
     return;
   }
+  if(trialMode){
+    lastRun={seq:++runSeq,kind:d.kind||"passage",title:title,trial:true,
+      discarded:false,session:null,passageId:d.passageId||null};
+    state.notice="🧪 Trial run scored "+num(d.overall)+" overall for \u201c"+title
+      +"\u201d — not saved to history, garden or progress.";
+    render();return}
+  var wasReadOwn=!!(d.passageId&&state.readIds[d.passageId]);
   if(d.passageId)state.readIds[d.passageId]=true;
-  state.sessions.push({title:title,kind:d.kind==="drill"?"drill":"passage",overall:num(d.overall),
+  var ownSession={id:"run-"+Date.now().toString(36)+"-"+(++runSeq),
+    passageId:d.passageId||null,
+    title:title,kind:d.kind==="drill"?"drill":"passage",overall:num(d.overall),
     accuracy:num(d.accuracy),fluency:num(d.fluency),completeness:num(d.completeness),
     when:new Date().toISOString(),
     problemWords:(Array.isArray(d.problemWords)?d.problemWords:[]).slice(0,12).map(function(w){return String(w).slice(0,40)}),
     soundScores:(Array.isArray(d.soundScores)?d.soundScores:[]).slice(0,12).map(function(x){
       return{key:String(x.key||"").slice(0,20),label:String(x.label||"").slice(0,80),
         score:num(x.score),weak:Math.max(0,Math.round(+x.weak)||0),
-        attempts:Math.max(0,Math.round(+x.attempts)||0)}})});
+        attempts:Math.max(0,Math.round(+x.attempts)||0)}})};
+  state.sessions.push(ownSession);
+  lastRun={seq:runSeq,kind:ownSession.kind,title:title,trial:false,
+    discarded:false,session:ownSession,passageId:d.passageId||null,
+    wasRead:wasReadOwn,ownTab:true};
   /* Words are manual-only: problem words are not auto-added. */saveProgress();
   state.notice="Phoneme score received from the recorder tab: "+num(d.overall)
     +" overall for \u201c"+title+"\u201d. See Progress for history.";
@@ -2779,6 +2832,71 @@ function updateRecHighlight(){
   var cur=document.querySelector('[data-rec-sent="'+idx+'"]');
   if(cur)cur.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
+/* ---------- trial mode / discard run ----------
+   Misclicks and try-outs should not pollute history, the garden or
+   progress. Trial mode (toggle in the recorder) scores and shows
+   the run but saves nothing. After a normal run, "Don't count
+   this" on the report removes exactly that session again.
+   Trial mode is deliberately NOT persisted: reload = saving again,
+   so a forgotten toggle can never silently eat real practice. */
+var trialMode=false,lastRun=null,runSeq=0;
+window.SonoroTrial={isOn:function(){return trialMode},
+  set:function(v){trialMode=!!v}};
+function trialToggleHtml(){
+  return '<label class="trial-toggle" style="display:flex;gap:8px;align-items:center;'
+    +'min-height:44px;margin:8px 0;padding:8px 12px;border:2.5px dashed #171321;'
+    +'border-radius:999px;background:'+(trialMode?"#ffe3ec":"#fff")+';font-weight:800;cursor:pointer">'
+    +'<input type="checkbox" class="trial-mode" style="width:20px;height:20px"'
+    +(trialMode?" checked":"")+(rec.status==="recording"||rec.status==="stopping"?" disabled":"")
+    +'> 🧪 Trial mode <span class="small" style="font-weight:600">'
+    +(trialMode?"ON — this run will not be saved (no history, garden or progress)"
+               :"off — turn on to try without saving")+'</span></label>'}
+function wireTrialToggle(){
+  document.querySelectorAll(".trial-mode").forEach(function(t){
+    t.onchange=function(){trialMode=t.checked;
+      document.querySelectorAll(".trial-mode").forEach(function(x){x.checked=trialMode});
+      var lab=t.closest(".trial-toggle");
+      if(lab){lab.style.background=trialMode?"#ffe3ec":"#fff";
+        var s=lab.querySelector(".small");if(s)s.textContent=trialMode
+          ?"ON — this run will not be saved (no history, garden or progress)"
+          :"off — turn on to try without saving"}}})}
+function discardRunHtml(r){
+  if(r&&r.__trial)return '<p class="note" data-trial-run="1">🧪 Trial run — '
+    +'not saved to history, garden or progress.</p>';
+  if(lastRun&&!lastRun.discarded&&!lastRun.trial&&lastRun.session
+     &&(!r||r.__runSeq===lastRun.seq))
+    return '<div class="row" style="margin-top:10px"><button class="btn ghost" '
+      +'id="discard-run" type="button" style="color:#b00020">🗑 Don\'t count this run</button>'
+      +'<span class="small">Misclick or just trying? Removes it from history, garden and progress.</span></div>';
+  if(lastRun&&lastRun.discarded&&r&&r.__runSeq===lastRun.seq)
+    return '<p class="note">🗑 Removed — this run no longer counts in history, garden or progress.</p>';
+  return ""}
+function discardLastRun(){
+  if(!lastRun||lastRun.discarded||(!lastRun.session&&!lastRun.onDiscard))return false;
+  if(lastRun.session){
+    var i=state.sessions.indexOf(lastRun.session);
+    if(i>=0)state.sessions.splice(i,1);
+  }
+  /* restore the read-mark only if this run set it and no other
+     saved run of the same passage remains */
+  if(lastRun.passageId&&!lastRun.wasRead
+     &&!state.sessions.some(function(s){return s.passageId===lastRun.passageId}))
+    delete state.readIds[lastRun.passageId];
+  if(lastRun.onDiscard)try{lastRun.onDiscard()}catch(e){}
+  lastRun.discarded=true;
+  saveProgress();
+  state.notice="Removed that run — history, garden and progress no longer include it.";
+  render();return true}
+function wireDiscardRun(){
+  var b=document.getElementById("discard-run");
+  if(b)b.onclick=function(){discardLastRun()}}
+function deleteHistoryRun(idx){
+  var s=state.sessions[idx];if(!s)return;
+  if(!confirm('Remove "'+s.title+'" ('+s.overall+'/100) from history? '
+      +'The garden and progress will no longer count it.'))return;
+  state.sessions.splice(idx,1);
+  if(lastRun&&lastRun.session===s)lastRun.discarded=true;
+  saveProgress();render()}
 function recorderHtml(analyseLabel,compact){
   var h=recReadingHtml();
   h+='<div class="sticky-recbar" id="sticky-recbar"><div class="row">';
@@ -2791,7 +2909,7 @@ function recorderHtml(analyseLabel,compact){
     h+='<button class="btn coral rec-big" id="recbtn" type="button" disabled>Waiting for the microphone…</button>';
   else
     h+='<button class="btn coral rec-big" id="recbtn" type="button">● Record</button>';
-  h+='</div>';
+  h+='</div>'+trialToggleHtml();
   if(rec.status==="recording"){
     h+='<div class="meter" role="meter" aria-label="Microphone level"><i id="meterfill"></i></div>'
       +'<p class="small" style="margin:2px 0">Speak now — the bar should move with your voice. '
@@ -2811,6 +2929,7 @@ function recorderHtml(analyseLabel,compact){
   if(rec.srError)h+='<div class="err" role="alert" id="srerror">'+esc(rec.srError)+'</div>';
   if(rec.error)h+='<div class="err" role="alert">'+esc(rec.error)+'</div>';
   if(state.notice)h+='<div class="ok" role="status">'+esc(state.notice)+'</div>';
+  if(lastRun&&lastRun.ownTab)h+=discardRunHtml(null);
   h+='<div class="row" style="margin-top:12px">'
     +'<label class="btn ghost" for="devrec" style="cursor:pointer">🎙 Device recorder / upload audio</label>'
     +'<input id="devrec" type="file" accept="audio/*" capture style="display:none">'
@@ -2840,6 +2959,7 @@ function recorderHtml(analyseLabel,compact){
   return h;
 }
 function wireRecorder(onAnalyse,ctx){
+  wireTrialToggle();wireDiscardRun();
   rec.pendingScore=onAnalyse;
   if(ctx){rec.ctxTitle=ctx.title||"";rec.ctxText=ctx.text||"";rec.ctxDisplay=ctx.display||ctx.text||"";rec.ctxKind=ctx.kind||"passage";rec.ctxPassageId=ctx.passageId||null}
   queryMicPermission();
@@ -2967,16 +3087,36 @@ function preparePhoneme(){
 }
 function finishReport(report,title,kind,passageId,done){
   state.report=report;state.busy="";
+  report.__trial=!!trialMode;report.__runSeq=++runSeq;
   if(kind==="diagnostic"||kind==="drill-word"){
+    lastRun={seq:runSeq,kind:kind,title:title,trial:!!trialMode,
+      discarded:false,session:null,passageId:passageId||null};
     saveProgress();render();
     if(done)done(report);
     return;
   }
+  if(trialMode){
+    /* scored and shown, but nothing saved: no session, no read-mark,
+       so history, garden, progress and weakest sounds are untouched */
+    lastRun={seq:runSeq,kind:kind||"passage",title:title,trial:true,
+      discarded:false,session:null,passageId:passageId||null};
+    render();
+    var tel=document.getElementById("report");
+    if(tel)tel.scrollIntoView({behavior:"smooth"});
+    if(done)done(report);
+    return;
+  }
+  var wasRead=!!(passageId&&state.readIds[passageId]);
   if(passageId)state.readIds[passageId]=true;
-  state.sessions.push({title:title,kind:kind||"passage",overall:report.overall,accuracy:report.accuracy,
+  var session={id:"run-"+Date.now().toString(36)+"-"+runSeq,
+    passageId:passageId||null,
+    title:title,kind:kind||"passage",overall:report.overall,accuracy:report.accuracy,
     fluency:report.fluency,completeness:report.completeness,when:new Date().toISOString(),
     problemWords:report.problemWords.slice(0,12),
-    soundScores:(report.soundScores||[]).map(function(s){return{key:s.key||s.sound||"",label:s.label,score:s.score,weak:s.weak,attempts:s.attempts}})});
+    soundScores:(report.soundScores||[]).map(function(s){return{key:s.key||s.sound||"",label:s.label,score:s.score,weak:s.weak,attempts:s.attempts}})};
+  state.sessions.push(session);
+  lastRun={seq:runSeq,kind:kind||"passage",title:title,trial:false,
+    discarded:false,session:session,passageId:passageId||null,wasRead:wasRead};
   /* manual-only Words */
   saveProgress();render();
   var el=document.getElementById("report");if(el)el.scrollIntoView({behavior:"smooth"});
@@ -3107,26 +3247,114 @@ function deleteCustomPassage(id){
 var GARDEN_FLOWERS={passage:"🌻",scene:"🌷",drill:"🌼",section:"🌸",diagnostic:"🪻"};
 var GARDEN_SPECIES=[[1,"🌱 First sprout"],[5,"🌼 Daisies"],[10,"🌻 Sunflowers"],
  [25,"🌷 Tulips"],[50,"🪻 Lavender"],[100,"🌳 The big tree"]];
-function gardenData(){
-  var byDay={},kinds={},kindByDay={};
-  (state.sessions||[]).forEach(function(s){
-    var d=new Date(s.when);if(isNaN(d))return;
-    var key=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
-    byDay[key]=(byDay[key]||0)+1;kinds[s.kind||"passage"]=1;kindByDay[key]=s.kind||"passage"});
-  var total=(state.sessions||[]).length;
-  var species=GARDEN_SPECIES.filter(function(x){return total>=x[0]});
-  var next=GARDEN_SPECIES.filter(function(x){return total<x[0]})[0]||null;
-  var dayMs=86400000,today=new Date();today.setHours(0,0,0,0);
-  var days=Object.keys(byDay).map(function(k){var a=k.split("-");return new Date(+a[0],+a[1]-1,+a[2]).getTime()}).sort(function(a,b){return a-b});
-  var streak=0,best=0,run=0,prev=null;
-  days.forEach(function(t){run=(prev!==null&&t-prev===dayMs)?run+1:1;if(run>best)best=run;prev=t});
-  var last=days.length?days[days.length-1]:null;
-  var gap=last===null?null:Math.round((today.getTime()-last)/dayMs);
-  if(gap!==null&&gap<=1){streak=1;for(var i=days.length-1;i>0;i--){if(days[i]-days[i-1]===dayMs)streak++;else break}}
+/* Garden calendar: ONE definition of a day everywhere — the
+   Asia/Singapore calendar day, same as the garden sky/clock,
+   whatever timezone the device is set to. A day is handled as an
+   integer serial (days since epoch, UTC date maths only), so
+   streaks/gaps are exact across month/year boundaries and no
+   device-local Date arithmetic can shift a plot. */
+function gardenDaySerial(y,m,d){return Math.floor(Date.UTC(y,m-1,d)/86400000)}
+function gardenSerialParts(serial){var d=new Date(serial*86400000);
+  return{y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),weekday:d.getUTCDay()}}
+function gardenDayKey(serial){var p=gardenSerialParts(serial);
+  return p.y+"-"+(p.m<10?"0":"")+p.m+"-"+(p.d<10?"0":"")+p.d}
+var __gardenDayFmt=null;
+function gardenSingaporeSerial(when){
+  if(when===null||when===undefined||when===""||typeof when==="boolean")return null;
+  if(typeof when==="number"&&!(when>0))return null;
+  var date=when instanceof Date?when:new Date(when);
+  if(isNaN(date))return null;
+  try{
+    if(!__gardenDayFmt)__gardenDayFmt=new Intl.DateTimeFormat("en-GB",
+      {timeZone:"Asia/Singapore",year:"numeric",month:"2-digit",day:"2-digit"});
+    var y=0,m=0,d=0;
+    __gardenDayFmt.formatToParts(date).forEach(function(p){
+      if(p.type==="year")y=+p.value;else if(p.type==="month")m=+p.value;
+      else if(p.type==="day")d=+p.value});
+    if(y&&m&&d)return gardenDaySerial(y,m,d);
+  }catch(e){}
+  /* fallback: Singapore is UTC+8 year-round, no daylight saving */
+  var sg=new Date(date.getTime()+8*3600000);
+  return gardenDaySerial(sg.getUTCFullYear(),sg.getUTCMonth()+1,sg.getUTCDate())}
+/* records: [{when,kind}] -> per-Singapore-day counts, streak, wilt.
+   Invalid and future-dated records are excluded from everything,
+   so total always equals the sum of the day plots. */
+function gardenSummarize(records,now){
+  var todaySerial=gardenSingaporeSerial(now||new Date());
+  var byDay={},kindCounts={},kindLast={},kinds={},total=0;
+  var first=null,last=null,seen={};
+  (records||[]).forEach(function(r,idx){
+    if(!r)return;
+    var serial=gardenSingaporeSerial(r.when);
+    if(serial===null||serial>todaySerial)return;
+    var key=gardenDayKey(serial),kind=r.kind||"passage";
+    byDay[key]=(byDay[key]||0)+1;kinds[kind]=1;total++;
+    kindCounts[key]=kindCounts[key]||{};kindLast[key]=kindLast[key]||{};
+    kindCounts[key][kind]=(kindCounts[key][kind]||0)+1;
+    kindLast[key][kind]=idx;
+    seen[serial]=1;
+    if(first===null||serial<first)first=serial;
+    if(last===null||serial>last)last=serial});
+  /* flower kind for a day = the kind practised most that day,
+     ties broken by the most recent of the tied kinds */
+  var kindByDay={};
+  Object.keys(kindCounts).forEach(function(key){
+    var bestKind=null,bestN=-1,bestIdx=-1;
+    Object.keys(kindCounts[key]).forEach(function(kind){
+      var n=kindCounts[key][kind],i=kindLast[key][kind];
+      if(n>bestN||(n===bestN&&i>bestIdx)){bestKind=kind;bestN=n;bestIdx=i}});
+    kindByDay[key]=bestKind});
+  var serials=Object.keys(seen).map(Number).sort(function(a,b){return a-b});
+  var best=0,run=0,prev=null;
+  serials.forEach(function(s){
+    run=(prev!==null&&s-prev===1)?run+1:1;
+    if(run>best)best=run;prev=s});
+  var gap=last===null?null:todaySerial-last;
+  var streak=0;
+  if(gap!==null&&gap<=1){streak=1;
+    for(var i=serials.length-1;i>0;i--){
+      if(serials[i]-serials[i-1]===1)streak++;else break}}
   var wilt=gap===null?0:gap<=0?0:gap===1?1:gap===2?2:3;
-  return{total:total,activeDays:Object.keys(byDay).length,byDay:byDay,kindByDay:kindByDay,
-    variety:Object.keys(kinds).length,species:species,next:next,
-    streak:streak,bestStreak:best,gap:gap,wilt:wilt,practicedToday:gap===0}}
+  return{total:total,activeDays:serials.length,byDay:byDay,kindByDay:kindByDay,
+    variety:Object.keys(kinds).length,streak:streak,bestStreak:best,gap:gap,
+    wilt:wilt,practicedToday:gap===0,todaySerial:todaySerial,
+    todayKey:gardenDayKey(todaySerial),firstSerial:first,lastSerial:last}}
+/* The 14 plots: today-13 .. today (Singapore), oldest first, so the
+   top row is the older week and today is bottom-right. Days before
+   the first ever practice are 'beforeStart' (empty soil), never
+   'missed'; only a zero day on/after the first practice is missed. */
+function gardenWindow(g,lang){
+  var wd=lang==="es"?["Do","Lu","Ma","Mi","Ju","Vi","Sá"]
+                    :["Su","Mo","Tu","We","Th","Fr","Sa"];
+  var wdFull=lang==="es"?["dom","lun","mar","mié","jue","vie","sáb"]
+                        :["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var mon=lang==="es"?["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"]
+                     :["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var days=[];
+  for(var i=13;i>=0;i--){
+    var serial=g.todaySerial-i,p=gardenSerialParts(serial),key=gardenDayKey(serial);
+    var n=g.byDay[key]||0,today=i===0;
+    var beforeStart=g.firstSerial===null?!today:serial<g.firstSerial;
+    var missed=n===0&&!today&&!beforeStart;
+    /* month shown on the first plot and whenever the month changes,
+       so 31 Dec -> 1 Jan can never read as going backwards */
+    var showMonth=i===13||p.d===1;
+    var dateLabel=wdFull[p.weekday]+" "+p.d+" "+mon[p.m-1]+" "+p.y;
+    var title=dateLabel+": "+(n
+      ?(lang==="es"?n+" práctica"+(n===1?"":"s"):n+" practice"+(n===1?"":"s"))
+      :today?(lang==="es"?"hoy, todavía no":"today, not yet")
+      :beforeStart?(lang==="es"?"antes de empezar":"before you started")
+      :(lang==="es"?"día perdido":"missed day"));
+    days.push({n:n,today:today,missed:missed,beforeStart:beforeStart,
+      kind:g.kindByDay[key]||null,key:key,serial:serial,dateLabel:dateLabel,
+      label:showMonth?p.d+" "+mon[p.m-1]:wd[p.weekday]+" "+p.d,title:title})}
+  return days}
+function gardenData(){
+  var g=gardenSummarize((state.sessions||[]).map(function(s){
+    return{when:s&&s.when,kind:(s&&s.kind)||"passage"}}));
+  g.species=GARDEN_SPECIES.filter(function(x){return g.total>=x[0]});
+  g.next=GARDEN_SPECIES.filter(function(x){return g.total<x[0]})[0]||null;
+  return g}
 
 /* Actual garden scene: 14 day-plots in two soil rows under a sky.
    Stage by practices that day: 1 = seed sprouting, 2 = leafy sprout
@@ -3140,6 +3368,114 @@ function gardenData(){
    Transform/opacity only -> 60fps, no layout. Pauses off-screen/hidden.
    prefers-reduced-motion: final pose, no loop (taps still show the tip).
    CSS keyframes remain as the no-JS fallback; .g-live disables them. */
+
+/* Real local sky for the garden: sun + moon altitude/hour-angle computed
+   from the current instant for Singapore (1.3521N, 103.8198E), so the
+   scene matches real life in Asia/Singapore whatever the device clock
+   timezone says. Position and colours are continuous functions of the
+   sun's altitude (no fixed per-phase spots); the engine re-applies this
+   every second, so the garden clock and sky stay live. */
+function gardenSky(date,wilt){
+  date=date||new Date();wilt=wilt||0;
+  var LAT=1.3521*Math.PI/180,LON=103.8198;
+  function rad(d){return d*Math.PI/180}
+  function deg(r){return r*180/Math.PI}
+  function n360(d){d%=360;return d<0?d+360:d}
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+  function smooth(a,b,v){var t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}
+  function rgb(hex){return[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]}
+  function mixHex(h1,h2,t){var a=rgb(h1),b=rgb(h2);
+    return "#"+a.map(function(v,i){var n=Math.round(v+(b[i]-v)*t).toString(16);
+      return n.length<2?"0"+n:n}).join("")}
+  /* colour keyframes by sun altitude (deg): night -> twilight -> dawn ->
+     golden -> morning -> day */
+  var STOPS=[-18,-12,-6,0,8,20,45];
+  var KEYS={
+    sky1:["#101c44","#1b2a5e","#5b4a8a","#ff9e7a","#7ec8f7","#8fd8ff","#7ed0ff"],
+    sky2:["#24365f","#3b4a7a","#c97b8a","#ffd9a0","#dff6ff","#e8fbff","#e8fbff"],
+    cloud:["#1e2a52","#2c3a66","#8a7396","#ffe3d3","#ffffff","#ffffff","#ffffff"],
+    hill:["#1d4530","#2e5d43","#4a7a58","#6fae6a","#8fd694","#8fd694","#8fd694"],
+    grass1:["#1f5c33","#2f7a45","#4c9a58","#69c24f","#69c24f","#69c24f","#69c24f"],
+    grass2:["#143d24","#1f5c33","#357a45","#3e9b3a","#3e9b3a","#3e9b3a","#3e9b3a"],
+    sun:["#f8f3d6","#ffd9a0","#ff8c5a","#ffb703","#ffd93b","#ffd93b","#ffd93b"],
+    mtn:["#2c3a66","#43579c","#6a6a9a","#a88a7a","#7fb2d9","#7fb2d9","#7fb2d9"]};
+  var OVERLAY=[[8,12,48,.30],[10,16,60,.24],[70,40,120,.20],[255,150,90,.15],
+    [255,190,110,.06],[255,244,190,0],[255,244,190,0]];
+  var GLOW=[.30,.35,.60,.90,.70,.55,.55];
+  function interp(alt,vals){
+    if(alt<=STOPS[0])return vals[0];
+    for(var i=1;i<STOPS.length;i++)if(alt<=STOPS[i]){
+      var t=(alt-STOPS[i-1])/(STOPS[i]-STOPS[i-1]);
+      return typeof vals[0]==="string"?mixHex(vals[i-1],vals[i],t)
+        :Array.isArray(vals[0])?vals[i-1].map(function(v,j){return v+(vals[i][j]-v)*t})
+        :vals[i-1]+(vals[i]-vals[i-1])*t}
+    return vals[vals.length-1]}
+  /* Singapore wall clock + month (explicit timezone, not device-local) */
+  var clock="",month=date.getMonth();
+  try{
+    var parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Singapore",
+      hour12:false,hour:"2-digit",minute:"2-digit",month:"numeric"}).formatToParts(date);
+    var hh="00",mm="00";
+    parts.forEach(function(p){if(p.type==="hour")hh=p.value;
+      if(p.type==="minute")mm=p.value;if(p.type==="month")month=+p.value-1});
+    clock=(hh==="24"?"00":hh)+":"+mm;
+  }catch(e){
+    clock=("0"+date.getHours()).slice(-2)+":"+("0"+date.getMinutes()).slice(-2)}
+  var season=month>=2&&month<=4?"spring":month>=5&&month<=7?"summer"
+    :month>=8&&month<=10?"autumn":"winter";
+  /* low-precision sun/moon ephemeris (Astronomical Almanac style) */
+  var d=date.getTime()/86400000-10957.5; /* days since J2000.0 */
+  var e=23.439-0.00000036*d;
+  var g=n360(357.529+0.98560028*d),q=n360(280.459+0.98564736*d);
+  var L=n360(q+1.915*Math.sin(rad(g))+0.020*Math.sin(rad(2*g)));
+  var sunRA=n360(deg(Math.atan2(Math.cos(rad(e))*Math.sin(rad(L)),Math.cos(rad(L)))));
+  var sunDec=deg(Math.asin(Math.sin(rad(e))*Math.sin(rad(L))));
+  var Lm=n360(218.316+13.176396*d),Mm=n360(134.963+13.064993*d),F=n360(93.272+13.229350*d);
+  var moonLon=Lm+6.289*Math.sin(rad(Mm)),moonLat=5.128*Math.sin(rad(F));
+  var moonRA=n360(deg(Math.atan2(
+    Math.sin(rad(moonLon))*Math.cos(rad(e))-Math.tan(rad(moonLat))*Math.sin(rad(e)),
+    Math.cos(rad(moonLon)))));
+  var moonDec=deg(Math.asin(Math.sin(rad(moonLat))*Math.cos(rad(e))
+    +Math.cos(rad(moonLat))*Math.sin(rad(e))*Math.sin(rad(moonLon))));
+  var gmst=n360(280.46061837+360.98564736629*d);
+  function body(ra,dec){
+    var ha=n360(gmst+LON-ra);if(ha>180)ha-=360;
+    var alt=deg(Math.asin(Math.sin(rad(dec))*Math.sin(LAT)
+      +Math.cos(rad(dec))*Math.cos(LAT)*Math.cos(rad(ha))));
+    var az=n360(deg(Math.atan2(Math.sin(rad(ha)),
+      Math.cos(rad(ha))*Math.sin(LAT)-Math.tan(rad(dec))*Math.cos(LAT)))+180);
+    /* scene map: x from hour angle (east -> west, smooth through the
+       near-overhead tropical noon), y from altitude above the horizon */
+    return{alt:alt,az:az,ha:ha,
+      x:360+clamp(ha,-105,105)/105*305,
+      y:178-clamp(alt,-8,82)/82*130}}
+  var sun=body(sunRA,sunDec),moon=body(moonRA,moonDec);
+  var daylight=smooth(-6,12,sun.alt),darkness=1-smooth(-12,2,sun.alt);
+  sun.opacity=smooth(-4,2,sun.alt);
+  moon.opacity=smooth(-2,4,moon.alt)*(0.22+0.78*darkness);
+  var phase=sun.alt<-12?"night":sun.alt<2?(sun.ha<0?"dawn":"dusk")
+    :sun.alt<10?(sun.ha<0?"dawn":"golden"):"day";
+  var colors={};Object.keys(KEYS).forEach(function(k){colors[k]=interp(sun.alt,KEYS[k])});
+  var ov=interp(sun.alt,OVERLAY);
+  var overlay="rgba("+Math.round(ov[0])+","+Math.round(ov[1])+","+Math.round(ov[2])
+    +","+Math.round(ov[3]*100)/100+")";
+  var treeBase=season==="autumn"?["#e8590c","#f08c00","#d9480f"]
+    :season==="winter"?["#5f7a6a","#6b8a76","#54705f"]
+    :season==="spring"?["#51cf66","#69db7c","#40c057"]:["#2f9e44","#37b24d","#2b8a3e"];
+  var tree=treeBase.map(function(c){return mixHex(c,"#14351f",darkness*0.72)});
+  if(wilt>=2){ /* lapsed garden: same real sky, drained of colour */
+    ["sky1","sky2","cloud","hill","grass1","grass2","mtn"].forEach(function(k){
+      var c=rgb(colors[k]),grey="#"+[0,1,2].map(function(){
+        var n=Math.round((c[0]+c[1]+c[2])/3).toString(16);
+        return n.length<2?"0"+n:n}).join("");
+      colors[k]=mixHex(colors[k],grey,0.62)});
+    tree=tree.map(function(c){return mixHex(c,"#6e6136",0.72)})}
+  return{phase:phase,season:season,clock:clock,timezone:"Asia/Singapore",
+    sun:sun,moon:moon,colors:colors,tree:tree,overlay:overlay,
+    glow:interp(sun.alt,GLOW),daylight:daylight,darkness:darkness,
+    starOpacity:1-smooth(-14,-4,sun.alt),
+    fireflyOpacity:wilt<2?1-smooth(-8,0,sun.alt):0}}
+
 var __gardenEngine=(function(){
   var scenes=[],raf=0,last=0,started=false;
   var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -3190,6 +3526,17 @@ var __gardenEngine=(function(){
       eyes:q(".g-eye"),arm:q(".g-arm")[0]||null,
       sparkles:q(".g-sparkle"),fx:q(".g-fx")[0]||null,parts:[],
       tip:q(".g-tip")[0]||null,tipT:q(".g-tip-t")[0]||null,tipS:q(".g-tip-s")[0]||null,
+      wilt:parseInt(root.getAttribute("data-wilt")||"0",10),lang:root.getAttribute("data-lang")||"en",
+      svg:q("svg")[0]||null,skyStops:q(".g-sky-stop"),grassStops:q(".g-grass-stop"),
+      glowStop:q(".g-glow-stop")[0]||null,cloudFills:q(".g-cloud-fill"),
+      hill:q(".g-hill")[0]||null,mtn:q(".g-mtn")[0]||null,treeFills:q(".g-tree-fill"),
+      grass2Fills:q(".g-grass2-fill"),grass2Strokes:q(".g-grass2-stroke"),
+      sunG:q(".g-sun")[0]||null,moonG:q(".g-moon")[0]||null,
+      sunGlow:q(".g-sun-glow")[0]||null,moonGlow:q(".g-moon-glow")[0]||null,
+      sunDisc:q(".g-sun-disc")[0]||null,rayLines:q(".g-ray"),
+      starsG:q(".g-stars")[0]||null,firefliesG:q(".g-fireflies")[0]||null,
+      birds:q(".g-birds")[0]||null,overlayEl:q(".g-light-overlay")[0]||null,
+      clockT:q(".g-clock-t")[0]||null,
       tipUntil:0,hop:{x:0,v:0},waveUntil:0};
     /* tap a plant: bounce + burst + day tip (mouse, touch, keyboard) */
     q(".g-plot").forEach(function(plot){
@@ -3216,6 +3563,64 @@ var __gardenEngine=(function(){
       sc.ty=Math.max(-1,Math.min(1,((e.clientY-r.top)/r.height-0.5)*2));kick()});
     root.addEventListener("pointerleave",function(){sc.tx=0;sc.ty=0;kick()});
     return sc}
+  /* live real-time sky: sun/moon/colour/clock from gardenSky(now),
+     re-applied every second so a garden left open tracks real life */
+  function applySky(sc){
+    var sky=gardenSky(new Date(),sc.wilt),c=sky.colors;
+    function set(el,attr,v){if(el)el.setAttribute(attr,v)}
+    sc.skyStops.forEach(function(el,i){set(el,"stop-color",i?c.sky2:c.sky1)});
+    sc.grassStops.forEach(function(el,i){set(el,"stop-color",i?c.grass2:c.grass1)});
+    set(sc.glowStop,"stop-color",c.sun);
+    sc.cloudFills.forEach(function(el){set(el,"fill",c.cloud)});
+    set(sc.hill,"fill",c.hill);set(sc.mtn,"fill",c.mtn);
+    sc.treeFills.forEach(function(el){
+      set(el,"fill",sky.tree[parseInt(el.getAttribute("data-ci")||"0",10)%3])});
+    sc.grass2Fills.forEach(function(el){set(el,"fill",c.grass2)});
+    sc.grass2Strokes.forEach(function(el){set(el,"stroke",c.grass2)});
+    set(sc.sunG,"transform","translate("+sky.sun.x.toFixed(1)+" "+sky.sun.y.toFixed(1)+")");
+    set(sc.sunG,"opacity",sky.sun.opacity.toFixed(3));
+    set(sc.moonG,"transform","translate("+sky.moon.x.toFixed(1)+" "+sky.moon.y.toFixed(1)+")");
+    set(sc.moonG,"opacity",sky.moon.opacity.toFixed(3));
+    set(sc.sunGlow,"cx",sky.sun.x.toFixed(1));set(sc.sunGlow,"cy",sky.sun.y.toFixed(1));
+    set(sc.sunGlow,"opacity",(sky.glow*sky.sun.opacity).toFixed(3));
+    set(sc.moonGlow,"cx",sky.moon.x.toFixed(1));set(sc.moonGlow,"cy",sky.moon.y.toFixed(1));
+    set(sc.moonGlow,"opacity",(0.4*sky.moon.opacity).toFixed(3));
+    set(sc.sunDisc,"fill",c.sun);
+    sc.rayLines.forEach(function(el){set(el,"stroke",c.sun)});
+    if(sc.rays)sc.rays.setAttribute("opacity",((sc.wilt>=2?0.45:0.95)*sky.sun.opacity).toFixed(3));
+    set(sc.starsG,"opacity",sky.starOpacity.toFixed(3));
+    set(sc.firefliesG,"opacity",sky.fireflyOpacity.toFixed(3));
+    set(sc.birds,"opacity",(sc.wilt<2?sky.daylight:0).toFixed(3));
+    if(sc.bee)sc.bee.el.setAttribute("opacity",(sc.wilt<2?sky.daylight:0).toFixed(3));
+    set(sc.overlayEl,"fill",sky.overlay);
+    if(sc.clockT)sc.clockT.textContent=sky.clock+" SGT";
+    sc.root.setAttribute("data-garden-time",sky.clock);
+    sc.root.setAttribute("data-timezone",sky.timezone);
+    sc.root.setAttribute("data-phase",sky.phase);
+    sc.root.setAttribute("data-sun-altitude",sky.sun.alt.toFixed(2));
+    sc.root.setAttribute("data-moon-altitude",sky.moon.alt.toFixed(2));
+    if(sc.svg){var label=sc.svg.getAttribute("aria-label")||"";
+      var names=sc.lang==="es"?{dawn:"amanecer",day:"día",golden:"hora dorada",dusk:"atardecer",night:"noche"}
+        :{dawn:"dawn",day:"daytime",golden:"golden hour",dusk:"dusk",night:"night"};
+      label=label.replace(/\(([^,]+),/,"("+names[sky.phase]+",")
+        .replace(/(Local time|Hora local) \d{2}:\d{2}/,"$1 "+sky.clock);
+      sc.svg.setAttribute("aria-label",label)}}
+  function refreshTime(){
+    scenes=scenes.filter(function(sc){return document.contains(sc.root)});
+    var todayKey=gardenDayKey(gardenSingaporeSerial(new Date()));
+    var stale=scenes.some(function(sc){
+      var d=sc.root.getAttribute("data-garden-date");
+      return d&&d!==todayKey});
+    scenes.forEach(applySky);
+    if(stale&&typeof render==="function"){
+      var ae=document.activeElement;
+      var typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName);
+      var recording=false;
+      try{recording=typeof rec!=="undefined"&&!!rec&&
+        (rec.status==="recording"||rec.active===true)}catch(e){}
+      if(!typing&&!recording){
+        var y=window.scrollY||0;
+        try{render();window.scrollTo(0,y)}catch(e){}}}}
   function pose(sc,now,dt){
     var t=(now-sc.t0)/1000;
     sc.px+=(sc.tx-sc.px)*Math.min(1,dt*4);sc.py+=(sc.ty-sc.py)*Math.min(1,dt*4);
@@ -3289,7 +3694,7 @@ var __gardenEngine=(function(){
   function scan(){
     Array.prototype.forEach.call(document.querySelectorAll(".garden-scene:not(.g-live)"),function(root){
       root.classList.add("g-live");
-      var sc=collect(root);scenes.push(sc);
+      var sc=collect(root);scenes.push(sc);applySky(sc);
       if(reduced){pose(sc,performance.now()+2000,0.016);return}
       if(window.IntersectionObserver){
         new IntersectionObserver(function(es){es.forEach(function(e){sc.visible=e.isIntersecting;if(sc.visible)kick()})},{threshold:0.05}).observe(root)}
@@ -3298,41 +3703,36 @@ var __gardenEngine=(function(){
     if(started)return;started=true;
     scan();
     if(window.MutationObserver)new MutationObserver(function(){scan()}).observe(document.body,{childList:true,subtree:true});
-    document.addEventListener("visibilitychange",kick)}
+    document.addEventListener("visibilitychange",function(){refreshTime();kick()});
+    setInterval(refreshTime,1000)}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
-  return {scan:scan,spring:spring,easeOutBack:easeOutBack,reduced:reduced}})();
+  return {scan:scan,spring:spring,easeOutBack:easeOutBack,reduced:reduced,sky:gardenSky,refreshTime:refreshTime}})();
 
 /* Scene: layered depth (mountains -> trees -> fence -> beds -> foreground),
    sky/moon/fireflies follow local time, canopy + falling particles follow
    the season, warm light + vignette for polish. 14 day-plots, tap for tip. */
 function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
   var uid="gs"+Math.random().toString(36).slice(2,8);
-  var nowD=new Date(),hour=nowD.getHours()+nowD.getMinutes()/60,month=nowD.getMonth();
-  var phase=hour<5||hour>=20?"night":hour<8?"dawn":hour<17?"day":hour<19?"golden":"dusk";
-  var season=month>=2&&month<=4?"spring":month>=5&&month<=7?"summer":month>=8&&month<=10?"autumn":"winter";
+  var sky=gardenSky(new Date(),wilt),phase=sky.phase,season=sky.season;
   var pal=[
     {sky1:"#8fd8ff",sky2:"#e8fbff",sun:"#ffd93b",cloud:"#ffffff",hill:"#8fd694",grass1:"#69c24f",grass2:"#3e9b3a",soil:"#8a5a33",soilD:"#6f4525",stem:"#2e9e44",leaf:"#37b24d",leaf2:"#69db7c"},
     {sky1:"#a5d8e8",sky2:"#fdf6d8",sun:"#ffd93b",cloud:"#ffffff",hill:"#93c98a",grass1:"#74b957",grass2:"#4c9a45",soil:"#96653a",soilD:"#7a4f2a",stem:"#4c9a45",leaf:"#5aa653",leaf2:"#8fce6e"},
     {sky1:"#b8c4cc",sky2:"#e8e2d4",sun:"#e8d9a0",cloud:"#cfd6da",hill:"#9aa578",grass1:"#8a9a58",grass2:"#6b7a45",soil:"#9a7a52",soilD:"#7d5f3d",stem:"#7a7a3d",leaf:"#8a8a4a",leaf2:"#a89a5a"},
     {sky1:"#a8b2ba",sky2:"#ddd6c8",sun:"#d9c98f",cloud:"#bcc4ca",hill:"#8f9474",grass1:"#7d8a52",grass2:"#5f6b40",soil:"#a08059",soilD:"#85663f",stem:"#6e6136",leaf:"#7d6f3d",leaf2:"#99854f"}
   ][wilt]||null;
-  /* time-of-day light (a lapsed garden stays grey, just darker at night) */
-  var light={day:{overlay:"rgba(255,244,190,0)",glow:0.55},
-    dawn:{sky1:"#ffb59e",sky2:"#fff3c4",sun:"#ffb703",cloud:"#fff1e6",overlay:"rgba(255,170,110,.14)",glow:0.8},
-    golden:{sky1:"#ff9e64",sky2:"#ffe8a3",sun:"#ff9505",cloud:"#ffe9d6",overlay:"rgba(255,150,60,.16)",glow:0.9},
-    dusk:{sky1:"#7b5ea7",sky2:"#ffb59e",sun:"#ff8c69",cloud:"#e6d7f2",hill:"#5f8f6a",overlay:"rgba(90,60,160,.18)",glow:0.7},
-    night:{sky1:"#1b2a5e",sky2:"#3b4a7a",sun:"#f8f3d6",cloud:"#2c3a66",hill:"#2e5d43",grass1:"#2f7a45",grass2:"#1f5c33",overlay:"rgba(10,16,60,.22)",glow:0.35}}[phase];
-  if(wilt<2){["sky1","sky2","sun","cloud","hill","grass1","grass2"].forEach(function(k){if(light[k])pal[k]=light[k]})}
-  var treeCols=season==="autumn"?["#e8590c","#f08c00","#d9480f"]
-    :season==="winter"?["#5f7a6a","#6b8a76","#54705f"]
-    :season==="spring"?["#51cf66","#69db7c","#40c057"]:["#2f9e44","#37b24d","#2b8a3e"];
-  if(wilt>=2)treeCols=["#8a8a5a","#9a9a68","#7d7d4f"];
-  if(phase==="night"&&wilt<2)treeCols=["#1f5c3a","#276b44","#1a4d31"];
+  /* continuous real-time light (see gardenSky) */
+  var light={overlay:sky.overlay,glow:sky.glow};
+  pal.sky1=sky.colors.sky1;pal.sky2=sky.colors.sky2;pal.sun=sky.colors.sun;
+  pal.cloud=sky.colors.cloud;pal.hill=sky.colors.hill;
+  pal.grass1=sky.colors.grass1;pal.grass2=sky.colors.grass2;
+  var treeCols=sky.tree;
   var flowerCols={passage:["#ffb703","#7a4a12"],lectura:["#ffb703","#7a4a12"],
     scene:["#ff4d8d","#ffd166"],escena:["#ff4d8d","#ffd166"],
     drill:["#ffffff","#ffb703"],"práctica":["#ffffff","#ffb703"],practica:["#ffffff","#ffb703"],
     section:["#ff8fab","#fff0f3"],"sección":["#ff8fab","#fff0f3"],seccion:["#ff8fab","#fff0f3"],
-    diagnostic:["#9775fa","#5f3dc4"]};
+    diagnostic:["#9775fa","#5f3dc4"],"diagnóstico":["#9775fa","#5f3dc4"],
+    talk:["#4dabf7","#fff3bf"],"conversación":["#4dabf7","#fff3bf"],
+    grammar:["#63e6be","#0b7285"],"gramática":["#63e6be","#0b7285"]};
   var cycle=[["#ffb703","#7a4a12"],["#ff4d8d","#ffd166"],["#ffffff","#ffb703"],["#ff8fab","#fff0f3"],["#9775fa","#5f3dc4"],["#4dabf7","#fff3bf"]];
   function r1(n){return Math.round(n*10)/10}
   function rnd(seed){var x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)}
@@ -3357,8 +3757,8 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     if(kind==="section"||kind==="sección"||kind==="seccion")return petalRing(cx,cy,10,petal,center,5,10);
     return petalRing(cx,cy,13,petal,center,11,9)}
   function stageName(day){
-    if(lang==="es")return day.n===0?(day.today?"semilla de hoy":"día perdido"):day.n===1?"brote":day.n===2?"capullo":"flor";
-    return day.n===0?(day.today?"today's seed":"missed day"):day.n===1?"sprout":day.n===2?"bud":"bloom"}
+    if(lang==="es")return day.n===0?(day.today?"semilla de hoy":day.beforeStart?"aún sin empezar":"día perdido"):day.n===1?"brote":day.n===2?"capullo":"flor";
+    return day.n===0?(day.today?"today's seed":day.beforeStart?"not started yet":"missed day"):day.n===1?"sprout":day.n===2?"bud":"bloom"}
   function plant(day,i,x,base,scale){
     var n=day.n,droop=wilt===0?0:wilt===1?5:wilt===2?13:19;
     if(i%2)droop=-droop;
@@ -3371,7 +3771,9 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
       +'<ellipse cx="0" cy="0" rx="26" ry="7" fill="url(#'+uid+'soil)"/>'
       +'<ellipse cx="-8" cy="-2" rx="13" ry="3" fill="#ffffff" opacity=".16"/>';
     if(n===0){
-      if(day.today&&total>0||total===0){
+      if(day.beforeStart){
+        s+='<circle cx="-10" cy="0" r="1.8" fill="#ffffff" opacity=".35"/><circle cx="9" cy="2" r="1.5" fill="#ffffff" opacity=".3"/>';
+      }else if(day.today){
         s+='<ellipse cx="0" cy="-3" rx="7" ry="5" fill="#d9b380" stroke="#171321" stroke-width="1.8"/>'
           +'<path d="M0-6 q1-10 8-13 M0-6 q-1-9-7-11" stroke="'+pal.leaf+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 5"/>'
           +'<path class="g-sparkle" d="M16-22 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe45e" stroke="#171321" stroke-width="1.2"/>';
@@ -3415,15 +3817,16 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     var tip=day.label+" · "+stageName(day);
     var sub=day.n?(lang==="es"?day.n+" práctica"+(day.n===1?"":"s"):day.n+" practice"+(day.n===1?"":"s"))
       :(day.today?(lang==="es"?"practica para plantarla":"practise to plant it")
+        :day.beforeStart?(lang==="es"?"tu jardín aún no había empezado":"your garden had not started yet")
         :(lang==="es"?"sin práctica ese día":"no practice that day"));
     plots+='<g class="g-plot" tabindex="0" role="button" data-i="'+i+'" data-x="'+x+'" data-y="'+r1(headY)
       +'" data-tip="'+tip+'" data-sub="'+sub+'" aria-label="'+day.title+" — "+stageName(day)+'"><title>'+day.title+'</title>'
       +'<rect class="g-hit" x="'+(x-30)+'" y="'+r1(headY-12)+'" width="60" height="'+r1(base+34-headY)+'" rx="14" fill="transparent" stroke="transparent"/>'
       +plant(day,i,x,base,scale)+'</g>'});
   /* background depth: mountains, trees, fence */
-  var mtnCol=phase==="night"?"#43579c":wilt>=2?"#9aa3a8":"#7fb2d9";
+  var mtnCol=sky.colors.mtn;
   var mountains='<g class="g-layer" data-depth="3">'
-    +'<path d="M-20 210 L90 118 L170 182 L268 104 L372 196 L470 126 L566 198 L650 138 L740 206 V230 H-20z" fill="'+mtnCol+'" opacity=".55"/>'
+    +'<path class="g-mtn" d="M-20 210 L90 118 L170 182 L268 104 L372 196 L470 126 L566 198 L650 138 L740 206 V230 H-20z" fill="'+mtnCol+'" opacity=".55"/>'
     +(season==="winter"?'<path d="M268 104 l-20 24 12-4 9 8 9-9 11 5z M90 118 l-16 19 10-3 7 6 7-7 9 4z M470 126 l-15 18 9-3 7 6 7-7 8 4z" fill="#ffffff" opacity=".9"/>':"")
     +'</g>';
   function tree(x,base,s,ci){
@@ -3431,9 +3834,9 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     var t='<g transform="translate('+x+' '+base+') scale('+s+')">'
       +'<path d="M-5 0 q2-34 5-52 q3 18 5 52z" fill="#7a4a24" stroke="#171321" stroke-width="2.4"/>'
       +'<path d="M0-44 q-16-10-24-24 M0-48 q16-10 24-24" stroke="#7a4a24" stroke-width="5" fill="none" stroke-linecap="round"/>'
-      +'<circle cx="-24" cy="-58" r="24" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
-      +'<circle cx="24" cy="-58" r="24" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
-      +'<circle cx="0" cy="-80" r="30" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
+      +'<circle class="g-tree-fill" data-ci="'+ci+'" cx="-24" cy="-58" r="24" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
+      +'<circle class="g-tree-fill" data-ci="'+ci+'" cx="24" cy="-58" r="24" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
+      +'<circle class="g-tree-fill" data-ci="'+ci+'" cx="0" cy="-80" r="30" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
       +'<ellipse cx="-12" cy="-92" rx="15" ry="9" fill="#ffffff" opacity=".28"/>';
     if(season==="spring"&&wilt<2)for(var k=0;k<9;k++)
       t+='<circle cx="'+r1(-30+rnd(x+k)*60)+'" cy="'+r1(-100+rnd(x*2+k)*52)+'" r="4.2" fill="#ffb7d5" stroke="#171321" stroke-width="1.1"/>';
@@ -3448,28 +3851,39 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
   for(var fx=18;fx<=612;fx+=42)fence+='<rect x="'+fx+'" y="176" width="10" height="46" rx="4" fill="#c98d54" stroke="#171321" stroke-width="2"/>';
   fence='<g class="g-layer" data-depth="8">'+fence
     +'<rect x="10" y="188" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/><rect x="10" y="206" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/></g>';
-  /* celestial: sun by day, moon + stars + fireflies at dusk/night */
-  var sunPos={dawn:[96,96],day:[82,66],golden:[104,104],dusk:[118,124],night:[96,62]}[phase];
+  /* celestial: sun + moon at their real continuous positions for
+     Singapore right now; both always rendered, opacity by altitude,
+     and the engine moves them live every second (see applySky) */
   var rays="";
-  if(phase!=="night")for(var ri=0;ri<12;ri++){var ra=ri/12*Math.PI*2;
-    rays+='<line x1="'+r1(sunPos[0]+Math.cos(ra)*40)+'" y1="'+r1(sunPos[1]+Math.sin(ra)*40)+'" x2="'+r1(sunPos[0]+Math.cos(ra)*54)+'" y2="'+r1(sunPos[1]+Math.sin(ra)*54)+'" stroke="'+pal.sun+'" stroke-width="6" stroke-linecap="round"/>'}
-  var celestial='<circle cx="'+sunPos[0]+'" cy="'+sunPos[1]+'" r="62" fill="url(#'+uid+'glow)" opacity="'+light.glow+'"/>'
-    +(phase==="night"
-      ?'<path d="M118 34 a34 34 0 1 0 22 56 a27 27 0 1 1-22-56z" fill="#f8f3d6" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
-        +'<circle cx="86" cy="52" r="3.4" fill="#171321"/><path d="M78 68 q8 6 16 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
-      :'<g class="g-sunrays" opacity="'+(wilt>=2?0.45:0.95)+'">'+rays+'</g>'
-        +'<circle cx="'+sunPos[0]+'" cy="'+sunPos[1]+'" r="34" fill="'+pal.sun+'" stroke="#171321" stroke-width="3.5"/>'
-        +'<circle cx="'+(sunPos[0]-12)+'" cy="'+(sunPos[1]-6)+'" r="4" fill="#171321"/><circle cx="'+(sunPos[0]+12)+'" cy="'+(sunPos[1]-6)+'" r="4" fill="#171321"/>'
-        +'<path d="M'+(sunPos[0]-14)+' '+(sunPos[1]+8)+' q14 '+(wilt>=2?-6:10)+' 28 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
-        +'<ellipse cx="'+(sunPos[0]-20)+'" cy="'+(sunPos[1]+4)+'" rx="6" ry="4" fill="#ff8fab" opacity=".75"/><ellipse cx="'+(sunPos[0]+20)+'" cy="'+(sunPos[1]+4)+'" rx="6" ry="4" fill="#ff8fab" opacity=".75"/>');
-  var stars="";
-  if(phase==="night"||phase==="dusk")for(var si=0;si<30;si++)
-    stars+='<circle class="g-sparkle" cx="'+r1(16+rnd(si*3)*688)+'" cy="'+r1(12+rnd(si*7)*118)+'" r="'+r1(1.3+rnd(si)*1.9)+'" fill="#fffbe6"/>';
-  var fireflies="";
-  if((phase==="night"||phase==="dusk")&&wilt<2)for(var fi=0;fi<9;fi++){
+  for(var ri=0;ri<12;ri++){var ra=ri/12*Math.PI*2;
+    rays+='<line class="g-ray" x1="'+r1(Math.cos(ra)*40)+'" y1="'+r1(Math.sin(ra)*40)
+      +'" x2="'+r1(Math.cos(ra)*54)+'" y2="'+r1(Math.sin(ra)*54)
+      +'" stroke="'+pal.sun+'" stroke-width="6" stroke-linecap="round"/>'}
+  var celestial='<circle class="g-sun-glow" cx="'+r1(sky.sun.x)+'" cy="'+r1(sky.sun.y)
+      +'" r="62" fill="url(#'+uid+'glow)" opacity="'+r1(sky.glow*sky.sun.opacity)+'"/>'
+    +'<circle class="g-moon-glow" cx="'+r1(sky.moon.x)+'" cy="'+r1(sky.moon.y)
+      +'" r="54" fill="url(#'+uid+'glow)" opacity="'+r1(0.4*sky.moon.opacity)+'"/>'
+    +'<g class="g-moon" transform="translate('+r1(sky.moon.x)+' '+r1(sky.moon.y)
+      +')" opacity="'+r1(sky.moon.opacity)+'">'
+      +'<path d="M22-28 a34 34 0 1 0 22 56 a27 27 0 1 1-22-56z" fill="#f8f3d6" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+      +'<circle cx="-10" cy="-10" r="3.4" fill="#171321"/><path d="M-18 6 q8 6 16 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>'
+    +'<g class="g-sun" transform="translate('+r1(sky.sun.x)+' '+r1(sky.sun.y)
+      +')" opacity="'+r1(sky.sun.opacity)+'">'
+      +'<g class="g-sunrays" opacity="'+r1((wilt>=2?0.45:0.95)*sky.sun.opacity)+'">'+rays+'</g>'
+      +'<circle class="g-sun-disc" cx="0" cy="0" r="34" fill="'+pal.sun+'" stroke="#171321" stroke-width="3.5"/>'
+      +'<circle cx="-12" cy="-6" r="4" fill="#171321"/><circle cx="12" cy="-6" r="4" fill="#171321"/>'
+      +'<path d="M-14 8 q14 '+(wilt>=2?-6:10)+' 28 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
+      +'<ellipse cx="-20" cy="4" rx="6" ry="4" fill="#ff8fab" opacity=".75"/><ellipse cx="20" cy="4" rx="6" ry="4" fill="#ff8fab" opacity=".75"/></g>';
+  var starsInner="";
+  for(var si=0;si<30;si++)
+    starsInner+='<circle class="g-sparkle" cx="'+r1(16+rnd(si*3)*688)+'" cy="'+r1(12+rnd(si*7)*118)+'" r="'+r1(1.3+rnd(si)*1.9)+'" fill="#fffbe6"/>';
+  var stars='<g class="g-stars" opacity="'+r1(sky.starOpacity)+'">'+starsInner+'</g>';
+  var firefliesInner="";
+  for(var fi=0;fi<9;fi++){
     var fxx=60+rnd(fi*11)*560,fyy=196+rnd(fi*13)*96;
-    fireflies+='<g class="g-firefly" data-x="'+r1(fxx)+'" data-y="'+r1(fyy)+'" transform="translate('+r1(fxx)+' '+r1(fyy)+')">'
+    firefliesInner+='<g class="g-firefly" data-x="'+r1(fxx)+'" data-y="'+r1(fyy)+'" transform="translate('+r1(fxx)+' '+r1(fyy)+')">'
       +'<circle r="8" fill="#ffe45e" opacity=".3"/><circle r="3" fill="#fff3bf" stroke="#e8a100" stroke-width="1"/></g>'}
+  var fireflies='<g class="g-fireflies" opacity="'+r1(sky.fireflyOpacity)+'">'+firefliesInner+'</g>';
   /* seasonal falling particles (petals / leaves / snow / pollen) */
   var falls="";
   var fallCols=season==="spring"?["#ffb7d5","#ffd6e8"]:season==="autumn"?["#f08c00","#e8590c","#fab005"]
@@ -3488,7 +3902,7 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     texture+='<ellipse cx="'+r1(42+rnd(ti*29)*552)+'" cy="'+r1(240+rnd(ti*31)*104)+'" rx="'+r1(2.4+rnd(ti)*4.4)
       +'" ry="'+r1(1.4+rnd(ti*3)*2)+'" fill="'+(ti%3?"#000000":"#ffffff")+'" opacity="'+(ti%3?0.2:0.18)+'"/>';
   function tuft(x,y,s){
-    return '<g transform="translate('+x+' '+y+') scale('+s+')" stroke="'+pal.grass2+'" stroke-width="3.4" fill="none" stroke-linecap="round">'
+    return '<g transform="translate('+x+' '+y+') scale('+s+')" class="g-grass2-stroke" stroke="'+pal.grass2+'" stroke-width="3.4" fill="none" stroke-linecap="round">'
       +'<path d="M0 0 q-3-14-10-19 M0 0 q0-16 3-23 M0 0 q4-13 12-17"/></g>'}
   var tufts=tuft(30,238,0.9)+tuft(612,232,0.8)+tuft(24,352,1.05)+tuft(636,350,0.95)+tuft(330,228,0.7)+tuft(150,356,0.85)+tuft(470,358,0.8);
   var mushrooms='<g><path d="M592 344 q2-12 7-12 q5 0 7 12z" fill="#fff8ec" stroke="#171321" stroke-width="2"/>'
@@ -3540,13 +3954,13 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
       +'<path class="g-sparkle" d="M520 250 l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffe45e" stroke="#171321" stroke-width="1.5"/>'
       +'<g class="g-sparkle" fill="#5b2ee5"><ellipse cx="596" cy="202" rx="7" ry="5.4" transform="rotate(-18 596 202)"/><rect x="601" y="176" width="3.6" height="27" rx="1.8"/><path d="M601 176 q13 2 11 14 q-2-8-11-9z"/></g>'
       +'<g class="g-sparkle" fill="#ff4d8d"><ellipse cx="700" cy="190" rx="6" ry="4.6" transform="rotate(-18 700 190)"/><rect x="704.4" y="168" width="3.2" height="23" rx="1.6"/><path d="M704 168 q11 2 9.4 12 q-1.8-7-9.4-7.6z"/></g>':"");
-  var bee=(wilt<2&&(phase==="day"||phase==="golden"||phase==="dawn"))
-    ?'<g class="g-bee" data-x="452" data-y="118" transform="translate(452 118)"><ellipse cx="-3" cy="-11" rx="10" ry="6" fill="#e0f2fe" stroke="#171321" stroke-width="1.8" opacity=".92" transform="rotate(-24 -3 -11)"/>'
+  var bee=(wilt<2)
+    ?'<g class="g-bee" data-x="452" data-y="118" opacity="'+r1(sky.daylight)+'" transform="translate(452 118)"><ellipse cx="-3" cy="-11" rx="10" ry="6" fill="#e0f2fe" stroke="#171321" stroke-width="1.8" opacity=".92" transform="rotate(-24 -3 -11)"/>'
       +'<ellipse cx="0" cy="0" rx="15" ry="11" fill="#ffd93b" stroke="#171321" stroke-width="2.4"/>'
       +'<path d="M-5-10 q3 10 0 20 M4-11 q3 11 0 22" stroke="#171321" stroke-width="4.4" fill="none"/>'
       +'<circle cx="11" cy="-3" r="2.2" fill="#171321"/><path d="M8 4 q4 3 8 0" stroke="#171321" stroke-width="2" fill="none" stroke-linecap="round"/></g>':"";
   var foreground='<g class="g-layer" data-depth="-7">'
-    +'<path d="M0 362 Q180 348 360 360 T720 356 V384 H0z" fill="'+pal.grass2+'"/>'
+    +'<path class="g-grass2-fill" d="M0 362 Q180 348 360 360 T720 356 V384 H0z" fill="'+pal.grass2+'"/>'
     +tuft(52,376,1.25)+tuft(196,378,1.05)+tuft(352,376,1.2)+tuft(512,378,1.0)+tuft(688,376,1.2)
     +'<circle cx="112" cy="372" r="4" fill="#ff8fab" stroke="#171321" stroke-width="1.4"/><circle cx="428" cy="370" r="4" fill="#ffe45e" stroke="#171321" stroke-width="1.4"/><circle cx="606" cy="374" r="4" fill="#c084fc" stroke="#171321" stroke-width="1.4"/>'
     +'</g>';
@@ -3557,27 +3971,33 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
   var label=lang==="es"
     ?"Jardín animado de los últimos 14 días ("+phaseName+", "+seasonName+"): cada planta crece de semilla a brote a flor con la práctica; toca una planta para ver su día y toca a Nori para saludarla"
       +(wilt>=2?"; las plantas están marchitas porque se perdió la racha":"")
+      +". Hora local "+sky.clock+" Asia/Singapore"
     :"Animated garden of the last 14 days ("+phaseName+", "+seasonName+"): each plant grows from seed to sprout to bloom with practice; tap a plant to see its day, tap Nori to say hi"
-      +(wilt>=2?"; the plants are wilted because the streak lapsed":"");
+      +(wilt>=2?"; the plants are wilted because the streak lapsed":"")
+      +". Local time "+sky.clock+" Asia/Singapore";
   var noriTip=lang==="es"?"¡Hola! Soy Nori":"Hi! I'm Nori";
   var noriSub=lang==="es"?(wilt===0?"tu jardín está floreciendo":wilt===1?"un poco de agua, por favor":"practica y revivo el jardín")
     :(wilt===0?"your garden is blooming":wilt===1?"a little water, please":"practise and I'll revive it");
-  return '<div class="garden-scene'+(compact?" compact":"")+'" data-nori-tip="'+noriTip+'" data-nori-sub="'+noriSub+'">'
+  return '<div class="garden-scene'+(compact?" compact":"")+'" data-nori-tip="'+noriTip+'" data-nori-sub="'+noriSub+'"'
+    +' data-wilt="'+wilt+'" data-lang="'+lang+'" data-garden-time="'+sky.clock+'"'
+    +' data-garden-date="'+(days.length?days[days.length-1].key||"":"")+'"'
+    +' data-timezone="'+sky.timezone+'" data-phase="'+sky.phase+'"'
+    +' data-sun-altitude="'+r1(sky.sun.alt)+'" data-moon-altitude="'+r1(sky.moon.alt)+'">'
     +'<svg viewBox="0 0 720 384" role="img" aria-label="'+label+'">'
-    +'<defs><linearGradient id="'+uid+'sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.sky1+'"/><stop offset="1" stop-color="'+pal.sky2+'"/></linearGradient>'
-    +'<linearGradient id="'+uid+'grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.grass1+'"/><stop offset="1" stop-color="'+pal.grass2+'"/></linearGradient>'
+    +'<defs><linearGradient id="'+uid+'sky" x1="0" y1="0" x2="0" y2="1"><stop class="g-sky-stop" offset="0" stop-color="'+pal.sky1+'"/><stop class="g-sky-stop" offset="1" stop-color="'+pal.sky2+'"/></linearGradient>'
+    +'<linearGradient id="'+uid+'grass" x1="0" y1="0" x2="0" y2="1"><stop class="g-grass-stop" offset="0" stop-color="'+pal.grass1+'"/><stop class="g-grass-stop" offset="1" stop-color="'+pal.grass2+'"/></linearGradient>'
     +'<linearGradient id="'+uid+'soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.soil+'"/><stop offset="1" stop-color="'+pal.soilD+'"/></linearGradient>'
     +'<linearGradient id="'+uid+'wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98d54"/><stop offset="1" stop-color="#9a6535"/></linearGradient>'
-    +'<radialGradient id="'+uid+'glow"><stop offset="0" stop-color="'+pal.sun+'" stop-opacity=".85"/><stop offset="1" stop-color="'+pal.sun+'" stop-opacity="0"/></radialGradient>'
+    +'<radialGradient id="'+uid+'glow"><stop class="g-glow-stop" offset="0" stop-color="'+pal.sun+'" stop-opacity=".85"/><stop offset="1" stop-color="'+pal.sun+'" stop-opacity="0"/></radialGradient>'
     +'<radialGradient id="'+uid+'vig" cx=".5" cy=".42" r=".78"><stop offset=".62" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#171321" stop-opacity=".2"/></radialGradient>'
     +'<linearGradient id="'+uid+'nori" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+nc[0]+'"/><stop offset="1" stop-color="'+nc[1]+'"/></linearGradient></defs>'
     +'<rect width="720" height="384" fill="url(#'+uid+'sky)"/>'
     +stars+celestial
-    +'<g class="g-cloud"><path d="M186 72 a24 20 0 0 1 6-39 a34 27 0 0 1 58-12 a30 24 0 0 1 44 16 a22 19 0 0 1-8 35z" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" stroke-linejoin="round"/><ellipse cx="240" cy="66" rx="42" ry="9" fill="#171321" opacity=".08"/></g>'
-    +'<g class="g-cloud g-cloud2" opacity=".94"><path d="M466 58 a21 17 0 0 1 5-33 a30 23 0 0 1 50-10 a26 20 0 0 1 38 14 a19 16 0 0 1-7 29z" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" stroke-linejoin="round"/></g>'
-    +(wilt<2&&phase!=="night"?'<path d="M372 84 q8-9 16 0 q8-9 16 0 M430 104 q7-8 14 0 q7-8 14 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>':"")
+    +'<g class="g-cloud"><path d="M186 72 a24 20 0 0 1 6-39 a34 27 0 0 1 58-12 a30 24 0 0 1 44 16 a22 19 0 0 1-8 35z" class="g-cloud-fill" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" stroke-linejoin="round"/><ellipse cx="240" cy="66" rx="42" ry="9" fill="#171321" opacity=".08"/></g>'
+    +'<g class="g-cloud g-cloud2" opacity=".94"><path d="M466 58 a21 17 0 0 1 5-33 a30 23 0 0 1 50-10 a26 20 0 0 1 38 14 a19 16 0 0 1-7 29z" class="g-cloud-fill" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" stroke-linejoin="round"/></g>'
+    +(wilt<2?'<path class="g-birds" opacity="'+r1(sky.daylight)+'" d="M372 84 q8-9 16 0 q8-9 16 0 M430 104 q7-8 14 0 q7-8 14 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>':"")
     +mountains
-    +'<path d="M0 196 Q150 138 330 182 T720 176 V384 H0z" fill="'+pal.hill+'"/>'
+    +'<path class="g-hill" d="M0 196 Q150 138 330 182 T720 176 V384 H0z" fill="'+pal.hill+'"/>'
     +trees+fence
     +'<path d="M0 226 Q360 202 720 224 V384 H0z" fill="url(#'+uid+'grass)"/>'
     +'<path d="M12 222 L618 208 L654 360 L0 364z" fill="url(#'+uid+'wood)" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
@@ -3590,8 +4010,10 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     +texture+plots+tufts+mushrooms+path+nori+bee+fireflies+falls
     +(wilt===0?'<g class="g-butterfly"><g class="g-wing"><ellipse cx="398" cy="158" rx="13" ry="8" fill="#c084fc" stroke="#171321" stroke-width="2" transform="rotate(-28 398 158)"/></g><g class="g-wing-r"><ellipse cx="424" cy="158" rx="13" ry="8" fill="#f9a8d4" stroke="#171321" stroke-width="2" transform="rotate(28 424 158)"/></g><rect x="408" y="148" width="6" height="22" rx="3" fill="#171321"/></g>':"")
     +foreground+sign
-    +'<rect width="720" height="384" fill="'+light.overlay+'" pointer-events="none"/>'
+    +'<rect class="g-light-overlay" width="720" height="384" fill="'+light.overlay+'" pointer-events="none"/>'
     +'<rect width="720" height="384" fill="url(#'+uid+'vig)" pointer-events="none"/>'
+    +'<g class="g-clock"><rect x="588" y="14" width="118" height="34" rx="17" fill="rgba(23,19,33,.72)" stroke="#ffffff" stroke-width="2"/>'
+    +'<text class="g-clock-t" x="647" y="37" text-anchor="middle" font-size="17" font-weight="900" fill="#ffffff">'+sky.clock+' SGT</text></g>'
     +'<g class="g-fx"></g>'
     +'<g class="g-tip" opacity="0" transform="translate(360 80)"><rect x="-92" y="-30" width="184" height="52" rx="16" fill="#ffffff" stroke="#171321" stroke-width="3"/>'
     +'<path d="M-9 20 L0 34 L9 20z" fill="#ffffff" stroke="#171321" stroke-width="3" stroke-linejoin="round"/>'
@@ -3600,14 +4022,10 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     +'</svg></div>'}
 
 function gardenHtml(compact){
-  var g=gardenData(),days=[],today=new Date();
-  for(var i=13;i>=0;i--){var d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);
-    var key=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(),n=g.byDay[key]||0;
-    days.push({n:n,today:i===0,missed:n===0&&i>0&&g.total>0,kind:g.kindByDay[key]||null,
-      label:["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()]+" "+d.getDate(),
-      title:d.toDateString()+": "+(n?n+" practice"+(n===1?"":"s"):i===0?"today, not yet":"missed day")})}
+  var g=gardenData(),days=gardenWindow(g,"en");
   var scene=gardenSceneHtml(days,g.wilt,g.total,compact,"en",NORI_COLORS[nori().color]);
   var h='<div class="card"><h2 class="sec" style="margin-top:0">Sound Garden</h2>'
+    +'<p class="garden-how">🌱 <strong>How it grows:</strong> practise a little each day — 1 practice sprouts, 2 grows leaves, 3+ blooms. Skip a few days and it droops; one practice waters it back. Your progress never resets. 💧</p>'
     +'<p class="garden-streak">🔥 '+g.streak+'-day streak'+(g.bestStreak>g.streak?' · best '+g.bestStreak:'')
     +(g.practicedToday?' · done today ✓':g.streak?' · practice today to keep it':'')+'</p>'
     +'<p class="note">'+(g.wilt===0?'Nori has watered your garden — it is fresh and blooming.'
@@ -3619,7 +4037,7 @@ function gardenHtml(compact){
     +(g.species.length?' · unlocked: '+g.species.map(function(x){return x[1]}).join(" "):"")
     +(g.next?' · next species '+g.next[1]+' at '+g.next[0]+' total practices (no deadline)':"")
     +'</p>';
-  if(!compact)h+='<p class="small garden-legend">Last 14 days, one plot per day: a seed sprouts with one practice, grows leaves and a bud with two, and blooms with three or more. Cracked dry soil is a missed day; today\'s seed is waiting for you. Tap a plant to see its day, tap Nori to say hi — the sky follows your time of day and the trees change with the season.</p>';
+  if(!compact)h+='<p class="small garden-legend">Last 14 days, one plot per day. Tap a plant to see its day, tap Nori to say hi — the sky follows Singapore time and the trees change with the season.</p>';
   return h+'</div>'}
 
 function home(){
@@ -3824,7 +4242,12 @@ function read(){
     if(state.recordMode==="section"){
       var idx=state.sectionIdx;
       scoreAgainst(secs[idx],p.title+" · Section "+(idx+1),"section",p.id,function(report){
-        state.sectionReports[idx]=report;render()});
+        if(report.__trial){render();return}
+        state.sectionReports[idx]=report;
+        if(lastRun&&lastRun.seq===report.__runSeq)
+          lastRun.onDiscard=function(){
+            if(state.sectionReports[idx]===report)delete state.sectionReports[idx]};
+        render()});
     }else scoreAgainst(p.paragraphs.join(" "),p.title,"passage",p.id);
   },{title:p.title+(isSec?" · Section "+(state.sectionIdx+1):""),text:recText,display:recText,kind:isSec?"section":"passage",passageId:p.id});
   wireReport();
@@ -3900,6 +4323,7 @@ function reportHtml(r){
   }
   if(r.problemWords.length)h+='<p class="note" style="margin-top:12px">Practise these words (tap a word above to save it): '+r.problemWords.slice(0,12).map(esc).join(", ")+'</p>';
   h+='<h2 class="sec">'+(r.method==='phoneme'?'Sounds heard (phoneme transcript)':'What was heard')+'</h2><p class="transcript">'+(r.method==='phoneme'?esc(r.transcript):'“'+esc(r.transcript)+'”')+'</p>';
+  h+=discardRunHtml(r);
   h+='<div class="row" style="margin-top:14px"><button class="btn ghost" id="again">Read it again</button><button class="btn ghost" id="nextp">Another passage</button></div></div>';
   return h;
 }
@@ -3911,6 +4335,7 @@ function wireReport(){
     b.onclick=function(){wordDetail(w)};
     b.onpointerenter=b.onfocus=function(){if(w)preloadWord(w.expected)};
   });
+  wireDiscardRun();
   var a=document.getElementById("again");if(a)a.onclick=function(){state.report=null;clearAudio();render();window.scrollTo(0,0)};
   var n=document.getElementById("nextp");if(n)n.onclick=function(){state.view="home";clearAudio();render();window.scrollTo(0,0)};
   wirePracticeQueue();
@@ -3971,10 +4396,189 @@ function wordDetail(w){
   refreshAudioLocks();
 }
 
+
+/* ---------- custom practice generator ---------- */
+function cpClean(x,n){return String(x||"").replace(/\s+/g," ").trim().slice(0,n||120)}
+function cpTopicWords(topic,need){
+  var t=(topic+" "+need).toLowerCase(),map=[
+   [/travel|trip|holiday|airport|hotel|旅行|旅游|机场|酒店/,"travel"],
+   [/exam|school|homework|class|考试|学校|作业/,"school"],
+   [/business|work|meeting|interview|job|presentation|商务|工作|会议|面试|演讲/,"business"],
+   [/doctor|health|hospital|医生|健康/,"health"],
+   [/food|restaurant|cafe|coffee|食物|餐厅|咖啡/,"food"],
+   [/football|sport|soccer|足球|运动/,"sport"],
+   [/news|world|新闻/,"news"],[/science|technology|科技|科学/,"science"],
+   [/environment|climate|nature|环境|自然/,"nature"]];
+  for(var i=0;i<map.length;i++)if(map[i][0].test(t))return map[i][1];
+  return cpClean(topic,40).toLowerCase()||"daily life";}
+function cpInferSounds(need){
+  var t=need.toLowerCase(),out=[],map=[
+   [/th sound|think|sink|θ/,"th"],[/final|ending|结尾/,"final-consonant"],
+   [/plural|-s ending/,"s-ending"],[/past|walked|-ed/,"ed-ending"],
+   [/cluster|strength/,"cluster"],[/v vs w|very|wary/,"v-w"],
+   [/r vs l|right|light/,"r-l"],[/l vs n|well|feel/,"l-n"],
+   [/vowel|sheep|ship|元音/,"vowel-length"],[/stress|重音/,"word-stress"]];
+  map.forEach(function(m){if(m[0].test(t)&&E.SOUND_INFO[m[1]])out.push(m[1])});
+  return out;}
+function cpPassageText(topicKey,topicLabel,level,words,need){
+  var w=words.slice(0,8),wl=w.join(", ");
+  var open={
+   travel:"Travelling well is not only about reaching a place. It is about noticing people, asking clear questions, and staying calm when plans change.",
+   business:"In a good meeting, clear speaking matters as much as good ideas. People listen more carefully when each point is short, organised, and easy to follow.",
+   school:"Learning becomes easier when we explain an idea in our own words. A clear answer shows what we understand and what we still need to practise.",
+   health:"Looking after our health is a daily habit, not a single decision. Sleep, food, movement, and rest all work together.",
+   food:"Food tells a story about a place and its people. A simple meal can carry memories of family, travel, and celebration.",
+   sport:"Sport teaches patience as well as speed. Players improve when they watch carefully, practise small skills, and support one another.",
+   news:"Good news reporting helps us understand a changing world. We should ask who is speaking, what evidence they give, and what may still be unknown.",
+   science:"Science begins with a careful question. We observe, we test, and we change our minds when the evidence becomes stronger.",
+   nature:"Nature is full of quiet systems working together. Trees, soil, rain, and animals depend on one another in ways we are still learning.",
+   "daily life":"Everyday speaking improves through small, regular practice. Short conversations, read aloud with care, can change how confident we feel."};
+  var p1=open[topicKey]||("Today we are practising "+topicLabel+". Clear speaking helps other people understand not only our words, but also our meaning and our feelings.");
+  var p2="For this practice, slow down on these words: "+wl+". Say each word once slowly, then use it in a short sentence of your own. Accuracy matters more than speed, especially at the ends of words.";
+  var p3=level==="A2"?"Finish by reading the whole text again. Try to sound smooth and friendly. If a word feels hard, repeat only that sentence, then continue."
+    :level==="C1"?"Finally, read the text once more and consider how emphasis changes meaning. A thoughtful pause, a stressed key word, and a precise ending can make the same sentence sound tentative, confident, or persuasive."
+    :"Finally, read the text again at a natural speed. Keep your voice steady, stress the important words, and finish every sentence cleanly before moving on.";
+  if(need)p3+=" Your goal for today is: "+cpClean(need,140).replace(/[.。]+$/,"")+".";
+  return [p1,p2,p3];}
+function cpDialogue(topicKey,topicLabel,level){
+  var d={
+   travel:[["Welcome! Where are you travelling today?","I am travelling for a short holiday, and I would like some help, please."],
+           ["Of course. Do you have your ticket and passport?","Yes, here they are. Could you tell me where I should go next?"],
+           ["Go straight ahead, then turn left. Have a great trip!","Thank you very much. I really appreciate your help."]],
+   business:[["Thanks for joining. Could you introduce your idea?","Certainly. Our idea is simple, practical, and ready to test this month."],
+             ["What is the main benefit for our customers?","It saves them time and makes the whole process much clearer."],
+             ["That sounds promising. What do you need from us?","I would like your feedback today, then we can agree on the next step."]],
+   school:[["Can you explain your answer to the class?","Yes. First I looked at the question carefully, then I chose the most important evidence."],
+           ["Good. Why did you choose that example?","I chose it because it is clear and it supports my main point."],
+           ["Well done. What will you improve next time?","Next time I will speak more slowly and finish each sentence clearly."]],
+   health:[["How have you been feeling this week?","I have been a little tired, but I am sleeping better now."],
+           ["Are you drinking enough water and exercising?","I am trying to walk every day and drink water regularly."],
+           ["That is a good plan. Come back if it gets worse.","Thank you, doctor. I will follow your advice."]],
+   food:[["Good evening! Are you ready to order?","Yes, please. I would like the chicken rice and a cup of tea."],
+         ["Would you like anything else with that?","Could I have some vegetables as well, please?"],
+         ["Of course. Your food will be ready soon.","Thank you very much. It smells wonderful."]],
+   sport:[["That was a great match. How do you feel?","I feel tired but happy. Our team worked hard together."],
+          ["What was the most difficult moment?","The last ten minutes were difficult, but we stayed calm."],
+          ["What will you practise before the next game?","We will practise passing quickly and communicating clearly."]]};
+  return d[topicKey]||[["Hi! What would you like to practise today?","I would like to practise "+topicLabel+" and speak more clearly."],
+    ["Great. What is the hardest part for you?","Sometimes I speak too quickly, so I want to slow down and finish my words."],
+    ["That is a good goal. Shall we try once more?","Yes, please. I will listen carefully and try again."]];}
+function customPracticeHtml(){
+  var weak=weakestSounds().filter(function(w){return w.key&&E.SOUND_INFO[w.key]}).slice(0,3);
+  var weakKeys=weak.map(function(w){return w.key});
+  var level=(state.diagResult&&state.diagResult.cefr)||"B1";
+  var h='<div class="card"><h2 class="sec" style="margin-top:0">✨ Build my practice</h2>'
+   +'<p class="note">Tell Nori what you need. She builds a saved plan with sound drills, a generated passage, and a scene dialogue — matched to your level and weak sounds.</p>'
+   +'<label class="fl" for="cp-need">What do you need? (English or 中文)</label>'
+   +'<textarea class="ta" id="cp-need" placeholder="e.g. I have a school presentation next week and my th sound is weak / 我下周要演讲，th 音不准"></textarea>'
+   +'<div class="row"><div style="flex:2;min-width:160px"><label class="fl" for="cp-topic">Topic</label>'
+   +'<input class="txt" id="cp-topic" placeholder="travel, business, football…"></div>'
+   +'<div style="flex:1;min-width:110px"><label class="fl" for="cp-level">Level</label><select class="sel" id="cp-level">'
+   +["A2","B1","B2","C1"].map(function(l){return '<option'+(l===level?" selected":"")+'>'+l+'</option>'}).join("")+'</select></div>'
+   +'<div style="flex:1;min-width:110px"><label class="fl" for="cp-mins">Minutes</label><select class="sel" id="cp-mins">'
+   +[5,10,20,30].map(function(m){return '<option value="'+m+'"'+(m===10?" selected":"")+'>'+m+' min</option>'}).join("")+'</select></div></div>'
+   +'<label class="fl">Weak sounds to include</label><div class="filters" id="cp-sounds">'
+   +Object.keys(E.SOUND_INFO).map(function(k){
+      return '<button type="button" data-cp-sound="'+k+'" class="'+(weakKeys.indexOf(k)>=0?"on":"")+'">'+esc(E.SOUND_INFO[k].label)+'</button>'}).join("")
+   +'</div>'+(weak.length?'<p class="small">Pre-selected from your scores: '+weak.map(function(w){return esc(w.label)+" ("+w.score+")"}).join(" · ")+'</p>':"")
+   +'<div class="row" style="margin-top:10px"><button class="btn" id="cp-generate" type="button">✨ Generate my practice</button></div>'
+   +'<p class="small" id="cp-msg" role="status"></p></div>';
+  var plans=state.customPlans||[];
+  if(plans.length){
+    h+='<h2 class="sec">My generated practices</h2>'+plans.slice().reverse().map(function(pl){
+      var done=(pl.steps||[]).filter(function(s){return s.done}).length;
+      return '<div class="card"><h3 style="margin:0 0 6px">'+esc(pl.title)+'</h3>'
+       +'<p class="small">'+esc(pl.level)+' · '+pl.mins+' min · '+esc(pl.topicLabel)+' · '+done+'/'+(pl.steps||[]).length+' steps done'
+       +(pl.need?'<br>Need: '+esc(pl.need):"")+'</p>'
+       +'<p class="note">🎯 Drills: '+pl.drillKeys.map(function(k){return esc((E.SOUND_INFO[k]||{}).label||k)}).join(" · ")
+       +'<br>📖 Passage: '+esc(pl.passageTitle)+'<br>🎭 Scene: '+esc(pl.sceneTitle)+'</p>'
+       +'<ol>'+(pl.steps||[]).map(function(s,i){
+          return '<li><label><input type="checkbox" data-cp-step="'+pl.id+':'+i+'"'+(s.done?" checked":"")+'> '
+           +esc(s.label)+' <span class="small">(~'+s.mins+' min)</span></label></li>'}).join("")+'</ol>'
+       +'<details><summary>Scene dialogue</summary>'+pl.dialogue.map(function(t){
+          return '<p class="note"><b>'+esc(t[0])+'</b><br>'+esc(t[1])+'</p>'}).join("")+'</details>'
+       +'<div class="row" style="margin-top:10px">'
+       +'<button class="btn" type="button" data-cp-drill="'+pl.id+'">🎯 Start drills</button>'
+       +'<button class="btn ghost" type="button" data-cp-passage="'+pl.id+'">📖 Read passage</button>'
+       +'<button class="btn ghost" type="button" data-cp-scene="'+pl.id+'">🎭 Open scene</button>'
+       +'<button class="btn ghost" type="button" data-cp-del="'+pl.id+'" style="color:#b00020">🗑 Delete plan</button>'
+       +'</div></div>'}).join("");
+  }
+  return h;}
+function generateCustomPractice(){
+  var need=cpClean(document.getElementById("cp-need").value,240);
+  var topic=cpClean(document.getElementById("cp-topic").value,60);
+  var level=document.getElementById("cp-level").value;
+  var mins=+document.getElementById("cp-mins").value||10;
+  var keys=[];
+  document.querySelectorAll("[data-cp-sound].on").forEach(function(b){keys.push(b.dataset.cpSound)});
+  cpInferSounds(need+" "+topic).forEach(function(k){if(keys.indexOf(k)<0)keys.push(k)});
+  if(!keys.length){var w=weakestSounds().filter(function(x){return x.key&&E.SOUND_INFO[x.key]})[0];
+    keys=[w?w.key:"other"];}
+  keys=keys.slice(0,3);
+  var topicKey=cpTopicWords(topic,need);
+  var topicLabel=topic||topicKey;
+  var words=[];keys.forEach(function(k){(E.SOUND_INFO[k].drillWords||[]).slice(0,4)
+    .forEach(function(w){if(words.indexOf(w)<0)words.push(w)})});
+  var title="My "+level+" "+topicLabel+" practice";
+  var passage={id:"custom-plan-"+Date.now(),title:title,level:level,category:"Custom",
+    source:"Generated for you",date:new Date().toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"}),
+    url:"",note:"Generated from your need: "+(need||topicLabel)+". Hear it in the Kokoro neural voice, then record yourself.",
+    paragraphs:cpPassageText(topicKey,topicLabel,level,words,need)};
+  applyReadability(passage);passage.level=level;
+  E.PASSAGES.unshift(passage);
+  var scene=null,sceneScore=-1;
+  SCENES.forEach(function(s){
+    var score=(s.level===level?2:0)+((s.id+" "+s.title).toLowerCase().indexOf(topicKey)>=0?5:0)
+      +((topicKey==="food"&&s.id==="cafe")||(topicKey==="school"&&s.id==="school")?5:0);
+    if(score>sceneScore){sceneScore=score;scene=s}});
+  var dialogue=cpDialogue(topicKey,topicLabel,level);
+  var dM=Math.max(2,Math.round(mins*0.35)),pM=Math.max(2,Math.round(mins*0.4));
+  var plan={id:"plan-"+Date.now(),createdAt:Date.now(),need:need,topic:topic,topicKey:topicKey,
+    topicLabel:topicLabel,level:level,mins:mins,drillKeys:keys,words:words,
+    passageId:passage.id,passageTitle:passage.title,
+    sceneId:scene?scene.id:null,sceneTitle:scene?scene.title:"Generated dialogue",
+    dialogue:dialogue,title:title,
+    steps:[{label:"Sound drills: "+keys.map(function(k){return E.SOUND_INFO[k].label}).join(" · "),mins:dM,done:false},
+           {label:"Read the generated passage aloud and check your report",mins:pM,done:false},
+           {label:"Practise the scene dialogue — listen, choose, say your line",mins:Math.max(1,mins-dM-pM),done:false}]};
+  state.customPlans=(state.customPlans||[]).concat([plan]).slice(-30);
+  saveProgress();state.notice="Generated and saved: "+title;render();
+  var el=document.querySelector("[data-cp-drill='"+plan.id+"']");
+  if(el)el.scrollIntoView({behavior:"smooth",block:"center"});}
+function wireCustomPractice(){
+  document.querySelectorAll("[data-cp-sound]").forEach(function(b){
+    b.onclick=function(){b.classList.toggle("on")}});
+  var g=document.getElementById("cp-generate");
+  if(g)g.onclick=generateCustomPractice;
+  document.querySelectorAll("[data-cp-step]").forEach(function(c){
+    c.onchange=function(){var parts=c.dataset.cpStep.split(":");
+      var pl=(state.customPlans||[]).filter(function(p){return p.id===parts[0]})[0];
+      if(pl&&pl.steps[+parts[1]]){pl.steps[+parts[1]].done=c.checked;saveProgress();render()}}});
+  document.querySelectorAll("[data-cp-drill]").forEach(function(b){b.onclick=function(){
+    var pl=(state.customPlans||[]).filter(function(p){return p.id===b.dataset.cpDrill})[0];
+    if(!pl)return;state.drillSound=pl.drillKeys[0];
+    state.drill={key:pl.drillKeys[0],index:0,results:[],feedback:null};
+    state.report=null;render();window.scrollTo(0,0)}});
+  document.querySelectorAll("[data-cp-passage]").forEach(function(b){b.onclick=function(){
+    var pl=(state.customPlans||[]).filter(function(p){return p.id===b.dataset.cpPassage})[0];
+    var p=pl&&findPassage(pl.passageId);if(p)openPassage(p)}});
+  document.querySelectorAll("[data-cp-scene]").forEach(function(b){b.onclick=function(){
+    var pl=(state.customPlans||[]).filter(function(p){return p.id===b.dataset.cpScene})[0];
+    if(!pl||!pl.sceneId)return;state.scene={id:pl.sceneId,turn:0,choice:0,scores:{},done:false,yaw:0,pitch:0,xr:null};
+    state.view="scenes";state.report=null;render();window.scrollTo(0,0)}});
+  document.querySelectorAll("[data-cp-del]").forEach(function(b){b.onclick=function(){
+    var pl=(state.customPlans||[]).filter(function(p){return p.id===b.dataset.cpDel})[0];
+    if(!pl||!window.confirm('Delete "'+pl.title+'"? The generated passage stays in My custom passages.'))return;
+    state.customPlans=state.customPlans.filter(function(p){return p.id!==pl.id});
+    saveProgress();render()}});
+}
+
 /* ---------- practice drills + quiz ---------- */
 function practice(){
   var weak=weakestSounds();
   var h='<h1>Practice</h1><p class="sub">One word at a time: hear it, say it, instant phoneme feedback, next.</p>';
+  h+=customPracticeHtml();
   if(weak.length)h+='<div class="info"><strong>Weakest sounds so far:</strong> '
     +weak.slice(0,3).map(function(w){return esc(w.label)+" ("+w.score+")"}).join(" · ")
     +'. Start with those drills.</div>'+practiceQueueHtml(weak,"Your practice queue");
@@ -4031,7 +4635,14 @@ function practice(){
                   :ph.score<80&&ph.competingIpa?' · closer to /'+esc(ph.competingIpa)+'/':"")
                 +'</small></span>'}).join("")+'</div>':"")
           +(f.diagnosis?esc(f.diagnosis):"")
-          +'</div><div class="drill-actions">'
+          +'</div>'+(state.report&&state.report.__trial
+            ?'<p class="note" data-trial-run="1">🧪 Trial run — not counted.</p>'
+            :(lastRun&&!lastRun.discarded&&lastRun.kind==="drill-word"
+              &&state.report&&state.report.__runSeq===lastRun.seq
+              ?'<div class="row"><button class="btn ghost" id="discard-run" type="button" style="color:#b00020">🗑 Don\'t count this run</button></div>'
+              :(lastRun&&lastRun.discarded&&state.report&&state.report.__runSeq===lastRun.seq
+                ?'<p class="note">🗑 Removed — not counted.</p>':"")))
+          +'<div class="drill-actions">'
           +'<button class="btn ghost" id="drill-myword" type="button">▶ B · My word</button>'
           +'<button class="btn ghost" id="drill-retry" type="button">↻ Try again</button>'
           +'<button class="btn" id="drill-next" type="button">'
@@ -4117,9 +4728,15 @@ function practice(){
               diagnosis:rw.diagnosis?rw.diagnosis.message:"",
               reportWord:rw};
             state.drill.feedback=fb;
-            state.drill.results=state.drill.results
-              .filter(function(r){return r.word!==wordNow})
-              .concat([{word:wordNow,score:fb.score}]);
+            if(!report.__trial){
+              state.drill.results=state.drill.results
+                .filter(function(r){return r.word!==wordNow})
+                .concat([{word:wordNow,score:fb.score}]);
+              if(lastRun&&lastRun.seq===report.__runSeq)
+                lastRun.onDiscard=function(){
+                  state.drill.results=state.drill.results
+                    .filter(function(r){return r.word!==wordNow})};
+            }
             /* manual-only Words: drill misses are not auto-added */
             saveProgress();render();
           });
@@ -4128,6 +4745,7 @@ function practice(){
          kind:"drill-word",passageId:null});
     }
   }
+  wireCustomPractice();
   wireReport();
   var qs=document.getElementById("quiz-start")||document.getElementById("quiz-again");
   if(qs)qs.onclick=function(){startQuiz(vocabList)};
@@ -4183,60 +4801,97 @@ function words(){
 
 /* ---------- progress ---------- */
 function progress(){
-  var h='<h1>Progress</h1><p class="sub">'+esc(state.accountName)+'\'s saved history on this device — attempts, trend, diagnostic level and weakest sounds. Device-local only, not cloud.</p>';
+  var pill=function(n){return '<span class="prog-pill '+(n>=80?"good":n>=55?"ok":"low")+'">'+n+'</span>'};
+  var h='<div class="prog-head"><div><h1>📊 Progress</h1><p class="sub">'
+    +esc(state.accountName)+' · saved on this device</p></div></div>';
   if(state.notice)h+='<div class="ok">'+esc(state.notice)+'</div>';
   h+=accountHtml();
+  /* summary first */
+  if(state.sessions.length){
+    var best=Math.max.apply(null,state.sessions.map(function(s){return s.overall}));
+    h+='<div class="prog-stats">'
+      +'<div class="prog-stat c1"><b>'+state.sessions.length+'</b><span>practices</span></div>'
+      +'<div class="prog-stat c2"><b>'+avg()+'</b><span>average</span></div>'
+      +'<div class="prog-stat c3"><b>'+best+'</b><span>best</span></div>'
+      +'<div class="prog-stat c4"><b>'+Object.keys(state.readIds).length+'</b><span>passages read</span></div></div>';
+  }
   h+=gardenHtml(false);
-  h+='<div class="card"><h2 class="sec" style="margin-top:0">🎯 Diagnostic level</h2>'
+  /* level + focus side by side */
+  var weak=weakestSounds();
+  h+='<div class="prog-grid">';
+  h+='<div class="card"><h2 class="sec prog-sec">🎯 Your level</h2>'
     +(state.diagResult
-      ?'<p class="note">Estimated CEFR <strong style="font-size:22px">'+esc(state.diagResult.cefr)+'</strong>'
-        +(state.diagResult.nextLevel?' · working towards '+esc(state.diagResult.nextLevel):'')
-        +' · '+esc(new Date(state.diagResult.when).toLocaleString())
-        +'<br>A2 '+(state.diagResult.levelScores.A2!=null?state.diagResult.levelScores.A2:'—')+' · B1 '+(state.diagResult.levelScores.B1!=null?state.diagResult.levelScores.B1:'skipped')+' · Vocab '+(state.diagResult.vocabScore!=null?state.diagResult.vocabScore:'—')
-        +' · sound words '+(state.diagResult.pairScore!=null?state.diagResult.pairScore:'—')+'</p>'
+      ?'<div class="prog-level">'+esc(state.diagResult.cefr)+'</div>'
+        +'<p class="note" style="margin:6px 0">'
+        +(state.diagResult.nextLevel?'Working towards <strong>'+esc(state.diagResult.nextLevel)+'</strong> · ':'')
+        +esc(new Date(state.diagResult.when).toLocaleDateString([],{day:"numeric",month:"short",year:"numeric"}))+'</p>'
+        +'<details class="prog-more"><summary>Test details</summary><p class="note">'
+        +'A2 '+(state.diagResult.levelScores.A2!=null?state.diagResult.levelScores.A2:'—')
+        +' · B1 '+(state.diagResult.levelScores.B1!=null?state.diagResult.levelScores.B1:'skipped')
+        +' · Vocab '+(state.diagResult.vocabScore!=null?state.diagResult.vocabScore:'—')
+        +' · Sound words '+(state.diagResult.pairScore!=null?state.diagResult.pairScore:'—')
         +((state.diagResult.weakestSounds||[]).length
-          ?'<p class="note">Weakest: '+state.diagResult.weakestSounds.map(function(w){return esc(w.label)+' ('+w.score+')'}).join(' · ')+'</p>':'')
+          ?'<br>Weakest then: '+state.diagResult.weakestSounds.map(function(w){return esc(w.label)+' ('+w.score+')'}).join(' · '):'')
+        +'</p></details>'
       :'<p class="note">No diagnostic yet. A 2-minute test estimates your CEFR level and weakest sounds.</p>')
-    +'<div class="row"><button class="btn" id="diag-open" type="button">'
+    +'<div class="row" style="margin-top:10px"><button class="btn" id="diag-open" type="button">'
     +(state.diagResult?'Retake diagnostic':'Start diagnostic')+'</button></div></div>';
+  h+='<div class="card"><h2 class="sec prog-sec">🔊 Focus next</h2>';
+  if(weak.length){
+    h+=weak.slice(0,4).map(function(w){
+      return '<div class="prog-row"><div class="t">'+esc(w.label)
+        +'<div class="m">'+w.weak+' of '+w.attempts+' tries were weak</div></div>'+pill(w.score)+'</div>'}).join("")
+      +'<div class="row" style="margin-top:12px"><button class="btn ghost" id="go-practice" type="button">Open practice drills</button></div>';
+  }else{
+    h+='<p class="note">No weak sounds spotted yet — read a passage and Nori will find what to work on.</p>';
+  }
+  h+='</div></div>';
   if(!state.sessions.length){
-    h+='<div class="card empty">No readings yet.<br><br><button class="btn" id="go">Choose a passage</button></div>';
+    h+='<div class="card prog-empty"><span class="big-emo">🌱</span>'
+      +'<p class="note">No readings yet. Your scores and history will grow here.</p>'
+      +'<button class="btn" id="go" type="button">Choose a passage</button></div>';
     app.innerHTML=h;wireAccount();
     var d0=document.getElementById("diag-open");if(d0)d0.onclick=startDiagnostic;
     document.getElementById("go").onclick=function(){state.view="home";render()};return;
   }
-  var best=Math.max.apply(null,state.sessions.map(function(s){return s.overall}));
-  h+='<div class="hero"><div class="stats" style="margin-top:0">'
-    +'<div class="stat"><b>'+state.sessions.length+'</b><span>readings</span></div>'
-    +'<div class="stat"><b>'+avg()+'</b><span>average overall</span></div>'
-    +'<div class="stat"><b>'+best+'</b><span>best overall</span></div>'
-    +'<div class="stat"><b>'+Object.keys(state.readIds).length+'</b><span>passages read</span></div></div></div>';
+  /* recent scores + trend, one card */
   var recent=state.sessions.slice(-10);
-  h+='<div class="card"><h2 class="sec" style="margin-top:0">Recent scores</h2><div class="bars">'
-    +recent.map(function(s){return '<div style="height:'+Math.max(6,s.overall)+'%" title="'+esc(s.title)+'"><span>'+s.overall+'</span></div>'}).join("")
-    +'</div><p class="small">Oldest on the left, newest on the right.</p></div>';
-if(state.sessions.length>=2){var half=Math.floor(state.sessions.length/2);
+  var trend='';
+  if(state.sessions.length>=2){
+    var half=Math.floor(state.sessions.length/2);
     var av=function(a){return Math.round(a.reduce(function(n,s){return n+s.overall},0)/a.length)};
     var first=av(state.sessions.slice(0,half)),last=av(state.sessions.slice(half));
-    h+='<div class="card"><h2 class="sec" style="margin-top:0">Trend</h2><p class="note">First half average <strong>'+first+'</strong> → recent average <strong>'+last+'</strong> ('+(last>=first?"+":"")+(last-first)+').</p></div>';}
-  var weak=weakestSounds();
-  if(weak.length)h+='<div class="card"><h2 class="sec" style="margin-top:0">Sounds to work on</h2>'
-    +weak.slice(0,5).map(function(w){
-      return '<div class="soundrow"><span>'+esc(w.label)+'</span><strong>'+w.score+' · '+w.weak+'/'+w.attempts+' weak</strong></div>'}).join("")
-    +'<div class="row" style="margin-top:12px"><button class="btn ghost" id="go-practice">Open practice drills</button></div></div>';
-  h+='<div class="card"><h2 class="sec" style="margin-top:0">History</h2>'
-    +state.sessions.slice().reverse().map(function(s){
-      var when=new Date(s.when);
-      return '<div class="soundrow"><span>'+esc(s.title)+'<br><small style="color:var(--mut)">'
-        +when.toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})
-        +((s.problemWords&&s.problemWords.length)?' · practise: '+s.problemWords.slice(0,5).map(esc).join(", "):'')
-        +'</small></span><strong>'+s.overall+'</strong></div>'}).join("")+'</div>';
+    trend='<p class="note" style="margin:8px 0 0">Trend: <strong>'+first+' → '+last+'</strong> ('
+      +(last>=first?"+":"")+(last-first)+')</p>';
+  }
+  h+='<div class="card"><h2 class="sec prog-sec">📈 Recent scores</h2><div class="bars">'
+    +recent.map(function(s){return '<div style="height:'+Math.max(6,s.overall)+'%" title="'+esc(s.title)+'"><span>'+s.overall+'</span></div>'}).join("")
+    +'</div>'+trend+'</div>';
+  /* history: latest 8, rest behind expand */
+  var row=function(s,idx){
+    var when=new Date(s.when);
+    return '<div class="prog-row"><div><div class="t">'+esc(s.title)+'</div>'
+      +'<div class="m">'+when.toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})
+      +((s.problemWords&&s.problemWords.length)?' · practise: '+s.problemWords.slice(0,5).map(esc).join(", "):'')
+      +'</div></div>'+pill(s.overall)
+      +'<button class="iconbtn" data-delrun="'+idx+'" type="button" '
+      +'aria-label="Remove this run from history" title="Remove this run (misclick / trial)">✕</button></div>'};
+  var all=state.sessions.slice().reverse();
+  var rowAt=function(s,ri){return row(s,state.sessions.length-1-ri)};
+  h+='<div class="card"><h2 class="sec prog-sec">🕘 History</h2>'
+    +'<p class="note">Tap ✕ to remove a misclick or trial run — garden and progress stop counting it.</p>'
+    +all.slice(0,8).map(rowAt).join("")
+    +(all.length>8?'<details class="prog-more"><summary>Show all '+all.length+' practices</summary>'
+      +all.slice(8).map(function(s,ri){return rowAt(s,ri+8)}).join("")+'</details>':'')
+    +'</div>';
   app.innerHTML=h;
   wireAccount();
   var diagOpen2=document.getElementById("diag-open");
   if(diagOpen2)diagOpen2.onclick=startDiagnostic;
   var gp=document.getElementById("go-practice");
   if(gp)gp.onclick=function(){state.view="practice";render();window.scrollTo(0,0)};
+  app.querySelectorAll("[data-delrun]").forEach(function(b){
+    b.onclick=function(){deleteHistoryRun(+b.dataset.delrun)}});
 }
 
 /* ---------- diagnostic test ----------
@@ -4374,13 +5029,17 @@ function finishDiagnostic(){
         skipped:!!r.skipped}}),
     weakestSounds:weakest,problemWords:problemWords.slice(0,12),
     recommended:recs.map(function(r){return r.p.id})};
-  state.diagnostics.push(result);
+  result.__trial=!!trialMode;
+  if(!trialMode)state.diagnostics.push(result);
   state.diagResult=result;
   state.diag=null;
   /* manual-only Words */
   saveProgress();
-  state.notice="Diagnostic saved to "+state.accountName
-    +"'s progress: estimated CEFR "+result.cefr+".";
+  state.notice=trialMode
+    ?"🧪 Trial diagnostic — estimated CEFR "+result.cefr
+      +", not saved to progress."
+    :"Diagnostic saved to "+state.accountName
+      +"'s progress: estimated CEFR "+result.cefr+".";
   render();window.scrollTo(0,0);
 }
 function diagnosticHtml(){
@@ -4416,8 +5075,12 @@ function diagnosticHtml(){
         +r.problemWords.map(esc).join(", ")+'</p>';
     h+='<p class="note">This is a practice estimate from two short excerpts, 12 vocabulary questions and 6 words, '
       +'not an official exam level. Retake it after a few weeks of practice.</p>'
+      +(r.__trial?'<p class="note" data-trial-run="1">🧪 Trial diagnostic — not saved to progress.</p>':"")
       +'<div class="row"><button class="btn" id="diag-again" type="button">Retake diagnostic</button>'
-      +'<button class="btn ghost" id="diag-progress" type="button">See progress</button></div></div>';
+      +'<button class="btn ghost" id="diag-progress" type="button">See progress</button>'
+      +(!r.__trial&&state.diagnostics.indexOf(r)>=0
+        ?'<button class="btn ghost" id="diag-discard" type="button" style="color:#b00020">🗑 Don\'t count this diagnostic</button>':"")
+      +'</div></div>';
     var recs=diagnosticRecommendations(r.cefr,r.problemWords||[],
       (r.weakestSounds||[]).map(function(w){return w.key}).filter(Boolean));
     if(recs.length)h+='<h2 class="sec">Recommended passages for '+esc(r.cefr)
@@ -4478,6 +5141,17 @@ function diagnostic(){
   if(start)start.onclick=startDiagnostic;
   var again=document.getElementById("diag-again");
   if(again)again.onclick=startDiagnostic;
+  var dd=document.getElementById("diag-discard");
+  if(dd)dd.onclick=function(){
+    var r=state.diagResult,i=state.diagnostics.indexOf(r);
+    if(i<0)return;
+    if(!confirm("Don't count this diagnostic? Your saved level goes back to the previous one (or none)."))return;
+    state.diagnostics.splice(i,1);
+    state.diagResult=state.diagnostics.length
+      ?state.diagnostics[state.diagnostics.length-1]:null;
+    saveProgress();
+    state.notice="Diagnostic removed — progress no longer counts it.";
+    render();window.scrollTo(0,0)};
   var prog=document.getElementById("diag-progress");
   if(prog)prog.onclick=function(){state.view="progress";render();window.scrollTo(0,0)};
   app.querySelectorAll("[data-p]").forEach(function(b){
@@ -4515,6 +5189,11 @@ function diagnostic(){
   wireRecorder(function(){
     scoreAgainst(data.text,data.title,"diagnostic",
       data.passage?data.passage.id:null,function(report){
+        if(report.__trial){
+          state.diag.results.push({level:step.level,title:step.title,
+            overall:0,accuracy:0,fluency:0,completeness:0,skipped:true,
+            problemWords:[],soundScores:[]});
+          advanceDiagnostic();return}
         state.diag.results.push({level:step.level,title:step.title,
           overall:report.overall,accuracy:report.accuracy,
           fluency:report.fluency,completeness:report.completeness,
@@ -4678,7 +5357,115 @@ var SCENES=[
              {t:"I am organised, and I always finish what I start.",zh:"我很有条理，总是完成我开始的事情。"}]},
    {npc:"Do you have any questions for us?",zh:"你有什么问题想问我们吗？",
     choices:[{t:"Yes, what training do new staff receive?",zh:"有，新员工会接受什么培训？"},
-             {t:"When will you let candidates know the result?",zh:"你们什么时候通知候选人结果？"}]}]}
+             {t:"When will you let candidates know the result?",zh:"你们什么时候通知候选人结果？"}]}]},
+ {id:"hotel",emo:"🏨",title:"At the hotel",zh:"在酒店",level:"B1",npc:"Receptionist",
+  bg:"linear-gradient(180deg,#ffe0b3 0 45%,#c98a4b 45% 62%,#7a4a26 62%)",
+  turns:[
+   {npc:"Good evening. Do you have a reservation with us?",zh:"晚上好。你在我们这里有预订吗？",
+    choices:[{t:"Yes, I booked a double room for two nights.",zh:"是的，我预订了两晚的双人房。"},
+             {t:"No, I would like a single room, please.",zh:"没有，我想要一间单人房。"}]},
+   {npc:"Breakfast is included. Would you like a quiet room?",zh:"包含早餐。你想要一间安静的房间吗？",
+    choices:[{t:"Yes, please. A room away from the lift would be great.",zh:"好的，离电梯远一点的房间最好。"},
+             {t:"Any room is fine. What time is breakfast?",zh:"什么房间都可以。早餐几点？"}]},
+   {npc:"Here is your key card. Your room is on the fifth floor.",zh:"这是你的房卡。你的房间在五楼。",
+    choices:[{t:"Thank you. Is there Wi-Fi in the room?",zh:"谢谢。房间里有无线网络吗？"},
+             {t:"Thanks. Could someone help with my suitcase?",zh:"谢谢。有人能帮我拿行李箱吗？"}]}]},
+ {id:"doctor",emo:"🩺",title:"At the doctor",zh:"看医生",level:"B1",npc:"Doctor",
+  bg:"linear-gradient(180deg,#d6f2e8 0 45%,#6fbfa5 45% 62%,#35705c 62%)",
+  turns:[
+   {npc:"Hello. What seems to be the problem today?",zh:"你好。今天哪里不舒服？",
+    choices:[{t:"I have had a sore throat and a fever since yesterday.",zh:"我从昨天开始喉咙痛，还发烧。"},
+             {t:"My stomach hurts after I eat.",zh:"我吃东西后肚子疼。"}]},
+   {npc:"Have you taken any medicine for it?",zh:"你吃过什么药吗？",
+    choices:[{t:"Only some painkillers, but they did not help much.",zh:"只吃了一些止痛药，但没什么帮助。"},
+             {t:"No, I wanted to ask you first.",zh:"没有，我想先问问你。"}]},
+   {npc:"You should rest and drink plenty of water.",zh:"你应该休息，多喝水。",
+    choices:[{t:"Thank you. Should I come back if it gets worse?",zh:"谢谢。如果更严重，我应该回来吗？"},
+             {t:"Do I need a note for school tomorrow?",zh:"我明天需要学校病假条吗？"}]}]},
+ {id:"directions",emo:"🧭",title:"Asking directions",zh:"问路",level:"A2",npc:"Local person",
+  bg:"linear-gradient(180deg,#bfe0ff 0 45%,#7aa7d9 45% 62%,#46688f 62%)",
+  turns:[
+   {npc:"Excuse me, are you looking for somewhere?",zh:"打扰一下，你在找什么地方吗？",
+    choices:[{t:"Yes, could you tell me the way to the station?",zh:"是的，你能告诉我去车站的路吗？"},
+             {t:"I am trying to find the city museum.",zh:"我在找市博物馆。"}]},
+   {npc:"Go straight, then turn left at the traffic lights.",zh:"直走，然后在红绿灯处左转。",
+    choices:[{t:"Is it far from here, or can I walk?",zh:"离这里远吗？我可以走路去吗？"},
+             {t:"Turn left at the lights. Got it, thank you.",zh:"在红绿灯左转。明白了，谢谢。"}]},
+   {npc:"It is only about ten minutes on foot.",zh:"步行只要大约十分钟。",
+    choices:[{t:"Great, thank you very much for your help.",zh:"太好了，非常感谢你的帮助。"},
+             {t:"Perfect. I will walk there now.",zh:"太好了，我现在走过去。"}]}]},
+ {id:"restaurant",emo:"🍽️",title:"At a restaurant",zh:"在餐厅",level:"A2",npc:"Waiter",
+  bg:"linear-gradient(180deg,#ffd9c2 0 45%,#d97b54 45% 62%,#8a4530 62%)",
+  turns:[
+   {npc:"Good evening. A table for two tonight?",zh:"晚上好。今晚两位吗？",
+    choices:[{t:"Yes, please. Could we sit near the window?",zh:"是的。我们可以坐在窗边吗？"},
+             {t:"Actually, we are a group of four.",zh:"其实我们有四个人。"}]},
+   {npc:"Are you ready to order, or do you need more time?",zh:"你们准备好点餐了吗，还是需要更多时间？",
+    choices:[{t:"I would like the grilled chicken, please.",zh:"我想要烤鸡，谢谢。"},
+             {t:"What do you recommend today?",zh:"你今天推荐什么？"}]},
+   {npc:"Would you like anything else after your meal?",zh:"餐后还需要什么吗？",
+    choices:[{t:"Just the bill, please. The food was lovely.",zh:"请结账。食物很美味。"},
+             {t:"Could we have two desserts to share?",zh:"我们可以要两份甜点分享吗？"}]}]},
+ {id:"interview2",emo:"🤝",title:"Job interview: teamwork",zh:"面试：团队合作",level:"B2",npc:"Manager",
+  bg:"linear-gradient(180deg,#d8d3f0 0 45%,#8d84c4 45% 62%,#554d85 62%)",
+  turns:[
+   {npc:"Can you give me an example of working in a team?",zh:"你能举一个团队合作的例子吗？",
+    choices:[{t:"In a school project, I organised our tasks and kept everyone on schedule.",zh:"在一个学校项目中，我安排了任务，让大家按计划进行。"},
+             {t:"I once helped new students settle in and feel welcome.",zh:"我曾经帮助新学生适应环境，让他们感到受欢迎。"}]},
+   {npc:"How do you handle disagreement with a colleague?",zh:"你如何处理与同事的分歧？",
+    choices:[{t:"I listen first, then we look for a solution together.",zh:"我先倾听，然后一起寻找解决方案。"},
+             {t:"I stay respectful and focus on the facts, not the person.",zh:"我保持尊重，关注事实，而不是针对个人。"}]},
+   {npc:"Why should we choose you for this role?",zh:"我们为什么应该选择你担任这个职位？",
+    choices:[{t:"I am reliable, curious, and I genuinely enjoy helping people.",zh:"我可靠、好奇，而且真心喜欢帮助别人。"},
+             {t:"I learn quickly and I take responsibility for my work.",zh:"我学得快，并对自己的工作负责。"}]}]},
+ {id:"shopping2",emo:"👟",title:"Shopping for shoes",zh:"买鞋",level:"B1",npc:"Shop assistant",
+  bg:"linear-gradient(180deg,#c2f0d9 0 45%,#5cb98a 45% 62%,#2f7350 62%)",
+  turns:[
+   {npc:"Hello. Are you looking for running shoes today?",zh:"你好。你今天在找跑鞋吗？",
+    choices:[{t:"Yes, I need comfortable shoes for daily training.",zh:"是的，我需要一双舒适的日常训练鞋。"},
+             {t:"I am looking for shoes for school, please.",zh:"我在找上学穿的鞋，谢谢。"}]},
+   {npc:"What size do you usually wear?",zh:"你通常穿多大码？",
+    choices:[{t:"I usually wear size forty-two.",zh:"我通常穿四十二码。"},
+             {t:"I am not sure. Could you measure my feet?",zh:"我不确定。你能帮我量一下脚吗？"}]},
+   {npc:"These are light and they are on sale this week.",zh:"这双很轻，而且本周打折。",
+    choices:[{t:"They feel great. I will take this pair.",zh:"穿着很舒服。我要这双。"},
+             {t:"Could I try a half size bigger, please?",zh:"我可以试大半码的吗？"}]}]},
+ {id:"meeting",emo:"📊",title:"Business meeting",zh:"商务会议",level:"B2",npc:"Team lead",
+  bg:"linear-gradient(180deg,#cfe4ff 0 45%,#6f96c9 45% 62%,#3d5a85 62%)",
+  turns:[
+   {npc:"Thanks everyone. Shall we start with last week's sales figures?",zh:"谢谢大家。我们先从上周的销售数据开始，好吗？",
+    choices:[{t:"Sales rose by eight percent, mainly because of the new online store.",zh:"销售额增长了百分之八，主要是因为新的网店。"},
+             {t:"Before we begin, could we agree on today's priorities?",zh:"开始之前，我们能先确定今天的优先事项吗？"}]},
+   {npc:"What is the biggest risk to the launch next month?",zh:"下个月发布的最大风险是什么？",
+    choices:[{t:"The supplier may deliver late, so we need a backup plan.",zh:"供应商可能延迟交货，所以我们需要备用计划。"},
+             {t:"We need more testing before we promise a date.",zh:"在承诺日期之前，我们需要更多测试。"}]},
+   {npc:"Can you send the action points by Friday?",zh:"你能在周五前发送行动要点吗？",
+    choices:[{t:"Certainly. I will share the summary and deadlines this afternoon.",zh:"当然。我今天下午会分享总结和截止日期。"},
+             {t:"Yes, and I will check progress with each team tomorrow.",zh:"可以，我明天会和每个团队确认进度。"}]}]},
+ {id:"negotiation",emo:"🤝",title:"Negotiating a deal",zh:"谈判交易",level:"C1",npc:"Client",
+  bg:"linear-gradient(180deg,#e6dcff 0 45%,#9a86d6 45% 62%,#5c4a96 62%)",
+  turns:[
+   {npc:"Your proposal is interesting, but the price is higher than we expected.",zh:"你的提案很有意思，但价格比我们预期的高。",
+    choices:[{t:"I understand. The price reflects the support and training included.",zh:"我理解。这个价格包含了支持和培训。"},
+             {t:"Which part of the package matters most to your team?",zh:"这个方案的哪一部分对你的团队最重要？"}]},
+   {npc:"Could you offer a discount if we sign a two-year contract?",zh:"如果我们签两年合同，你能提供折扣吗？",
+    choices:[{t:"We could reduce the annual fee by ten percent on a two-year term.",zh:"两年期限的话，我们可以将年费降低百分之十。"},
+             {t:"We can be flexible on payment terms, though the scope would stay the same.",zh:"付款条件可以灵活，但范围保持不变。"}]},
+   {npc:"That sounds reasonable. What would the next steps be?",zh:"听起来合理。下一步是什么？",
+    choices:[{t:"I will draft the revised agreement for your review tomorrow.",zh:"我明天会起草修订后的协议供你审阅。"},
+             {t:"Let us confirm the terms in writing before we sign.",zh:"签署之前，我们先书面确认条款。"}]}]},
+ {id:"presentation",emo:"🎤",title:"Presenting an idea",zh:"展示想法",level:"C1",npc:"Audience member",
+  bg:"linear-gradient(180deg,#ffe3ec 0 45%,#d67ba3 45% 62%,#8a4568 62%)",
+  turns:[
+   {npc:"Could you summarise your idea in one sentence?",zh:"你能用一句话总结你的想法吗？",
+    choices:[{t:"We help small shops save time by automating their stock checks.",zh:"我们通过自动化库存检查，帮助小商店节省时间。"},
+             {t:"Our app turns a ten-minute task into a thirty-second scan.",zh:"我们的应用把十分钟的任务变成三十秒的扫描。"}]},
+   {npc:"What evidence do you have that customers want this?",zh:"你有什么证据表明顾客想要这个？",
+    choices:[{t:"In our trial, forty shops used it weekly and renewed after a month.",zh:"在试用中，四十家商店每周使用，一个月后都续订了。"},
+             {t:"Shop owners told us stock errors were their biggest daily headache.",zh:"店主告诉我们，库存错误是他们日常最大的麻烦。"}]},
+   {npc:"What will you do with the funding you are asking for?",zh:"你打算如何使用你申请的资金？",
+    choices:[{t:"Most of it will go to product development and customer support.",zh:"大部分将用于产品开发和客户支持。"},
+             {t:"We will hire two engineers and expand to three new cities.",zh:"我们将招聘两名工程师，扩展到三个新城市。"}]}]}
 ];
 
 var SCENE_ART={
@@ -4686,7 +5473,16 @@ var SCENE_ART={
  school:{sky:"linear-gradient(180deg,#bfe8ff,#eaffea 55%,#9ccb8f)",face:"👩🏻‍🏫",far:[["📋 HOMEWORK",36,8,30],["🕘",10,10,58],["🌍",78,10,58],["🪟",88,18,54]],mid:[["📚",10,50,58],["✏️",30,54,46],["🎒",72,52,60],["📖",88,50,52]],near:[["🪑",6,74,70],["📓",34,80,52],["🪑",86,74,70]],hot:[["board","Board — today's homework",44,16],["clock","Clock — a little late!",12,20],["bag","Your school bag",74,58]]},
  shop:{sky:"linear-gradient(180deg,#ffd6e7,#fff0f5 55%,#d99ab2)",face:"🧑🏻",far:[["👗",8,14,66],["🧥",34,12,66],["👕",62,14,66],["👒",86,12,58]],mid:[["🧣",14,50,60],["👜",36,52,56],["👟",66,54,56],["🎁",86,50,58]],near:[["🛍️",6,76,66],["💳",48,82,48],["🛍️",88,76,66]],hot:[["scarf","Scarf — three colours",16,54],["gift","Gift wrapping is free",84,54],["price","Price tags",52,34]]},
  airport:{sky:"linear-gradient(180deg,#9fd0ff,#e8f6ff 55%,#8fb6d9)",face:"👩🏽‍✈️",far:[["✈️",70,8,84],["🛫",12,16,64],["☁️",38,6,58],["☁️",88,22,52]],mid:[["🧳",10,52,62],["🛂",34,50,56],["🧭",66,50,54],["🛄",86,52,58]],near:[["🧳",8,78,72],["🎫",42,82,52],["🧳",88,78,72]],hot:[["passport","Passport check",36,54],["bags","Bag drop",12,58],["gate","Gate 12 →",78,34]]},
- interview:{sky:"linear-gradient(180deg,#dcd6ff,#f2efff 55%,#9a92c4)",face:"🧑🏻‍💼",far:[["🪟",8,12,64],["🏢",40,10,64],["🪟",76,12,64],["💡",58,4,42]],mid:[["💻",12,52,58],["📄",36,54,50],["☕",68,54,48],["🪴",88,50,58]],near:[["🪑",6,76,70],["📁",40,82,52],["🪑",88,76,70]],hot:[["desk","Interview desk",46,62],["cv","Your CV",36,58],["window","Office window",12,20]]}
+ interview:{sky:"linear-gradient(180deg,#dcd6ff,#f2efff 55%,#9a92c4)",face:"🧑🏻‍💼",far:[["🪟",8,12,64],["🏢",40,10,64],["🪟",76,12,64],["💡",58,4,42]],mid:[["💻",12,52,58],["📄",36,54,50],["☕",68,54,48],["🪴",88,50,58]],near:[["🪑",6,76,70],["📁",40,82,52],["🪑",88,76,70]],hot:[["desk","Interview desk",46,62],["cv","Your CV",36,58],["window","Office window",12,20]]},
+ hotel:{sky:"linear-gradient(180deg,#ffe3b3,#fff3d6 55%,#e8b07d)",face:"🧑🏻‍💼",far:[["🛎️", 10, 14, 58], ["🖼️", 38, 10, 60], ["🪟", 74, 12, 64], ["💡", 58, 4, 42]],mid:[["🛋️", 10, 52, 62], ["🧳", 36, 54, 56], ["🔑", 66, 52, 50], ["🪴", 88, 50, 58]],near:[["🧳", 6, 78, 70], ["🛎️", 44, 82, 50], ["🪑", 88, 76, 70]],hot:[["bell", "Reception bell", 14, 58], ["keys", "Key cards", 66, 56], ["lift", "Lift to floor five", 86, 34]]},
+ doctor:{sky:"linear-gradient(180deg,#d9f6ee,#f2fff9 55%,#9fd4c0)",face:"🧑🏽‍⚕️",far:[["🏥", 10, 12, 62], ["🩺", 40, 10, 56], ["🪟", 76, 12, 64], ["🕘", 60, 6, 50]],mid:[["💊", 12, 52, 54], ["🌡️", 36, 54, 52], ["🩹", 66, 52, 54], ["📋", 88, 50, 56]],near:[["🪑", 6, 76, 70], ["💧", 44, 82, 48], ["🪑", 88, 76, 70]],hot:[["chart", "Your chart", 86, 56], ["medicine", "Medicine", 14, 56], ["water", "Drink plenty of water", 46, 80]]},
+ directions:{sky:"linear-gradient(180deg,#a8d8ff,#eaf7ff 55%,#9cc48f)",face:"🧑🏻",far:[["🏙️", 8, 14, 70], ["🚦", 40, 10, 62], ["🏦", 70, 14, 64], ["🌳", 90, 16, 58]],mid:[["🚌", 12, 52, 62], ["🚏", 38, 50, 56], ["🗺️", 66, 52, 54], ["🚲", 88, 54, 56]],near:[["🚶", 6, 78, 64], ["🧭", 46, 82, 50], ["🌳", 90, 74, 68]],hot:[["lights", "Traffic lights — turn left", 42, 20], ["bus", "Bus stop", 38, 56], ["station", "Station — ten minutes", 80, 40]]},
+ restaurant:{sky:"linear-gradient(180deg,#ffe0c7,#fff6ec 55%,#e0a37e)",face:"🧑🏻‍🍳",far:[["🪟", 8, 12, 64], ["🍽️ MENU", 38, 8, 28], ["🪟", 74, 12, 64], ["💡", 58, 4, 42]],mid:[["🍗", 12, 50, 58], ["🥗", 36, 54, 52], ["🍰", 66, 50, 56], ["🍷", 88, 52, 50]],near:[["🪑", 6, 76, 70], ["🍽️", 42, 80, 54], ["🪑", 88, 76, 70]],hot:[["menu", "Menu — grilled chicken", 42, 18], ["window", "Table by the window", 12, 24], ["bill", "The bill, please", 78, 62]]},
+ interview2:{sky:"linear-gradient(180deg,#dcd6ff,#f2efff 55%,#9a92c4)",face:"🧑🏽‍💼",far:[["🪟", 8, 12, 64], ["🤝", 40, 10, 60], ["🪟", 76, 12, 64], ["💡", 58, 4, 42]],mid:[["💻", 12, 52, 58], ["👥", 38, 52, 58], ["☕", 68, 54, 48], ["🪴", 88, 50, 58]],near:[["🪑", 6, 76, 70], ["📁", 42, 82, 52], ["🪑", 88, 76, 70]],hot:[["team", "Teamwork", 40, 56], ["desk", "Interview desk", 48, 64], ["window", "Office window", 12, 20]]},
+ shopping2:{sky:"linear-gradient(180deg,#c9f2dc,#f2fff7 55%,#8fc9a8)",face:"🧑🏻",far:[["👟", 8, 14, 66], ["👟", 36, 12, 60], ["🧦", 64, 14, 56], ["🏃", 88, 14, 60]],mid:[["👟", 14, 50, 62], ["👟", 38, 54, 56], ["🎒", 66, 52, 56], ["🏷️", 88, 50, 52]],near:[["🛍️", 6, 76, 66], ["👟", 46, 80, 58], ["🛍️", 88, 76, 66]],hot:[["shoes", "Running shoes", 16, 54], ["sale", "On sale this week", 86, 54], ["size", "Size forty-two", 50, 36]]},
+ meeting:{sky:"linear-gradient(180deg,#cfe4ff,#eef6ff 55%,#8fb0d9)",face:"🧑🏻‍💼",far:[["📊", 10, 12, 62], ["🪟", 42, 12, 64], ["📈", 74, 12, 60], ["💡", 58, 4, 42]],mid:[["💻", 12, 52, 58], ["📋", 38, 54, 52], ["☕", 66, 54, 48], ["🪴", 88, 50, 58]],near:[["🪑", 6, 76, 70], ["📄", 44, 82, 50], ["🪑", 88, 76, 70]],hot:[["chart", "Sales figures", 14, 24], ["actions", "Action points by Friday", 40, 60], ["risk", "Launch risks", 76, 24]]},
+ negotiation:{sky:"linear-gradient(180deg,#e6dcff,#f7f2ff 55%,#b3a3e0)",face:"🧑🏽‍💼",far:[["🪟", 8, 12, 64], ["🤝", 42, 12, 62], ["🪟", 76, 12, 64], ["💡", 58, 4, 42]],mid:[["📄", 14, 52, 56], ["💻", 40, 54, 56], ["☕", 68, 54, 48], ["🪴", 88, 50, 58]],near:[["🪑", 6, 76, 70], ["✍️", 46, 82, 50], ["🪑", 88, 76, 70]],hot:[["contract", "Two-year contract", 16, 58], ["terms", "Terms in writing", 46, 78], ["window", "Office window", 80, 22]]},
+ presentation:{sky:"linear-gradient(180deg,#ffe3ec,#fff5f8 55%,#e0a3bd)",face:"🧑🏻",far:[["🎤", 10, 14, 60], ["📊", 42, 10, 64], ["💡", 74, 12, 56], ["✨", 90, 8, 48]],mid:[["👥", 12, 52, 60], ["📱", 40, 54, 54], ["👥", 68, 52, 60], ["🪴", 90, 50, 54]],near:[["🪑", 6, 78, 66], ["🎤", 46, 82, 50], ["🪑", 88, 78, 66]],hot:[["idea", "Your idea in one sentence", 44, 24], ["evidence", "Trial evidence", 14, 58], ["funding", "Funding plan", 80, 58]]}
 };
 function sceneArt(s){
  var a=SCENE_ART[s.id]||SCENE_ART.cafe;
@@ -4707,7 +5503,7 @@ function sceneArt(s){
    the buffer source; buttons lock until end). Individual scene-*.m4a
    files are no longer referenced / need not be uploaded. */
 var SCENE_SPRITE_FILES=["assets/audio/scenes-sprite-0.m4a"];
-var SCENE_SPRITE_MAP={"airport-0-a": [0, 0.0, 1.875], "airport-0-b": [0, 2.225, 4.925], "airport-0-npc": [0, 5.275, 8.675], "airport-1-a": [0, 9.025, 11.275], "airport-1-b": [0, 11.625, 13.975], "airport-1-npc": [0, 14.325, 16.925], "airport-2-a": [0, 17.275, 19.9], "airport-2-b": [0, 20.25, 23.325], "airport-2-npc": [0, 23.675, 26.925], "cafe-0-a": [0, 27.275, 29.675], "cafe-0-b": [0, 30.025, 32.375], "cafe-0-npc": [0, 32.725, 35.7], "cafe-1-a": [0, 36.05, 38.575], "cafe-1-b": [0, 38.925, 41.5], "cafe-1-npc": [0, 41.85, 45.1], "cafe-2-a": [0, 45.45, 48.25], "cafe-2-b": [0, 48.6, 51.525], "cafe-2-npc": [0, 51.875, 55.0], "interview-0-a": [0, 55.35, 60.05], "interview-0-b": [0, 60.4, 64.8], "interview-0-npc": [0, 65.15, 68.775], "interview-1-a": [0, 69.125, 72.975], "interview-1-b": [0, 73.325, 76.925], "interview-1-npc": [0, 77.275, 80.25], "interview-2-a": [0, 80.6, 83.5], "interview-2-b": [0, 83.85, 86.725], "interview-2-npc": [0, 87.075, 89.575], "school-0-a": [0, 89.925, 92.65], "school-0-b": [0, 93.0, 96.375], "school-0-npc": [0, 96.725, 100.35], "school-1-a": [0, 100.7, 103.075], "school-1-b": [0, 103.425, 106.85], "school-1-npc": [0, 107.2, 110.375], "school-2-a": [0, 110.725, 112.75], "school-2-b": [0, 113.1, 115.75], "school-2-npc": [0, 116.1, 119.05], "shop-0-a": [0, 119.4, 123.05], "shop-0-b": [0, 123.4, 125.875], "shop-0-npc": [0, 126.225, 128.95], "shop-1-a": [0, 129.3, 132.05], "shop-1-b": [0, 132.4, 134.675], "shop-1-npc": [0, 135.025, 138.425], "shop-2-a": [0, 138.775, 141.475], "shop-2-b": [0, 141.825, 144.625], "shop-2-npc": [0, 144.975, 148.4]};
+var SCENE_SPRITE_MAP={"airport-0-a": [0, 0.0, 1.875], "airport-0-b": [0, 2.225, 4.925], "airport-0-npc": [0, 5.275, 8.675], "airport-1-a": [0, 9.025, 11.275], "airport-1-b": [0, 11.625, 13.975], "airport-1-npc": [0, 14.325, 16.925], "airport-2-a": [0, 17.275, 19.9], "airport-2-b": [0, 20.25, 23.325], "airport-2-npc": [0, 23.675, 26.925], "cafe-0-a": [0, 27.275, 29.675], "cafe-0-b": [0, 30.025, 32.375], "cafe-0-npc": [0, 32.725, 35.7], "cafe-1-a": [0, 36.05, 38.575], "cafe-1-b": [0, 38.925, 41.5], "cafe-1-npc": [0, 41.85, 45.1], "cafe-2-a": [0, 45.45, 48.25], "cafe-2-b": [0, 48.6, 51.525], "cafe-2-npc": [0, 51.875, 55.0], "interview-0-a": [0, 55.35, 60.05], "interview-0-b": [0, 60.4, 64.8], "interview-0-npc": [0, 65.15, 68.775], "interview-1-a": [0, 69.125, 72.975], "interview-1-b": [0, 73.325, 76.925], "interview-1-npc": [0, 77.275, 80.25], "interview-2-a": [0, 80.6, 83.5], "interview-2-b": [0, 83.85, 86.725], "interview-2-npc": [0, 87.075, 89.575], "school-0-a": [0, 89.925, 92.65], "school-0-b": [0, 93.0, 96.375], "school-0-npc": [0, 96.725, 100.35], "school-1-a": [0, 100.7, 103.075], "school-1-b": [0, 103.425, 106.85], "school-1-npc": [0, 107.2, 110.375], "school-2-a": [0, 110.725, 112.75], "school-2-b": [0, 113.1, 115.75], "school-2-npc": [0, 116.1, 119.05], "shop-0-a": [0, 119.4, 123.05], "shop-0-b": [0, 123.4, 125.875], "shop-0-npc": [0, 126.225, 128.95], "shop-1-a": [0, 129.3, 132.05], "shop-1-b": [0, 132.4, 134.675], "shop-1-npc": [0, 135.025, 138.425], "shop-2-a": [0, 138.775, 141.475], "shop-2-b": [0, 141.825, 144.625], "shop-2-npc": [0, 144.975, 148.4], "directions-0-a": [0, 213.175, 216.025], "directions-0-b": [0, 216.375, 219.075], "directions-0-npc": [0, 209.95, 212.825], "directions-1-a": [0, 223.15, 225.775], "directions-1-b": [0, 226.125, 229.175], "directions-1-npc": [0, 219.425, 222.8], "directions-2-a": [0, 232.825, 235.5], "directions-2-b": [0, 235.85, 238.175], "directions-2-npc": [0, 229.525, 232.475], "doctor-0-a": [0, 184.175, 187.725], "doctor-0-b": [0, 188.075, 190.45], "doctor-0-npc": [0, 180.725, 183.825], "doctor-1-a": [0, 193.8, 197.275], "doctor-1-b": [0, 197.625, 200.075], "doctor-1-npc": [0, 190.8, 193.45], "doctor-2-a": [0, 203.825, 206.725], "doctor-2-b": [0, 207.075, 209.6], "doctor-2-npc": [0, 200.425, 203.475], "hotel-0-a": [0, 152.55, 155.45], "hotel-0-b": [0, 155.8, 158.65], "hotel-0-npc": [0, 149.1, 152.2], "hotel-1-a": [0, 162.975, 166.675], "hotel-1-b": [0, 167.025, 170.0], "hotel-1-npc": [0, 159.0, 162.625], "hotel-2-a": [0, 174.575, 177.225], "hotel-2-b": [0, 177.575, 180.375], "hotel-2-npc": [0, 170.35, 174.225], "interview2-0-a": [0, 269.875, 275.05], "interview2-0-b": [0, 275.4, 278.9], "interview2-0-npc": [0, 266.375, 269.525], "interview2-1-a": [0, 282.75, 286.375], "interview2-1-b": [0, 286.725, 290.85], "interview2-1-npc": [0, 279.25, 282.4], "interview2-2-a": [0, 294.175, 299.025], "interview2-2-b": [0, 299.375, 303.225], "interview2-2-npc": [0, 291.2, 293.825], "meeting-0-a": [0, 337.6, 342.3], "meeting-0-b": [0, 342.65, 346.3], "meeting-0-npc": [0, 332.95, 337.25], "meeting-1-a": [0, 350.375, 354.025], "meeting-1-b": [0, 354.375, 357.625], "meeting-1-npc": [0, 346.65, 350.025], "meeting-2-a": [0, 361.375, 365.525], "meeting-2-b": [0, 365.875, 369.525], "meeting-2-npc": [0, 357.975, 361.025], "negotiation-0-a": [0, 375.05, 379.7], "negotiation-0-b": [0, 380.05, 383.175], "negotiation-0-npc": [0, 369.875, 374.7], "negotiation-1-a": [0, 387.775, 392.3], "negotiation-1-b": [0, 392.65, 397.1], "negotiation-1-npc": [0, 383.525, 387.425], "negotiation-2-a": [0, 401.4, 405.15], "negotiation-2-b": [0, 405.5, 409.175], "negotiation-2-npc": [0, 397.45, 401.05], "presentation-0-a": [0, 413.25, 417.6], "presentation-0-b": [0, 417.95, 421.75], "presentation-0-npc": [0, 409.525, 412.9], "presentation-1-a": [0, 425.9, 430.55], "presentation-1-b": [0, 430.9, 435.325], "presentation-1-npc": [0, 422.1, 425.55], "presentation-2-a": [0, 439.3, 443.675], "presentation-2-b": [0, 444.025, 447.875], "presentation-2-npc": [0, 435.675, 438.95], "restaurant-0-a": [0, 241.875, 244.8], "restaurant-0-b": [0, 245.15, 247.6], "restaurant-0-npc": [0, 238.525, 241.525], "restaurant-1-a": [0, 251.65, 254.175], "restaurant-1-b": [0, 254.525, 256.475], "restaurant-1-npc": [0, 247.95, 251.3], "restaurant-2-a": [0, 260.25, 263.325], "restaurant-2-b": [0, 263.675, 266.025], "restaurant-2-npc": [0, 256.825, 259.9], "shopping2-0-a": [0, 307.1, 310.55], "shopping2-0-b": [0, 310.9, 313.75], "shopping2-0-npc": [0, 303.575, 306.75], "shopping2-1-a": [0, 317.0, 319.475], "shopping2-1-b": [0, 319.825, 322.8], "shopping2-1-npc": [0, 314.1, 316.65], "shopping2-2-a": [0, 326.625, 329.475], "shopping2-2-b": [0, 329.825, 332.6], "shopping2-2-npc": [0, 323.15, 326.275]};
 var sceneBuffers={},scenePromises={};
 function loadSceneBuffer(idx){
   if(sceneBuffers[idx])return Promise.resolve(sceneBuffers[idx]);
@@ -4788,7 +5584,7 @@ function scenes(){
       return '<button class="scene-card" data-scene="'+x.id+'" type="button">'
         +'<span class="emo">'+x.emo+'</span><b>'+esc(x.title)+'</b>'
         +'<span class="small">'+x.level+' · with the '+esc(x.npc.toLowerCase())
-        +(state.prefs.zhCaptions?' · <span lang="zh-CN">'+esc(x.zh)+'</span>':'')
+        +' · <span lang="zh-CN">'+esc(x.zh)+'</span>'
         +'</span></button>'}).join("")+'</div>'
       +'<p class="note">Movie-clip style scenes are coming later — these are '
       +'original everyday scenarios, so there are no copyright issues.</p>';
@@ -4810,7 +5606,7 @@ function scenes(){
     +'<div class="vr-badge">'+s.emo+' '+esc(s.title)+' · drag to look around</div>'
     +'<div class="vr-hud"><span class="who">'+esc(s.npc)+':</span>'
     +'<p class="line">'+esc(turn.npc)+'</p>'
-    +(state.prefs.zhCaptions?'<span class="zhcap" lang="zh-CN">'+esc(turn.zh)+'</span>':'')
+    +'<span class="zhcap" lang="zh-CN">'+esc(turn.zh)+'</span>'
     +'</div></div>'
     +'<div class="row"><button class="btn" id="scene-npc" type="button">▶ Hear '
     +esc(s.npc.toLowerCase())+'</button>'
@@ -4819,7 +5615,7 @@ function scenes(){
     +turn.choices.map(function(c,i){
       return '<button class="choice'+(i===sc.choice?" on":"")+'" data-choice="'+i
         +'" type="button">'+esc(c.t)
-        +(state.prefs.zhCaptions?'<span class="zhcap" lang="zh-CN">'+esc(c.zh)+'</span>':'')
+        +'<span class="zhcap" lang="zh-CN">'+esc(c.zh)+'</span>'
         +'</button>'}).join("")
     +'<div class="row"><button class="btn ghost" id="scene-line-hear" type="button">▶ Hear my line</button></div>';
   if(scored!=null)
@@ -4831,7 +5627,7 @@ function scenes(){
       +state.report.overall+'/100</h2><p class="note">'
       +state.report.words.map(function(w){
         return esc(w.display||w.expected||'')+' '+w.score}).join(" · ")
-      +'</p></div>';
+      +'</p>'+discardRunHtml(state.report)+'</div>';
   var last=sc.turn>=s.turns.length-1;
   h+='<div class="row" style="margin-top:14px">'
     +(last?'<button class="btn" id="scene-finish" type="button">Finish scene ✓</button>'
@@ -4863,29 +5659,69 @@ function scenes(){
   if(fin)fin.onclick=function(){sc.done=true;render();window.scrollTo(0,0)};
   /* drag-look (pointer events; isolated listeners on the scene box) */
   var vr=document.getElementById("vr"),world=document.getElementById("vr-world");
+/* Garden-standard smooth scene animation: one rAF loop, spring physics
+     (semi-implicit Euler, sub-stepped) chasing the drag target, inertia on
+     release, idle sway/bob/float, transform-only, pauses off-screen/hidden,
+     reduced-motion = still pose. */
+  var sceneReduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var look={yaw:sc.yaw,pitch:sc.pitch,vyaw:0,vpitch:0,tyaw:sc.yaw,tpitch:sc.pitch};
+  var sceneObjs=Array.prototype.slice.call(world.querySelectorAll(".vr-obj"));
+  var sceneVisible=true,sceneRaf=0,sceneLast=0,sceneT0=performance.now();
+  function springStep(s,target,vkey,k,c,dt){
+    var steps=Math.max(1,Math.ceil(dt/0.008)),h=dt/steps;
+    for(var i=0;i<steps;i++){var f=-k*(s-target)-c*look[vkey];look[vkey]+=f*h;s+=look[vkey]*h}
+    return s}
   function applyLook(){
     world.style.transform="scale(1.08)";
+    var t=(performance.now()-sceneT0)/1000;
+    var idleYaw=sceneReduced?0:Math.sin(t*0.35)*7, idlePitch=sceneReduced?0:Math.sin(t*0.5+1.3)*2.5;
+    var yaw=look.yaw+idleYaw, pitch=look.pitch+idlePitch;
     var depths=[[".vr-sky",0.08],[".vr-far",0.25],[".vr-mid",0.55],[".vr-floor",0.7],[".vr-near",1.0]];
     depths.forEach(function(d){var el=world.querySelector(d[0]);
-      if(el)el.style.transform="translate("+(-sc.yaw*d[1])+"px,"+(-sc.pitch*d[1])+"px)"});
+      if(el)el.style.transform="translate("+(-yaw*d[1])+"px,"+(-pitch*d[1])+"px)"});
     var npc=world.querySelector(".vr-npc");
-    if(npc)npc.style.transform="translateX(calc(-50% + "+(-sc.yaw*0.35)+"px)) translateY("+(-sc.pitch*0.3)+"px)";}
+    if(npc){var bob=sceneReduced?0:Math.sin(t*1.6)*5;
+      npc.style.transform="translateX(calc(-50% + "+(-yaw*0.35)+"px)) translateY("+(-pitch*0.3+bob)+"px)"}
+    if(!sceneReduced)sceneObjs.forEach(function(o,i){
+      o.style.transform="translateY("+(Math.sin(t*1.1+i*1.7)*4)+"px) rotate("+(Math.sin(t*0.7+i)*2.2)+"deg)"});
+  }
+  function sceneFrame(now){
+    sceneRaf=0;
+    if(!document.body.contains(vr))return;
+    var dt=Math.min(0.05,sceneLast?(now-sceneLast)/1000:0.016);sceneLast=now;
+    if(sceneVisible&&!document.hidden){
+      look.yaw=springStep(look.yaw,look.tyaw,"vyaw",90,13,dt);
+      look.pitch=springStep(look.pitch,look.tpitch,"vpitch",90,13,dt);
+      sc.yaw=look.tyaw;sc.pitch=look.tpitch;
+      applyLook();
+    }
+    if(!sceneReduced)sceneRaf=requestAnimationFrame(sceneFrame);
+  }
+  function startSceneAnim(){if(sceneReduced){applyLook();return}
+    if(!sceneRaf){sceneLast=0;sceneRaf=requestAnimationFrame(sceneFrame)}}
+  try{
+    var sceneIO=new IntersectionObserver(function(es){sceneVisible=es[0].isIntersecting},{threshold:0.05});
+    sceneIO.observe(vr);
+  }catch(e){}
   vr.querySelectorAll("[data-hot]").forEach(function(b){
     b.addEventListener("pointerdown",function(e){e.stopPropagation()});
     b.onclick=function(e){e.stopPropagation();var tip=document.getElementById("vr-tip");
       tip.textContent=b.dataset.hot;tip.hidden=false;};});
-  applyLook();
+  applyLook();startSceneAnim();
   var drag=null;
   vr.addEventListener("pointerdown",function(e){
     drag={x:e.clientX,y:e.clientY,yaw:sc.yaw,pitch:sc.pitch};
     try{vr.setPointerCapture(e.pointerId)}catch(err){}});
   vr.addEventListener("pointermove",function(e){
     if(!drag)return;
-    sc.yaw=Math.max(-180,Math.min(180,drag.yaw-(e.clientX-drag.x)));
-    sc.pitch=Math.max(-40,Math.min(40,drag.pitch-(e.clientY-drag.y)*0.5));
-    applyLook()});
+    look.tyaw=Math.max(-180,Math.min(180,drag.yaw-(e.clientX-drag.x)));
+    look.tpitch=Math.max(-40,Math.min(40,drag.pitch-(e.clientY-drag.y)*0.5));
+    startSceneAnim()});
   ["pointerup","pointercancel"].forEach(function(ev){
-    vr.addEventListener(ev,function(){drag=null})});
+    vr.addEventListener(ev,function(){if(drag){
+      look.tyaw=Math.max(-180,Math.min(180,look.tyaw+look.vyaw*0.35));
+      look.tpitch=Math.max(-40,Math.min(40,look.tpitch+look.vpitch*0.35));
+      drag=null;startSceneAnim()}})});
   /* WebXR: only offer when a headset session is actually supported.
      The scene is DOM/CSS, so entering VR presents an immersive session
      shell; dialogue/scoring stay on this page. Never throws. */
@@ -4906,9 +5742,16 @@ function scenes(){
       };
     }
   }catch(e){}
+  wireDiscardRun();
   wireRecorder(function(){
     scoreAgainst(line.t,s.title+" — turn "+(sc.turn+1),"scene",null,
-      function(report){sc.scores[sc.turn]=report.overall;render()});
+      function(report){
+        if(!report.__trial){
+          var turnAt=sc.turn;sc.scores[turnAt]=report.overall;
+          if(lastRun&&lastRun.seq===report.__runSeq)
+            lastRun.onDiscard=function(){delete sc.scores[turnAt]};
+        }
+        render()});
   },{title:s.title,text:line.t,display:line.t,kind:"scene"});
 }
 
@@ -5081,15 +5924,17 @@ function scan(){
     if(el.dataset.animWord)return;el.dataset.animWord=1;
     el.classList.add("word-in");el.style.animationDelay=Math.min(i*28,700)+"ms"});
   var rep=document.getElementById("report");
-  if(rep){var sc=rep.querySelector(".score b"),tr=rep.querySelector(".transcript");
+  if(rep&&!rep.querySelector("[data-trial-run]")){var sc=rep.querySelector(".score b"),tr=rep.querySelector(".transcript");
     if(sc)once("rep|"+sc.textContent+"|"+(tr?tr.textContent.slice(0,60):""),
       function(){celebrate(+sc.textContent,ES?"Lección completa":"Lesson complete")})}
   document.querySelectorAll(".recout .score").forEach(function(el){
+    if(el.parentElement&&el.parentElement.querySelector("[data-trial-run]"))return;
     var heard=el.parentElement?el.parentElement.textContent.slice(0,80):"";
     once("esrep|"+el.textContent+"|"+heard,function(){
       celebrate(parseInt(el.textContent,10),ES?"Lección completa":"Lesson complete")})});
   document.querySelectorAll("h2,h3,.ok").forEach(function(el){
     var t=el.textContent||"";
+    if(el.closest&&el.closest("[data-trial-run]"))return;
     if(/Scene complete|¡Escena terminada|Diagnostic level|Tu nivel:|Resultado:|¡Ejercicio terminado/.test(t))
       once("done|"+t.slice(0,70),function(){celebrate(scoreNear(el))})});
   var app=document.getElementById("app");
@@ -5116,5 +5961,905 @@ window.SonoroAnim={celebrate:celebrate,countUp:countUp,scan:scan};
 })();
 </script>
 
+<!-- sonoro-talk-v1 -->
+<script>
+/* sonoro-talk-v1: free small-talk with Nori (EN + ES parity).
+   Honest on-device conversation engine: intent + topic memory +
+   follow-up questions + gentle recasts. It is NOT a cloud LLM and
+   says so in the UI. No fixed lines: the user says anything, pauses
+   are fine, Nori only replies after the user taps Done (never
+   interrupts). "Help me say it" turns simple English / Chinese into
+   a natural phrase to repeat. End-of-chat report is saved to
+   Progress (EN sessions / ES attempts + detailed talkReports). */
+(function(){
+"use strict";
+var ES=(typeof document!=="undefined"&&document.documentElement&&
+  (document.documentElement.lang||"").indexOf("es")===0);
+function L(en,es){return ES?es:en}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
+  return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function norm(s){return String(s||"").toLowerCase().normalize("NFD")
+  .replace(/[\u0300-\u036f]/g,"").replace(/ñ/g,"n~")}
+function words(s){return norm(s).replace(/[^a-z0-9'~ ]/g," ").split(/\s+/).filter(Boolean)}
+
+/* ---------------- topics ---------------- */
+var TOPICS=[
+{id:"day",emo:"☀️",en:"My day",es:"Mi día",
+ keys:"today yesterday tomorrow morning night tired busy day weekend holiday",
+ claves:"hoy ayer manana man~ana noche cansado ocupado dia fin semana vacaciones",
+ open:["Hi! I'm Nori. How is your day going so far?",
+       "Hello! Tell me one thing about your day today."],
+ abre:["¡Hola! Soy Nori. ¿Cómo va tu día?",
+       "¡Hola! Cuéntame una cosa de tu día de hoy."],
+ follow:["What was the best part of your day?","What did you do after that?",
+   "Are you looking forward to tomorrow? Why?","Who were you with?",
+   "Was today better or worse than yesterday?"],
+ sigue:["¿Qué fue lo mejor de tu día?","¿Y después qué hiciste?",
+   "¿Tienes ganas de que llegue mañana? ¿Por qué?","¿Con quién estabas?",
+   "¿Hoy fue mejor o peor que ayer?"]},
+{id:"school",emo:"🎒",en:"School",es:"Escuela",
+ keys:"school class teacher homework exam subject maths math english chinese science history student learn study",
+ claves:"escuela clase profesor profesora tarea examen asignatura matematicas ingles chino ciencias historia estudiante aprender estudiar colegio",
+ open:["Let's talk about school. What is your favourite subject?",
+       "How is school going this week?"],
+ abre:["Hablemos de la escuela. ¿Cuál es tu asignatura favorita?",
+       "¿Cómo va la escuela esta semana?"],
+ follow:["Why do you like that subject?","Who is your favourite teacher? What are they like?",
+   "What is the hardest thing at school right now?","What do you usually do at break time?",
+   "If you could change one thing about school, what would it be?"],
+ sigue:["¿Por qué te gusta esa asignatura?","¿Quién es tu profesor favorito? ¿Cómo es?",
+   "¿Qué es lo más difícil en la escuela ahora?","¿Qué haces normalmente en el recreo?",
+   "Si pudieras cambiar una cosa de la escuela, ¿qué sería?"]},
+{id:"food",emo:"🍜",en:"Food",es:"Comida",
+ keys:"food eat hungry delicious restaurant cook cooking breakfast lunch dinner chicken rice noodles pizza fruit coffee tea chocolate",
+ claves:"comida comer hambre delicioso restaurante cocinar desayuno almuerzo cena pollo arroz fideos pizza fruta cafe te chocolate",
+ open:["I'm hungry just thinking about it! What is your favourite food?",
+       "Tell me about the last really good meal you ate."],
+ abre:["¡Ya tengo hambre! ¿Cuál es tu comida favorita?",
+       "Cuéntame la última comida rica que comiste."],
+ follow:["Can you cook it yourself?","Where is the best place to eat it near your home?",
+   "Do you prefer sweet or spicy food?","What do you usually eat for breakfast?",
+   "Is there a food you really don't like?"],
+ sigue:["¿Sabes cocinarla tú?","¿Dónde es el mejor sitio para comerla cerca de tu casa?",
+   "¿Prefieres la comida dulce o picante?","¿Qué desayunas normalmente?",
+   "¿Hay alguna comida que no te gusta nada?"]},
+{id:"sport",emo:"⚽",en:"Sport",es:"Deporte",
+ keys:"football soccer sport team match player goal basketball swimming run running tennis badminton win won league",
+ claves:"futbol deporte equipo partido jugador gol baloncesto natacion correr tenis badminton ganar gano liga",
+ open:["Let's talk sport! Which team or player do you support?",
+       "Do you play any sport, or do you prefer watching?"],
+ abre:["¡Hablemos de deporte! ¿Qué equipo o jugador apoyas?",
+       "¿Practicas algún deporte o prefieres mirar?"],
+ follow:["Why do you support them?","Tell me about a match you will never forget.",
+   "Who is the best player right now, in your opinion?","How often do you play or train?",
+   "What sport would you like to try one day?"],
+ sigue:["¿Por qué los apoyas?","Cuéntame un partido que nunca olvidarás.",
+   "Para ti, ¿quién es el mejor jugador ahora?","¿Cada cuánto juegas o entrenas?",
+   "¿Qué deporte te gustaría probar algún día?"]},
+{id:"travel",emo:"✈️",en:"Travel",es:"Viajes",
+ keys:"travel trip holiday flight hotel city country beach mountain visit visited spain china singapore japan korea",
+ claves:"viaje vacaciones vuelo hotel ciudad pais playa montana visitar visite espana china singapur japon corea",
+ open:["I love travel stories. Where would you like to go next?",
+       "Tell me about a trip you enjoyed. Where did you go?"],
+ abre:["Me encantan las historias de viajes. ¿Adónde te gustaría ir?",
+       "Cuéntame un viaje que disfrutaste. ¿Adónde fuiste?"],
+ follow:["What would you do there first?","Who would you travel with?",
+   "Do you prefer the beach or the mountains? Why?","What food would you try there?",
+   "What is the most beautiful place you have seen?"],
+ sigue:["¿Qué harías allí primero?","¿Con quién viajarías?",
+   "¿Prefieres la playa o la montaña? ¿Por qué?","¿Qué comida probarías allí?",
+   "¿Cuál es el lugar más bonito que has visto?"]},
+{id:"people",emo:"👨‍👩‍👧",en:"Family & friends",es:"Familia y amigos",
+ keys:"family mum mom mother dad father sister brother friend friends grandma grandpa dog cat pet home house",
+ claves:"familia mama madre papa padre hermana hermano amigo amiga amigos abuela abuelo perro gato mascota casa",
+ open:["Tell me about the people (or pets!) in your life. Who is at home with you?",
+       "Who is the funniest person you know?"],
+ abre:["Cuéntame de las personas (¡o mascotas!) de tu vida. ¿Quién vive contigo?",
+       "¿Quién es la persona más divertida que conoces?"],
+ follow:["What do you like doing together?","Do you have any brothers or sisters?",
+   "What is your best friend like?","Do you have a pet? Tell me about it.",
+   "What does your family do on weekends?"],
+ sigue:["¿Qué os gusta hacer juntos?","¿Tienes hermanos o hermanas?",
+   "¿Cómo es tu mejor amigo o amiga?","¿Tienes una mascota? Cuéntame de ella.",
+   "¿Qué hace tu familia los fines de semana?"]},
+{id:"fun",emo:"🎮",en:"Games, music & films",es:"Juegos, música y cine",
+ keys:"game games play playing music song singer film movie watch watching video youtube book read reading anime",
+ claves:"juego juegos jugar musica cancion cantante pelicula cine mirar video youtube libro leer anime",
+ open:["What have you been playing, watching or listening to lately?",
+       "Tell me about a game, song or film you love."],
+ abre:["¿Qué has estado jugando, mirando o escuchando últimamente?",
+       "Cuéntame un juego, una canción o una película que te encanta."],
+ follow:["What makes it so good?","Who do you enjoy it with?",
+   "How much time do you spend on it each week?","What would you recommend to me?",
+   "Has it ever made you laugh or cry?"],
+ sigue:["¿Qué lo hace tan bueno?","¿Con quién lo disfrutas?",
+   "¿Cuánto tiempo le dedicas cada semana?","¿Qué me recomendarías?",
+   "¿Alguna vez te hizo reír o llorar?"]},
+{id:"feelings",emo:"💭",en:"Feelings & dreams",es:"Sentimientos y sueños",
+ keys:"feel happy sad angry worried dream future want hope afraid proud love hate wish",
+ claves:"sentir feliz triste enfadado preocupado sueno futuro quiero espero miedo orgulloso amo odio deseo",
+ open:["How are you really feeling today — honestly?",
+       "Tell me about a dream you have for the future."],
+ abre:["¿Cómo te sientes hoy de verdad, sinceramente?",
+       "Cuéntame un sueño que tienes para el futuro."],
+ follow:["What made you feel that way?","What is one small thing that always cheers you up?",
+   "What do you want to be when you grow up? Why?","What are you proud of recently?",
+   "If you had one wish, what would it be?"],
+ sigue:["¿Qué te hizo sentir así?","¿Qué cosa pequeña siempre te anima?",
+   "¿Qué quieres ser de mayor? ¿Por qué?","¿De qué estás orgulloso últimamente?",
+   "Si tuvieras un deseo, ¿cuál sería?"]},
+{id:"weather",emo:"🌦️",en:"Weather & nature",es:"Tiempo y naturaleza",
+ keys:"weather rain raining sunny hot cold wind storm season animal animals tree garden sea river",
+ claves:"tiempo lluvia lloviendo sol calor frio viento tormenta estacion animal animales arbol jardin mar rio",
+ open:["What is the weather like where you are right now?",
+       "Do you prefer hot sunny days or cool rainy days?"],
+ abre:["¿Qué tiempo hace donde estás ahora?",
+       "¿Prefieres los días calurosos o los días frescos de lluvia?"],
+ follow:["What do you like doing on a rainy day?","Which season is your favourite? Why?",
+   "What is your favourite animal?","Is there a park or place in nature you love?",
+   "Has the weather ever ruined your plans?"],
+ sigue:["¿Qué te gusta hacer un día de lluvia?","¿Cuál es tu estación favorita? ¿Por qué?",
+   "¿Cuál es tu animal favorito?","¿Hay un parque o lugar en la naturaleza que te encanta?",
+   "¿Alguna vez el tiempo arruinó tus planes?"]}
+];
+function topicById(id){for(var i=0;i<TOPICS.length;i++)if(TOPICS[i].id===id)return TOPICS[i];return null}
+function detectTopic(text){
+  var ws=words(text),best=null,bestScore=0;
+  TOPICS.forEach(function(t){
+    var keys=(ES?t.claves:t.keys).split(" "),score=0;
+    ws.forEach(function(w){if(keys.indexOf(w)>=0)score++});
+    if(score>bestScore){bestScore=score;best=t}});
+  return bestScore?best:null}
+
+/* ---------------- gentle corrections (report only) ---------------- */
+function corrections(text){
+  var out=[],s=" "+String(text||"")+" ";
+  function hit(re,fix,why){var m=s.match(re);if(m)out.push({said:m[0].trim(),fix:fix,why:why})}
+  if(!ES){
+    hit(/\bI is\b/i,"I am","Use “am” with I.");
+    hit(/\b(he|she|it) don't\b/i,"he/she doesn't","Use “doesn't” with he/she/it.");
+    hit(/\bmore better\b/i,"better","“Better” already means “more good”.");
+    hit(/\bI am agree\b/i,"I agree","“Agree” is a verb — no “am” needed.");
+    hit(/\bdiscuss about\b/i,"discuss","“Discuss” doesn't need “about”.");
+    hit(/\bI very like\b/i,"I really like","“Really” goes before the verb here.");
+    hit(/\byesterday I go\b/i,"yesterday I went","Yesterday = past tense “went”.");
+    hit(/\bI go yesterday\b/i,"I went yesterday","Yesterday = past tense “went”.");
+    hit(/\bme and my friend\b/i,"my friend and I","Put yourself last: “my friend and I”.");
+    hit(/\bI didn't went\b/i,"I didn't go","After “didn't”, use the base verb “go”.");
+    hit(/\bvery much fun\b/i,"a lot of fun","More natural: “a lot of fun”.");
+    hit(/\bI have (\d+) years\b/i,"I am $1 years old","Age uses “am”, not “have”, in English.");
+  }else{
+    hit(/\byo es\b/i,"yo soy","Con “yo” se dice “soy”.");
+    hit(/\bme gusta los\b/i,"me gustan los","Plural: “me gustan”.");
+    hit(/\bme gusta las\b/i,"me gustan las","Plural: “me gustan”.");
+    hit(/\bayer yo voy\b/i,"ayer yo fui","Ayer = pasado: “fui”.");
+    hit(/\bla problema\b/i,"el problema","“Problema” es masculino: el problema.");
+    hit(/\bmuy mucho\b/i,"mucho / muchísimo","No se dice “muy mucho”.");
+    hit(/\byo tengo (\d+) anos\b/i,"tengo $1 años","¡Esa está bien! Solo recuerda la ñ: años.");
+    hit(/\bestoy de acuerdo con tu\b/i,"estoy de acuerdo contigo","Se dice “contigo”.");
+    hit(/\bquiero que tu vienes\b/i,"quiero que vengas","Después de “quiero que”: subjuntivo “vengas”.");
+    hit(/\bsoy cansado\b/i,"estoy cansado","Cansado es temporal: “estoy”.");
+    hit(/\bsoy feliz hoy\b/i,"estoy feliz hoy","Hoy es temporal: “estoy feliz”.");
+  }
+  return out.slice(0,4)}
+
+/* ---------------- conversation brain ---------------- */
+function newBrain(topicId){
+  return{topic:topicId||"day",turn:0,asked:{},name:"",likes:[],lastTopic:null}}
+function pick(arr,brain,tag){
+  var start=(brain.turn*2+(tag?tag.length:0))%arr.length;
+  for(var i=0;i<arr.length;i++){var q=arr[(start+i)%arr.length];
+    if(!brain.asked[q]){brain.asked[q]=1;return q}}
+  brain.asked={};brain.asked[arr[start]]=1;return arr[start]}
+var ACK_EN=["Oh, interesting!","That sounds nice.","I see!","Wow, really?",
+  "That sounds fun.","Oh! Tell me more.","Ha, I like that."];
+var ACK_ES=["¡Oh, interesante!","¡Qué bien!","¡Ya veo!","¡Guau, de verdad?",
+  "Suena divertido.","¡Oh! Cuéntame más.","Ja, me gusta eso."];
+var OPEN_EN=["What else happened?","How did that make you feel?",
+  "What are you doing later today?","Tell me something funny that happened recently.",
+  "What is one thing you are looking forward to?","What did you eat today? Was it good?"];
+var OPEN_ES=["¿Qué más pasó?","¿Cómo te hizo sentir eso?",
+  "¿Qué vas a hacer luego hoy?","Cuéntame algo gracioso que pasó hace poco.",
+  "¿Qué es una cosa que esperas con ganas?","¿Qué comiste hoy? ¿Estaba rico?"];
+function brainReply(brain,text){
+  var t=String(text||"").trim(),low=norm(t);brain.turn++;
+  var earlyTopic=detectTopic(t);if(earlyTopic)brain.topic=earlyTopic.id;
+  var m;
+  if(!ES&&(m=t.match(/my name is ([A-Za-z]+)/i))){brain.name=m[1];
+    return "Nice to meet you, "+brain.name+"! "+pick(OPEN_EN,brain,"name")}
+  if(ES&&(m=t.match(/me llamo ([A-Za-zÁÉÍÓÚñ]+)/i))){brain.name=m[1];
+    return "¡Encantada, "+brain.name+"! "+pick(OPEN_ES,brain,"name")}
+  if(!ES&&(m=t.match(/I (?:really )?(?:like|love|enjoy) ([^.!,]+)/i))){
+    var likeEn=m[1].split(/ because /i)[0].trim();brain.likes.push(likeEn);
+    return "You like "+likeEn+" — nice! What do you like most about it?"}
+  if(ES&&(m=t.match(/me (?:gusta|gustan|encanta|encantan) ([^.!,]+)/i))){
+    var likeEs=m[1].split(/ porque /i)[0].trim();brain.likes.push(likeEs);
+    return "Te gusta "+likeEs+", ¡qué bien! ¿Qué es lo que más te gusta de eso?"}
+  /* user asks Nori a question */
+  if(/\?/.test(t)||/^(what|how|where|when|why|who|do you|can you|que|como|donde|cuando|por que|quien|puedes)\b/.test(low)){
+    if(/how are you|como estas|que tal/.test(low))
+      return L("I'm great, thanks for asking! And you — how are you really?",
+               "¡Estoy muy bien, gracias! Y tú, ¿cómo estás de verdad?");
+    if(/your name|tu nombre|te llamas/.test(low))
+      return L("I'm Nori, the sound blob! I live in your garden. What should I call you?",
+               "Soy Nori, ¡la burbuja de sonido! Vivo en tu jardín. ¿Cómo te llamo a ti?");
+    if(/where.*(from|live)|de donde|donde vives/.test(low))
+      return L("I live right here in Sonoro, in the garden. Where do you live?",
+               "Vivo aquí en Sonoro, en el jardín. ¿Dónde vives tú?");
+    if(/favourite|favorite|favorit/.test(low))
+      return L("My favourite thing is listening to you talk! What is your favourite thing to do?",
+               "¡Lo que más me gusta es escucharte hablar! ¿Qué es lo que más te gusta hacer?");
+    if(/old are you|cuantos anos|tu edad/.test(low))
+      return L("I'm as old as this app — very young! How old are you?",
+               "Tengo la edad de esta app: ¡muy joven! ¿Cuántos años tienes tú?");
+    return L("Good question! I think yes — but tell me what YOU think first.",
+             "¡Buena pregunta! Creo que sí, pero primero dime qué piensas tú.")}
+  if(/^(yes|yeah|yep|si|sí|claro|vale|ok|okay)[.! ]*$/.test(low))
+    return L("Great — tell me more! Why? Give me the whole story.",
+             "¡Genial, cuéntame más! ¿Por qué? Cuéntame toda la historia.");
+  if(/^(no|nope|not really|para nada)[.! ]*$/.test(low))
+    return L("Fair enough! What would you rather talk about?",
+             "¡Vale! ¿De qué prefieres hablar?");
+  if(/(tired|sleepy|cansad|sueno)/.test(low))
+    return L("Oh no, rest is important. Did you sleep well last night?",
+             "Ay, descansar es importante. ¿Dormiste bien anoche?");
+  if(/(happy|great|awesome|feliz|genial|content)/.test(low)&&words(t).length<8)
+    return L("I love that energy! What made you so happy?",
+             "¡Me encanta esa energía! ¿Qué te hizo tan feliz?");
+  if(/(sad|bad day|triste|mal dia)/.test(low))
+    return L("I'm sorry to hear that. Do you want to tell me what happened?",
+             "Siento oír eso. ¿Quieres contarme qué pasó?");
+  var detected=detectTopic(t);
+  if(detected&&detected.id!==brain.topic){brain.topic=detected.id;
+    var ack=ES?ACK_ES[brain.turn%ACK_ES.length]:ACK_EN[brain.turn%ACK_EN.length];
+    return ack+" "+pick(ES?detected.sigue:detected.follow,brain,detected.id)}
+  var topic=topicById(brain.topic)||TOPICS[0];
+  var ack2=ES?ACK_ES[brain.turn%ACK_ES.length]:ACK_EN[brain.turn%ACK_EN.length];
+  if(words(t).length<=3)
+    return L("Tell me a little more — a full sentence! ","Cuéntame un poco más, ¡una frase completa! ")+
+      pick(ES?topic.sigue:topic.follow,brain,topic.id);
+  return ack2+" "+pick(ES?topic.sigue:topic.follow,brain,topic.id)}
+function opener(brain){
+  var topic=topicById(brain.topic)||TOPICS[0];
+  var arr=ES?topic.abre:topic.open;
+  return arr[brain.turn%arr.length]}
+
+/* ---------------- help me say it ---------------- */
+var ZH_WORDS={"足球":["football","el fútbol"],"篮球":["basketball","el baloncesto"],
+ "学校":["school","la escuela"],"老师":["my teacher","mi profesor"],
+ "朋友":["my friend","mi amigo"],"家人":["my family","mi familia"],
+ "妈妈":["my mum","mi mamá"],"爸爸":["my dad","mi papá"],
+ "狗":["my dog","mi perro"],"猫":["my cat","mi gato"],
+ "音乐":["music","la música"],"电影":["films","el cine"],
+ "游戏":["games","los videojuegos"],"书":["books","los libros"],
+ "食物":["food","la comida"],"面条":["noodles","los fideos"],
+ "米饭":["rice","el arroz"],"鸡肉":["chicken","el pollo"],
+ "新加坡":["Singapore","Singapur"],"中国":["China","China"],
+ "西班牙":["Spain","España"],"海边":["the beach","la playa"],
+ "公园":["the park","el parque"],"商店":["the shop","la tienda"],
+ "数学":["maths","las matemáticas"],"英语":["English","el inglés"],
+ "中文":["Chinese","el chino"],"西班牙语":["Spanish","el español"],
+ "科学":["science","las ciencias"],"历史":["history","la historia"],
+ "游泳":["swimming","nadar"],"跑步":["running","correr"],
+ "唱歌":["singing","cantar"],"画画":["drawing","dibujar"],
+ "旅行":["travelling","viajar"],"睡觉":["sleeping","dormir"]};
+function zhWord(s){for(var k in ZH_WORDS)if(s.indexOf(k)>=0)return ZH_WORDS[k][ES?1:0];return ""}
+function helpPhrase(input){
+  var s=String(input||"").trim();if(!s)return null;
+  var low=s.toLowerCase(),w=zhWord(s);
+  function out(say,simple,note){return{say:say,simple:simple||say,note:note||""}}
+  /* Chinese intentions */
+  if(/[\u4e00-\u9fff]/.test(s)){
+    if(/不知道怎么说|不会说/.test(s))return out(
+      L("Sorry, I don't know how to say it. Can you help me?",
+        "Perdón, no sé cómo decirlo. ¿Puedes ayudarme?"),
+      L("How do you say this?","¿Cómo se dice esto?"));
+    if(/再说一遍|慢一点/.test(s))return out(
+      L("Could you say that again, more slowly, please?",
+        "¿Puedes repetirlo más despacio, por favor?"),
+      L("Again, please.","Otra vez, por favor."));
+    if(/多少钱/.test(s))return out(L("How much does it cost?","¿Cuánto cuesta?"),
+      L("How much?","¿Cuánto?"));
+    if(/在哪里|在哪儿/.test(s))return out(
+      L("Excuse me, where is it?","Perdón, ¿dónde está?"),
+      L("Where is it?","¿Dónde está?"));
+    if(/我饿了/.test(s))return out(L("I'm really hungry. Can we eat soon?",
+      "Tengo mucha hambre. ¿Podemos comer pronto?"),L("I'm hungry.","Tengo hambre."));
+    if(/我渴了/.test(s))return out(L("I'm thirsty. Can I have some water, please?",
+      "Tengo sed. ¿Me das agua, por favor?"),L("I'm thirsty.","Tengo sed."));
+    if(/我累了/.test(s))return out(L("I'm a bit tired today, but I'm okay.",
+      "Estoy un poco cansado hoy, pero estoy bien."),L("I'm tired.","Estoy cansado."));
+    if(/我很开心|我开心/.test(s))return out(L("I'm really happy today because I had a good day.",
+      "Estoy muy feliz hoy porque tuve un buen día."),L("I'm happy.","Estoy feliz."));
+    if(/我难过|我伤心/.test(s))return out(L("I'm feeling a bit sad today.",
+      "Hoy me siento un poco triste."),L("I'm sad.","Estoy triste."));
+    if(/我来自新加坡/.test(s))return out(L("I come from Singapore.",
+      "Soy de Singapur."),L("I'm from Singapore.","Soy de Singapur."));
+    if(/我是学生/.test(s))return out(L("I'm a student.","Soy estudiante."),
+      L("I'm a student.","Soy estudiante."));
+    if(/我不喜欢/.test(s)&&w)return out(L("I don't really like "+w+".",
+      "No me gusta mucho "+w+"."),L("I don't like "+w+".","No me gusta "+w+"."));
+    if(/我喜欢|我爱/.test(s)&&w)return out(
+      L("I really like "+w+" because it's fun.","Me gusta mucho "+w+" porque es divertido."),
+      L("I like "+w+".","Me gusta "+w+"."));
+    if(/我想去/.test(s)&&w)return out(L("I would like to go to "+w+".",
+      "Me gustaría ir a "+w+"."),L("I want to go to "+w+".","Quiero ir a "+w+"."));
+    if(/我想/.test(s)&&w)return out(L("I would like "+w+", please.",
+      "Quisiera "+w+", por favor."),L("I want "+w+".","Quiero "+w+"."));
+    if(/我昨天/.test(s)&&w)return out(L("Yesterday I enjoyed "+w+" a lot.",
+      "Ayer disfruté mucho "+w+"."),L("Yesterday was fun.","Ayer fue divertido."));
+    if(/我明天/.test(s)&&w)return out(L("Tomorrow I'm going to enjoy "+w+".",
+      "Mañana voy a disfrutar "+w+"."),L("Tomorrow will be fun.","Mañana será divertido."));
+    if(/我觉得/.test(s)&&w)return out(L("I think "+w+" is really interesting.",
+      "Creo que "+w+" es muy interesante."),L("I think it's good.","Creo que es bueno."));
+    if(w)return out(L("Let me tell you about "+w+".","Te voy a contar sobre "+w+"."),
+      L("About "+w+"…","Sobre "+w+"…"),
+      L("Start with this, then add one detail.","Empieza así y añade un detalle."));
+    return out(L("Let me think… I want to say something about my day.",
+                 "Déjame pensar… Quiero decir algo sobre mi día."),
+      L("One moment, please.","Un momento, por favor."),
+      L("Try adding a word like 足球 / 学校 / 朋友 so I can build your sentence.",
+        "Añade una palabra como 足球 / 学校 / 朋友 y te armo la frase."))}
+  /* simple English intentions (mainly for ES; polish for EN) */
+  var m;
+  if(ES){
+    if(m=low.match(/^i (?:really )?(?:like|love) (.+)$/))return out(
+      "Me gusta mucho "+m[1]+" porque es divertido.","Me gusta "+m[1]+".",
+      "Swap in the Spanish word if you know it — Nori will understand either way.");
+    if(m=low.match(/^i want to go to (.+)$/))return out(
+      "Me gustaría ir a "+m[1]+".","Quiero ir a "+m[1]+".");
+    if(m=low.match(/^i want (.+)$/))return out(
+      "Quisiera "+m[1]+", por favor.","Quiero "+m[1]+".");
+    if(m=low.match(/^yesterday i (.+)$/))return out(
+      "Ayer "+m[1]+".","Ayer fue un buen día.",
+      "Past tense is tricky — say it your way, Nori follows the meaning.");
+    if(m=low.match(/^tomorrow i (?:will )?(.+)$/))return out(
+      "Mañana voy a "+m[1]+".","Mañana será divertido.");
+    if(m=low.match(/^i think (.+)$/))return out("Creo que "+m[1]+".","Creo que sí.");
+    if(/how much/.test(low))return out("¿Cuánto cuesta?","¿Cuánto?");
+    if(/where is/.test(low))return out("Perdón, ¿dónde está?","¿Dónde está?");
+    if(/i am (?:a )?student/.test(low))return out("Soy estudiante.","Soy estudiante.");
+    if(/i am from singapore/.test(low))return out("Soy de Singapur.","Soy de Singapur.");
+    if(/i am tired/.test(low))return out("Estoy un poco cansado hoy.","Estoy cansado.");
+    if(/i am hungry/.test(low))return out("Tengo mucha hambre.","Tengo hambre.");
+    return out("Quiero decir esto: "+s,"Un momento, por favor.",
+      "Say it in Spanish your way — or add “I like… / I want… / yesterday I…” and I'll phrase it.")}
+  /* EN polish */
+  var polished=s.charAt(0).toUpperCase()+s.slice(1);
+  if(!/[.!?]$/.test(polished))polished+=".";
+  if(m=low.match(/^i think (.+)$/))return out("I think "+m[1]+" because it really matters to me.",
+    polished,"Add “because…” to make your answer longer and stronger.");
+  if(m=low.match(/^i like (.+)$/))return out("I really like "+m[1]+" because it's fun.",
+    polished,"“Really” + “because” = a fuller sentence.");
+  return out(polished,polished,L("Say it like this — then add one more detail.",
+    "Dilo así y añade un detalle más."))}
+
+/* ---------------- report ---------------- */
+function buildReport(turns,topicId,speakSecs){
+  var user=turns.filter(function(t){return t.who==="user"});
+  var allWords=[];user.forEach(function(t){allWords=allWords.concat(words(t.text))});
+  var uniq={};allWords.forEach(function(w){uniq[w]=1});
+  var questions=user.filter(function(t){return /\?/.test(t.text)}).length;
+  var fixes=[];user.forEach(function(t){corrections(t.text).forEach(function(c){
+    if(!fixes.some(function(f){return f.said===c.said}))fixes.push(c)})});
+  var avg=user.length?allWords.length/user.length:0;
+  var diversity=allWords.length?Object.keys(uniq).length/allWords.length:0;
+  var score=Math.round(Math.max(5,Math.min(98,
+    25+Math.min(30,avg*3)+Math.min(20,user.length*3)+diversity*25)));
+  if(!user.length||!allWords.length)score=0;
+  var topic=topicById(topicId);
+  return{score:score,turns:user.length,words:allWords.length,
+    avgWords:Math.round(avg*10)/10,unique:Object.keys(uniq).length,
+    questions:questions,speakSecs:Math.round(speakSecs||0),
+    topic:topic?(ES?topic.es:topic.en):"",topicId:topicId,
+    fixes:fixes.slice(0,4),
+    newWords:Object.keys(uniq).filter(function(w){return w.length>=7}).slice(0,8),
+    transcript:turns.map(function(t){return{who:t.who,text:t.text}})}}
+function saveReport(rep){
+  rep.__trial=!!(window.SonoroTrial&&window.SonoroTrial.isOn());
+  rep.__discarded=false;rep.__saved=false;
+  if(rep.__trial)return; /* scored and shown, nothing saved */
+  try{
+    if(ES){
+      var att=null;
+      if(typeof saveAttempt==="function")
+        att=saveAttempt("conversación","Charla libre · "+rep.topic,rep.score);
+      rep.__attemptId=att&&att.id;
+      if(typeof profile==="function"&&typeof saveProfile==="function"){
+        var p=profile();rep.__d=Date.now();
+        p.talkReports=(p.talkReports||[]).concat([
+          Object.assign({d:rep.__d},rep)]).slice(-30);saveProfile(p)}
+      rep.__saved=true;
+    }else if(window.__SPEAKUP__){
+      var st=window.__SPEAKUP__.state;
+      var session={id:"run-"+Date.now().toString(36)+"-talk",
+        title:"Small talk · "+rep.topic,kind:"talk",
+        overall:rep.score,accuracy:rep.score,fluency:rep.score,
+        completeness:Math.min(100,rep.turns*15),when:new Date().toISOString(),
+        problemWords:rep.fixes.map(function(f){return f.said}),
+        soundScores:[],talkReport:rep};
+      st.sessions.push(session);
+      rep.__session=session;rep.__saved=true;
+      window.__SPEAKUP__.saveProgress()}
+  }catch(e){}
+}
+function discardTalkReport(){
+  var rep=S&&S.report;
+  if(!rep||!rep.__saved||rep.__discarded)return;
+  try{
+    if(ES){
+      var p=profile();
+      if(rep.__attemptId)
+        p.attempts=p.attempts.filter(function(x){return x.id!==rep.__attemptId});
+      if(rep.__d)
+        p.talkReports=(p.talkReports||[]).filter(function(x){return x.d!==rep.__d});
+      saveProfile(p);
+    }else if(window.__SPEAKUP__&&rep.__session){
+      var st=window.__SPEAKUP__.state;
+      var i=st.sessions.indexOf(rep.__session);
+      if(i>=0)st.sessions.splice(i,1);
+      window.__SPEAKUP__.saveProgress();
+    }
+  }catch(e){}
+  rep.__discarded=true;
+  S.status=L("Removed — this chat no longer counts in Progress or the garden.",
+             "Eliminado: esta charla ya no cuenta en Progreso ni en el jardín.");
+  renderTalk();
+}
+
+/* ---------------- UI ---------------- */
+var S=null;
+function speakText(text){
+  if(!S||!S.voice)return;
+  try{
+    if(!("speechSynthesis" in window))return;
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
+    var v=speechSynthesis.getVoices().find(function(x){
+      return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
+    if(v)u.voice=v;speechSynthesis.speak(u);
+  }catch(e){}}
+function stopVoice(){try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
+function bubble(who,text){
+  return '<div style="display:flex;justify-content:'+(who==="user"?"flex-end":"flex-start")+
+    ';margin:8px 0"><div style="max-width:82%;padding:12px 16px;border:2.5px solid #171321;'+
+    'border-radius:20px;box-shadow:3px 3px 0 #171321;font-size:18px;line-height:1.45;'+
+    (who==="user"?"background:#5b2ee5;color:#fff;border-bottom-right-radius:6px":
+                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
+    (who==="nori"?"🫧 ":"")+esc(text)+"</div></div>"}
+function renderTalk(){
+  var app=document.getElementById("app");if(!app||!S)return;
+  var topic=topicById(S.brain.topic);
+  var chips=TOPICS.map(function(t){
+    return '<button type="button" data-talk-topic="'+t.id+'" style="padding:8px 14px;'+
+      'border-radius:999px;border:2.5px solid #171321;font-weight:800;cursor:pointer;'+
+      (t.id===S.brain.topic?"background:#ffd166":"background:#fff")+'">'+
+      t.emo+" "+esc(ES?t.es:t.en)+"</button>"}).join(" ");
+  app.innerHTML=
+   '<h1 style="margin-bottom:4px">💬 '+L("Small talk with Nori","Charla libre con Nori")+"</h1>"+
+   '<p class="small" style="font-size:15px">'+
+   L("Free conversation — no fixed lines. Talk as long as you like, pause whenever you need: Nori never interrupts and only replies when you tap Done. Nori is a small on-device conversation engine (not a cloud AI), so keep sentences simple and she will follow you.",
+     "Conversación libre, sin frases fijas. Habla todo lo que quieras y haz pausas: Nori nunca interrumpe y solo responde cuando pulsas Listo. Nori es un motor de conversación pequeño en tu dispositivo (no una IA en la nube): usa frases simples y te seguirá.")+"</p>"+
+   '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0">'+chips+"</div>"+
+   '<div id="talk-log" style="background:linear-gradient(180deg,#fff7e6,#fff);'+
+   'border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;'+
+   'padding:16px;min-height:220px;max-height:52vh;overflow:auto">'+
+   S.turns.map(function(t){return bubble(t.who,t.text)}).join("")+
+   (S.listening?bubble("user",S.interim||L("🎤 Listening… take your time.","🎤 Escuchando… tómate tu tiempo.")):"")+
+   "</div>"+
+   '<div id="talk-status" class="small" style="margin:10px 2px;font-size:15px;font-weight:700">'+
+   esc(S.status)+"</div>"+
+   '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+   (S.listening
+     ?'<button type="button" id="talk-done" class="big" style="background:#e03131;color:#fff">■ '+
+       L("Done — your turn, Nori","Listo — tu turno, Nori")+"</button>"
+     :'<button type="button" id="talk-mic" class="big">🎤 '+
+       L("Start speaking","Empezar a hablar")+"</button>")+
+   '<button type="button" id="talk-voice" class="alt">'+
+     (S.voice?L("🔊 Nori voice on","🔊 Voz de Nori sí"):L("🔇 Nori voice off","🔇 Voz de Nori no"))+"</button>"+
+   '<button type="button" id="talk-end" class="alt">🏁 '+
+     L("End & get report","Terminar y ver informe")+"</button></div>"+
+   '<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin:10px 0;'+
+   'padding:8px 12px;border:2.5px dashed #171321;border-radius:999px;font-weight:800;cursor:pointer;'+
+   'background:'+((window.SonoroTrial&&window.SonoroTrial.isOn())?"#ffe3ec":"#fff")+'">'+
+   '<input type="checkbox" id="talk-trial" style="width:20px;height:20px"'+
+   ((window.SonoroTrial&&window.SonoroTrial.isOn())?" checked":"")+'> 🧪 '+
+   L("Trial mode","Modo de prueba")+' <span class="small" style="font-weight:600">'+
+   L("on = this chat is not saved to Progress or the garden",
+     "activo = esta charla no se guarda en Progreso ni en el jardín")+"</span></label>"+
+   '<div style="display:flex;gap:8px;margin-top:14px">'+
+   '<input id="talk-input" type="text" placeholder="'+
+     L("…or type what you want to say","…o escribe lo que quieres decir")+
+     '" style="flex:1;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
+   '<button type="button" id="talk-send">'+L("Send","Enviar")+"</button></div>"+
+   '<div class="card" style="margin-top:16px"><h3 style="margin-top:0">🆘 '+
+   L("Help me say it","Ayúdame a decirlo")+"</h3>"+
+   '<p class="small">'+L("Stuck? Describe what you want to say in simple English or Chinese （中文）, and Nori will phrase it for you to repeat.",
+     "¿Atascado? Describe lo que quieres decir en inglés simple o chino （中文） y Nori te lo frasea para repetirlo.")+"</p>"+
+   '<div style="display:flex;gap:8px"><input id="talk-help-input" type="text" placeholder="'+
+   L("e.g. 我喜欢足球 / I want to go to the beach","ej. 我喜欢足球 / I like football")+
+   '" style="flex:1;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
+   '<button type="button" id="talk-help-btn">'+L("Phrase it","Frasearlo")+"</button></div>"+
+   '<div id="talk-help-out" style="margin-top:10px"></div></div>'+
+   (S.report?reportHtml(S.report):"");
+  wireTalk();
+  var log=document.getElementById("talk-log");
+  if(log)log.scrollTop=log.scrollHeight;
+}
+function reportHtml(rep){
+  var fixes=rep.fixes.length?rep.fixes.map(function(f){
+    return "<li>“"+esc(f.said)+"” → <b>"+esc(f.fix)+"</b> · "+esc(f.why)+"</li>"}).join("")
+    :"<li>"+L("No common mistakes spotted — nice!","Sin errores comunes. ¡Muy bien!")+"</li>";
+  return '<div class="card" id="talk-report" style="margin-top:16px;border:3px solid #171321">'+
+   "<h2 style=\"margin-top:0\">🏁 "+L("Conversation report","Informe de la conversación")+"</h2>"+
+   '<div style="font-size:44px;font-weight:900">'+rep.score+
+   '<span class="small">/100 '+L("practice score","nota de práctica")+"</span></div>"+
+   (rep.__trial
+     ?"<p data-trial-run=\"1\">🧪 "+L("Trial chat — not saved to Progress or the garden.",
+           "Charla de prueba: no se guardó en Progreso ni en el jardín.")+"</p>"
+     :rep.__discarded
+     ?"<p>🗑 "+L("Removed — this chat no longer counts in Progress or the garden.",
+           "Eliminado: esta charla ya no cuenta en Progreso ni en el jardín.")+"</p>"
+     :"<p>"+L("Saved to your Progress ✓ (it also waters your garden).",
+           "Guardado en tu Progreso ✓ (también riega tu jardín).")+"</p>")+
+   "<p>🗣️ "+rep.turns+" "+L("turns","turnos")+" · "+rep.words+" "+L("words","palabras")+
+   " · "+rep.avgWords+" "+L("words per turn","palabras por turno")+" · "+
+   rep.unique+" "+L("different words","palabras distintas")+" · "+
+   rep.questions+" "+L("questions you asked","preguntas tuyas")+
+   (rep.speakSecs?" · 🎤 "+rep.speakSecs+"s":"")+"</p>"+
+   "<h3>✏️ "+L("Say it even better","Dilo aún mejor")+"</h3><ul>"+fixes+"</ul>"+
+   (rep.newWords.length?"<p>🌱 "+L("Big words you used: ","Palabras grandes que usaste: ")+
+     rep.newWords.map(esc).join(", ")+"</p>":"")+
+   "<p class=\"small\">"+L("Score = turn length + turns + vocabulary variety. A practice score, not an exam mark.",
+     "Nota = longitud de turnos + turnos + variedad de vocabulario. Es práctica, no un examen.")+"</p>"+
+   '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
+   '<button type="button" id="talk-again" class="big">↻ '+
+   L("Talk again","Hablar otra vez")+"</button>"+
+   (rep.__saved&&!rep.__discarded
+     ?'<button type="button" id="talk-discard" class="alt" style="color:#b00020">🗑 '+
+       L("Don't count this chat","No contar esta charla")+"</button>":"")+
+   "</div></div>"}
+function addTurn(who,text){
+  S.turns.push({who:who,text:text});
+  if(who==="user"){
+    var reply=brainReply(S.brain,text);
+    S.turns.push({who:"nori",text:reply});
+    S.status=L("Your turn — tap Start speaking whenever you're ready.",
+               "Tu turno: pulsa Empezar a hablar cuando quieras.");
+    renderTalk();speakText(reply);
+  }else renderTalk();
+}
+function startListening(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  stopVoice(); /* user takes the floor: Nori stops talking */
+  if(!SR){S.status=L("This browser has no speech recognition — type instead, or use Chrome.",
+                     "Este navegador no reconoce voz: escribe, o usa Chrome.");
+    renderTalk();return}
+  S.listening=true;S.interim="";S.finalText="";S.listenStart=Date.now();
+  S.status=L("🎤 Listening… pauses are fine. Tap Done only when you have finished.",
+             "🎤 Escuchando… las pausas están bien. Pulsa Listo solo al terminar.");
+  var sr=new SR();S.sr=sr;
+  sr.lang=ES?"es-ES":"en-GB";sr.interimResults=true;sr.continuous=true;
+  sr.onresult=function(e){
+    var fin="",inter="";
+    for(var i=0;i<e.results.length;i++){
+      if(e.results[i].isFinal)fin+=e.results[i][0].transcript+" ";
+      else inter+=e.results[i][0].transcript}
+    S.finalText=fin;S.interim=(fin+inter).trim();
+    var log=document.getElementById("talk-log");
+    if(log){var last=log.lastElementChild;
+      if(last)last.firstElementChild.textContent=S.interim||
+        L("🎤 Listening… take your time.","🎤 Escuchando… tómate tu tiempo.");
+      log.scrollTop=log.scrollHeight}};
+  sr.onerror=function(e){
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      S.listening=false;
+      S.status=L("Microphone blocked. Allow the microphone in your browser, then try again — or type.",
+                 "Micrófono bloqueado. Permítelo en el navegador e inténtalo otra vez, o escribe.");
+      renderTalk()}};
+  sr.onend=function(){
+    /* Browsers stop recognition after silence: restart quietly so a
+       pause NEVER ends the user's turn. Only Done ends it. */
+    if(S&&S.listening){try{sr.start()}catch(e){}}};
+  try{sr.start()}catch(e){}
+  renderTalk();
+}
+function stopListening(send){
+  if(!S.listening)return;
+  S.listening=false;
+  S.speakSecs+=(Date.now()-(S.listenStart||Date.now()))/1000;
+  if(S.sr){S.sr.onend=null;try{S.sr.stop()}catch(e){}S.sr=null}
+  var text=(S.finalText||S.interim||"").trim();S.interim="";S.finalText="";
+  if(send&&text)addTurn("user",text);
+  else{S.status=L("I didn't catch that — try again, or type it.",
+                  "No lo escuché: inténtalo otra vez o escríbelo.");renderTalk()}
+}
+function endTalk(){
+  if(S.listening)stopListening(false);
+  stopVoice();
+  var rep=buildReport(S.turns,S.brain.topic,S.speakSecs);
+  S.report=rep;
+  if(rep.turns>0)saveReport(rep);
+  S.status=rep.turns?(rep.__trial
+                        ?L("Trial report — not saved. Talk again any time!",
+                          "Informe de prueba: no se guardó. ¡Habla cuando quieras!")
+                        :L("Report saved. Talk again any time!",
+                          "Informe guardado. ¡Habla cuando quieras!"))
+                     :L("Say something first, then end for a report.",
+                        "Di algo primero y luego termina para ver el informe.");
+  renderTalk();
+  var el=document.getElementById("talk-report");
+  if(el)el.scrollIntoView({behavior:"smooth"});
+  if(window.SonoroAnim&&rep.turns&&!rep.__trial)try{SonoroAnim.celebrate(rep.score,
+    L("Conversation complete","Conversación completa"))}catch(e){}
+}
+function wireTalk(){
+  var tt=document.getElementById("talk-trial");
+  if(tt)tt.onchange=function(){
+    if(window.SonoroTrial)window.SonoroTrial.set(tt.checked);renderTalk()};
+  var td=document.getElementById("talk-discard");
+  if(td)td.onclick=discardTalkReport;
+  document.querySelectorAll("[data-talk-topic]").forEach(function(b){
+    b.onclick=function(){
+      if(S.listening)stopListening(false);
+      S.brain=newBrain(b.dataset.talkTopic);S.turns=[];S.report=null;S.speakSecs=0;
+      var open=opener(S.brain);S.turns.push({who:"nori",text:open});
+      S.status=L("Your turn — say anything!","Tu turno: ¡di lo que quieras!");
+      renderTalk();speakText(open)}});
+  var mic=document.getElementById("talk-mic");
+  if(mic)mic.onclick=startListening;
+  var done=document.getElementById("talk-done");
+  if(done)done.onclick=function(){stopListening(true)};
+  var voice=document.getElementById("talk-voice");
+  if(voice)voice.onclick=function(){S.voice=!S.voice;if(!S.voice)stopVoice();renderTalk()};
+  var end=document.getElementById("talk-end");
+  if(end)end.onclick=endTalk;
+  var send=document.getElementById("talk-send");
+  var input=document.getElementById("talk-input");
+  function doSend(){var v=input.value.trim();if(v)addTurn("user",v)}
+  if(send)send.onclick=doSend;
+  if(input)input.onkeydown=function(e){if(e.key==="Enter")doSend()};
+  var helpBtn=document.getElementById("talk-help-btn");
+  var helpInput=document.getElementById("talk-help-input");
+  function doHelp(){
+    var h=helpPhrase(helpInput.value);
+    var out=document.getElementById("talk-help-out");if(!out)return;
+    if(!h){out.innerHTML='<p class="small">'+
+      L("Type what you mean first.","Escribe primero lo que quieres decir.")+"</p>";return}
+    out.innerHTML='<div style="background:#eafff5;border:2.5px solid #171321;'+
+      'border-radius:18px;padding:14px"><div style="font-size:21px;font-weight:800">'+
+      esc(h.say)+"</div>"+
+      (h.simple!==h.say?'<div class="small">'+L("Simpler: ","Más simple: ")+esc(h.simple)+"</div>":"")+
+      (h.note?'<div class="small">'+esc(h.note)+"</div>":"")+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
+      '<button type="button" id="talk-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
+      '<button type="button" id="talk-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
+      '<button type="button" id="talk-help-send" class="alt">'+L("Send as typed","Enviar escrita")+"</button>"+
+      "</div></div>";
+    document.getElementById("talk-help-hear").onclick=function(){
+      var was=S.voice;S.voice=true;speakText(h.say);S.voice=was};
+    document.getElementById("talk-help-say").onclick=function(){startListening()};
+    document.getElementById("talk-help-send").onclick=function(){addTurn("user",h.say)};
+  }
+  if(helpBtn)helpBtn.onclick=doHelp;
+  if(helpInput)helpInput.onkeydown=function(e){if(e.key==="Enter")doHelp()};
+  var again=document.getElementById("talk-again");
+  if(again)again.onclick=function(){
+    S.brain=newBrain(S.brain.topic);S.turns=[];S.report=null;S.speakSecs=0;
+    var open=opener(S.brain);S.turns.push({who:"nori",text:open});
+    renderTalk();speakText(open)};
+}
+function openTalk(){
+  if(!S){S={brain:newBrain("day"),turns:[],listening:false,interim:"",
+    finalText:"",voice:true,status:"",report:null,speakSecs:0,sr:null};
+    var open=opener(S.brain);S.turns.push({who:"nori",text:open});
+    S.status=L("Your turn — say anything!","Tu turno: ¡di lo que quieras!")}
+  renderTalk();
+  document.querySelectorAll("#tabs button").forEach(function(b){
+    b.classList.toggle("on",b.id==="talk-tab")});
+  window.scrollTo(0,0);
+}
+function ensureTab(){
+  var tabs=document.getElementById("tabs");if(!tabs)return;
+  if(document.getElementById("talk-tab"))return;
+  var b=document.createElement("button");
+  b.id="talk-tab";b.type="button";
+  b.textContent="💬 "+L("Talk","Hablar");
+  b.setAttribute("aria-label",L("Small talk with Nori","Charla libre con Nori"));
+  b.onclick=function(e){e.preventDefault();e.stopPropagation();openTalk()};
+  /* after Scenes/Escenas if present, else append */
+  var kids=tabs.children,inserted=false;
+  for(var i=0;i<kids.length;i++){
+    if(/Scenes|Escenas/.test(kids[i].textContent)){
+      tabs.insertBefore(b,kids[i+1]||null);inserted=true;break}}
+  if(!inserted)tabs.appendChild(b);
+}
+if(typeof document!=="undefined"){
+  /* other tabs re-render #tabs: keep our button, stop mic/voice */
+  document.addEventListener("click",function(e){
+    var b=e.target.closest?e.target.closest("#tabs button"):null;
+    if(b&&b.id!=="talk-tab"&&S){
+      if(S.listening)stopListening(false);stopVoice()}
+  },true);
+  try{new MutationObserver(function(){ensureTab()})
+    .observe(document.body,{childList:true,subtree:true})}catch(e){}
+  ensureTab();
+}
+var api={TOPICS:TOPICS,newBrain:newBrain,reply:brainReply,opener:opener,
+  helpPhrase:helpPhrase,corrections:corrections,buildReport:buildReport,
+  detectTopic:detectTopic,openTalk:openTalk,version:"talk-v1"};
+if(typeof window!=="undefined")window.SonoroTalk=api;
+if(typeof module!=="undefined"&&module.exports)module.exports=api;
+})();
+
+</script>
+<!-- /sonoro-talk-v1 -->
+
+<!-- sonoro-scene-cinema-v1 -->
+<style>
+.cine-bar{position:absolute;left:0;right:0;height:26px;background:#0b0714;z-index:8;pointer-events:none;transition:transform 1.1s cubic-bezier(.22,1,.36,1)}
+.cine-bar.top{top:0;transform:translateY(-100%)}.cine-bar.bot{bottom:0;transform:translateY(100%)}
+.cine-on .cine-bar.top,.cine-on .cine-bar.bot{transform:none}
+.cine-vig{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(10,5,25,.38) 100%);mix-blend-mode:multiply}
+.cine-light{position:absolute;inset:-20%;z-index:5;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,240,200,.20) 45%,transparent 60%);animation:cineLight 9s ease-in-out infinite alternate}
+@keyframes cineLight{from{transform:translateX(-4%) rotate(-1deg);opacity:.55}to{transform:translateX(4%) rotate(1deg);opacity:1}}
+.cine-canvas{position:absolute;inset:0;z-index:7;pointer-events:none;width:100%;height:100%}
+.cine-bokeh{position:absolute;border-radius:50%;z-index:7;pointer-events:none;filter:blur(6px);opacity:.35;will-change:transform}
+.cine-shadow{position:absolute;left:50%;bottom:64px;width:150px;height:26px;margin-left:-75px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.42),transparent 70%);z-index:2;pointer-events:none;animation:cineShadow 3.2s ease-in-out infinite}
+@keyframes cineShadow{0%,100%{transform:scaleX(1);opacity:.85}50%{transform:scaleX(.86);opacity:.6}}
+.cine-npc-inner{display:inline-block;animation:cineBreath 3.2s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes cineBreath{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.015)}}
+.cine-speaking .cine-npc-inner{animation:cineTalk .42s ease-in-out infinite}
+@keyframes cineTalk{0%,100%{transform:translateY(0) rotate(-1.2deg)}50%{transform:translateY(-8px) rotate(1.2deg) scale(1.03)}}
+.cine-ring{position:absolute;left:50%;bottom:120px;width:90px;height:90px;margin-left:-45px;border:3px solid rgba(255,228,94,.9);border-radius:50%;z-index:4;pointer-events:none;opacity:0}
+.cine-speaking .cine-ring{animation:cineRing 1.15s ease-out infinite}
+.cine-speaking .cine-ring.r2{animation-delay:.38s}.cine-speaking .cine-ring.r3{animation-delay:.76s}
+@keyframes cineRing{0%{transform:scale(.55);opacity:.95}100%{transform:scale(1.9);opacity:0}}
+.cine-pop{animation:cinePop .65s cubic-bezier(.34,1.8,.64,1)!important}
+@keyframes cinePop{0%{scale:1}40%{scale:1.35;rotate:-6deg}70%{scale:.92;rotate:4deg}100%{scale:1;rotate:0deg}}
+.cine-enter{animation:cineEnter 1.15s cubic-bezier(.22,1,.36,1) both}
+@keyframes cineEnter{from{transform:scale(1.14);filter:brightness(.55) saturate(.7)}to{transform:scale(1);filter:none}}
+.cine-turn{animation:cineTurn .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes cineTurn{0%{transform:scale(1.06) translateX(14px);filter:brightness(1.18)}100%{transform:scale(1);filter:none}}
+.cine-title{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:9;color:#fff;font-weight:950;font-size:30px;letter-spacing:.02em;text-shadow:0 3px 18px rgba(0,0,0,.65),2px 2px 0 #171321;pointer-events:none;opacity:0;text-align:center;max-width:92%}
+.cine-title.show{animation:cineTitle 2.2s cubic-bezier(.22,1,.36,1) both}
+@keyframes cineTitle{0%{opacity:0;transform:translate(-50%,-38%) scale(.92);letter-spacing:.14em}22%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-58%) scale(1.02)}}
+@media(prefers-reduced-motion:reduce){.cine-bar,.cine-light,.cine-shadow,.cine-npc-inner,.cine-ring,.cine-enter,.cine-turn,.cine-title.show{animation:none!important;transition:none}.cine-title{display:none}}
+</style>
+<script>
+(function(){
+"use strict";
+var reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+function speaking(){try{
+ if(window.AudioEngine&&(AudioEngine.bufferSource||(AudioEngine.audio&&!AudioEngine.audio.paused)))return true;
+ if(window.AE&&((AE.el&&!AE.el.paused&&AE.el.src)||AE.src))return true;
+}catch(e){}return false}
+function enhance(box){
+ if(!box||box.dataset.cine)return;box.dataset.cine="1";
+ var world=box.querySelector("#vr-world,.pano")||box;
+ box.classList.add("cine-enter");
+ requestAnimationFrame(function(){box.classList.add("cine-on")});
+ ["top","bot"].forEach(function(p){var b=document.createElement("div");b.className="cine-bar "+p;box.appendChild(b)});
+ var vig=document.createElement("div");vig.className="cine-vig";box.appendChild(vig);
+ var light=document.createElement("div");light.className="cine-light";box.appendChild(light);
+ var shadow=document.createElement("div");shadow.className="cine-shadow";box.appendChild(shadow);
+ for(var r=1;r<=3;r++){var ring=document.createElement("div");ring.className="cine-ring r"+r;box.appendChild(ring)}
+ var title=document.createElement("div");title.className="cine-title";
+ var badge=box.querySelector(".vr-badge,.hud");
+ var label=(document.querySelector("h2")||{}).textContent||"";
+ title.textContent=label.replace(/\s+/g," ").trim().slice(0,42);
+ box.appendChild(title);if(!reduced)title.classList.add("show");
+ /* NPC inner wrap for breathing/talking without fighting parallax transform */
+ var npc=box.querySelector(".vr-npc,.npc");
+ if(npc&&!npc.querySelector(".cine-npc-inner")){
+   var inner=document.createElement("span");inner.className="cine-npc-inner";
+   while(npc.firstChild)inner.appendChild(npc.firstChild);npc.appendChild(inner);}
+ /* foreground bokeh, counter-parallax via pointer spring below */
+ var bokehs=[];
+ [["8%","18%",54,"#ffe45e"],["88%","24%",70,"#ff8fab"],["78%","72%",44,"#7bf1a8"],["14%","78%",60,"#a5d8ff"]].forEach(function(b){
+   var d=document.createElement("div");d.className="cine-bokeh";
+   d.style.cssText="left:"+b[0]+";top:"+b[1]+";width:"+b[2]+"px;height:"+b[2]+"px;background:"+b[3];
+   box.appendChild(d);bokehs.push(d)});
+ /* ambient particle physics canvas: dust motes + bursts */
+ var cv=document.createElement("canvas");cv.className="cine-canvas";box.appendChild(cv);
+ var ctx=cv.getContext("2d"),W=0,H=0,parts=[],bursts=[],visible=true,raf=0,last=0;
+ function resize(){var rect=box.getBoundingClientRect();W=cv.width=Math.max(2,rect.width);H=cv.height=Math.max(2,rect.height)}
+ resize();
+ for(var i=0;i<42;i++)parts.push({x:Math.random(),y:Math.random(),r:.8+Math.random()*2.4,
+   vx:(Math.random()-.5)*.012,vy:-.008-Math.random()*.02,ph:Math.random()*6.28,hue:35+Math.random()*25});
+ function burst(cx,cy){if(reduced)return;for(var i=0;i<22;i++){var a=Math.random()*6.28,sp=40+Math.random()*150;
+   bursts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-70,r:1.5+Math.random()*3,
+     life:1,hue:[45,340,150,200][i%4]})}}
+ /* hover-look spring (mouse, no drag) + bokeh counter-move */
+ var tx=0,ty=0,x=0,y=0,vx=0,vy=0;
+ box.addEventListener("pointermove",function(e){
+   if(e.pointerType!=="mouse")return;var rect=box.getBoundingClientRect();
+   tx=((e.clientX-rect.left)/rect.width-.5)*2;ty=((e.clientY-rect.top)/rect.height-.5)*2});
+ box.addEventListener("pointerleave",function(){tx=0;ty=0});
+ /* interactive objects: burst + spring pop (hotspots keep their own tip) */
+ box.querySelectorAll(".vr-obj,.pano-obj,.vr-hot").forEach(function(o){
+   o.style.pointerEvents="auto";o.style.cursor="pointer";
+   o.addEventListener("pointerdown",function(e){
+     var rect=box.getBoundingClientRect();burst(e.clientX-rect.left,e.clientY-rect.top);
+     o.classList.remove("cine-pop");void o.offsetWidth;o.classList.add("cine-pop")})});
+ box.addEventListener("pointerdown",function(e){
+   if(e.target.closest&&e.target.closest(".vr-hot"))return;
+   var rect=box.getBoundingClientRect();burst(e.clientX-rect.left,e.clientY-rect.top)});
+ function frame(now){raf=0;if(!document.body.contains(box))return;
+   var dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
+   if(visible&&!document.hidden&&!reduced){
+     if(cv.width!==Math.round(box.getBoundingClientRect().width))resize();
+     var steps=Math.max(1,Math.ceil(dt/.008)),h=dt/steps;
+     for(var s=0;s<steps;s++){vx+=(-70*(x-tx)-11*vx)*h;x+=vx*h;vy+=(-70*(y-ty)-11*vy)*h;y+=vy*h}
+     bokehs.forEach(function(b,i){var d=(i%2?1:-1)*(10+i*4);
+       b.style.transform="translate("+(-x*d)+"px,"+(-y*d*.6+Math.sin(now/1400+i*2)*6)+"px)"});
+     box.classList.toggle("cine-speaking",speaking());
+     ctx.clearRect(0,0,W,H);var t=now/1000;
+     parts.forEach(function(p){p.x+=p.vx*dt+Math.sin(t+p.ph)*.0004;p.y+=p.vy*dt;
+       if(p.y<-.02){p.y=1.02;p.x=Math.random()}if(p.x<-.02)p.x=1.02;if(p.x>1.02)p.x=-.02;
+       var tw=.35+.65*Math.abs(Math.sin(t*1.4+p.ph));
+       ctx.beginPath();ctx.arc((p.x+x*.012)*W,(p.y+y*.008)*H,p.r,0,6.29);
+       ctx.fillStyle="hsla("+p.hue+",95%,72%,"+(.5*tw)+")";ctx.fill()});
+     bursts=bursts.filter(function(p){return p.life>0});
+     bursts.forEach(function(p){p.vy+=340*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.985;p.life-=dt*1.15;
+       ctx.beginPath();ctx.arc(p.x,p.y,p.r*Math.max(0,p.life),0,6.29);
+       ctx.fillStyle="hsla("+p.hue+",95%,65%,"+Math.max(0,p.life)+")";ctx.fill()});
+   }
+   if(!reduced)raf=requestAnimationFrame(frame)}
+ try{new IntersectionObserver(function(es){visible=es[0].isIntersecting},{threshold:.05}).observe(box)}catch(e){}
+ if(!reduced)raf=requestAnimationFrame(frame);
+ /* turn-change camera push: watch HUD line text */
+ var hud=box.querySelector(".vr-hud .line,.hud");var lastLine=hud?hud.textContent:"";
+ if(hud&&window.MutationObserver){new MutationObserver(function(){
+   if(hud.textContent!==lastLine){lastLine=hud.textContent;
+     box.classList.remove("cine-turn");void box.offsetWidth;box.classList.add("cine-turn");
+     burst(W/2,H*.55)}}).observe(hud,{childList:true,characterData:true,subtree:true})}
+}
+function scan(){document.querySelectorAll(".vr,.scenebox").forEach(enhance)}
+if(window.MutationObserver)new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
+scan();
+})();
+</script>
+
+<!-- sonoro-scene-mum-v1 -->
+<style>
+.mum-steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.mum-steps span{flex:1 1 140px;text-align:center;background:#fff;border:3px solid #171321;border-radius:18px;box-shadow:4px 4px 0 #171321;padding:14px 8px;font-size:20px;font-weight:950;line-height:1.35}
+.mum-steps b{display:block;font-size:26px}
+body:has(.vr) .choice,body:has(.scenebox) .choice{min-height:76px!important;font-size:21px!important;line-height:1.45;padding:18px!important}
+body:has(.vr) .choice .zhcap,body:has(.scenebox) .choice .cap{display:block;font-size:19px;margin-top:6px;font-weight:800}
+body:has(.vr) #scene-npc,body:has(.vr) #scene-line-hear,body:has(.vr) #scene-next,body:has(.vr) #scene-finish,body:has(.vr) #scene-back,
+body:has(.scenebox) button[data-audio],body:has(.scenebox) button.big{min-height:68px!important;font-size:20px!important;padding:16px 22px!important}
+body:has(.vr) .vr-hud .line{font-size:23px;line-height:1.45}
+body:has(.vr) .vr-hud .zhcap{display:block;font-size:20px;margin-top:6px}
+body:has(.scenebox) .hud{font-size:22px;line-height:1.45}
+body:has(.scenebox) .hud .cap{font-size:19px;font-weight:800;margin-top:4px}
+.scene-card{min-height:132px!important}.scene-card b{font-size:21px!important}
+.mum-hint{font-size:18px;font-weight:800;text-align:center;margin:10px 0}
+</style>
+<script>
+(function(){
+function add(){
+ var box=document.querySelector(".vr,.scenebox");if(!box||box.dataset.mum)return;box.dataset.mum="1";
+ var es=box.classList.contains("scenebox");
+ var steps=document.createElement("div");steps.className="mum-steps";
+ steps.innerHTML=es
+  ?"<span><b>① 听</b>Escucha</span><span><b>② 选一句</b>Elige tu frase</span><span><b>③ 大声说</b>Habla en voz alta</span>"
+  :"<span><b>① 听一听</b>Listen</span><span><b>② 选一句</b>Choose your line</span><span><b>③ 大声说</b>Say it aloud</span>";
+ box.parentNode.insertBefore(steps,box);
+ var hint=document.createElement("p");hint.className="mum-hint";
+ hint.textContent=es?"👆 可以拖动画面看一看 · Arrastra para mirar":"👆 可以拖动画面看一看 · Drag to look around";
+ box.parentNode.insertBefore(hint,box.nextSibling);
+ /* bilingual labels on main scene buttons */
+ var map={"scene-npc":"▶ 听他说 · ","scene-line-hear":"▶ 听我这句 · ","scene-next":"下一步 → Next turn","scene-finish":"完成 ✓ Finish","scene-back":"← 返回 · All scenes"};
+ Object.keys(map).forEach(function(id){var b=document.getElementById(id);
+   if(b&&!b.dataset.mum){b.dataset.mum="1";
+     b.textContent=(id==="scene-next"||id==="scene-finish"||id==="scene-back")?map[id]:map[id]+b.textContent.replace(/^▶\s*/,"")}}); 
+}
+if(window.MutationObserver)new MutationObserver(add).observe(document.documentElement,{childList:true,subtree:true});
+add();
+})();
+</script>
 </body>
 </html>
