@@ -3206,7 +3206,7 @@ function ownTabMain(){
     var passageHtml=sentencesOf(D.display).map(function(sent,i){
       return '<span class="sent" data-rec-sent="'+i+'">'+esc(sent.trim())+'</span>'}).join(" ");
     var h="<h1>"+esc(D.title)+"</h1>"
-      +'<p class="sub">Phoneme recorder tab, opened fresh from Sonoro EN. Tap Record, allow the microphone when Chrome asks, read the whole passage, then tap Stop. A DistilHuBERT model on this device scores every sound; audio is not uploaded. The phoneme model (about 44 MB) loads when you score and is cached after the first time.</p>'
+      +'<p class="sub">Phoneme recorder tab, opened fresh from Sonoro EN. Tap Record, allow the microphone when Chrome asks, read the whole passage, then tap Stop. A HuBERT phoneme model on this device scores every sound; audio is not uploaded. The phoneme model (about 44 MB) loads when you score and is cached after the first time.</p>'
       +'<div class="card"><div class="passage">'+passageHtml+"</div>"
       +(recording?'<p class="note">Highlight follows recognised words when available, otherwise elapsed time at about 130 words per minute. It is a guide only — scoring uses the recording.</p>':"")
       +'</div>'
@@ -4866,7 +4866,7 @@ function home(){
     +(state.diagResult?' Last result: <strong>'+esc(state.diagResult.cefr)+'</strong>.':'')
     +'</p><div class="row"><button class="btn" id="diag-open" type="button">'
     +(state.diagResult?'Retake diagnostic':'Start diagnostic')+'</button></div></div>';
-  h+='<div class="hero"><h2>How it works</h2><p>Pick a passage, record or upload your reading, and a DistilHuBERT phoneme model on this device hears the actual sounds — think vs sink, sheep vs ship — then scores every phoneme. The phoneme model (about 44 MB) loads only when you record/score, then is cached; audio is not uploaded. Record works right here; own-tab is only an optional fallback.</p>'
+  h+='<div class="hero"><h2>How it works</h2><p>Pick a passage, record or upload your reading, and a HuBERT phoneme model on this device hears the actual sounds — think vs sink, sheep vs ship — then scores every phoneme. The phoneme model (about 44 MB) loads only when you record/score, then is cached; audio is not uploaded. Record works right here; own-tab is only an optional fallback.</p>'
     +'<div class="stats"><div class="stat"><b>'+allPassages().length+'</b><span>passages</span></div>'
     +'<div class="stat"><b>'+state.sessions.length+'</b><span>readings done</span></div>'
     +'<div class="stat"><b>'+avg()+'</b><span>average score</span></div></div></div>';
@@ -11251,7 +11251,7 @@ function endScene(){
     goalDone:S.goalDone,stepsDone:stepsDone(S),stepsTotal:steps.length,
     phoneme:{status:audioTurns.length?"scoring":"no-audio",
       method:audioTurns.length
-        ?"DistilHuBERT phoneme model on this device, scored against the speech-recognition transcript of what you said. Audio was not uploaded and is discarded after scoring."
+        ?"HuBERT phoneme model on this device, scored against the speech-recognition transcript of what you said. Audio was not uploaded and is discarded after scoring."
         :"",
       sentences:[],weakestSounds:[],problemWords:[],
       overall:null,scored:0,note:""},
