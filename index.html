@@ -5201,31 +5201,13 @@ function wordDetail(w){
     return '<span class="phoneme '+p.band+'" title="'+esc(p.phone)+(p.deleted?' dropped':p.competing?' heard closer to /'+esc(p.competingIpa)+'/':'')+'">/'+esc(p.ipa)+'/<small>'+p.score+(p.deleted?' · dropped':p.score<80?' · closer to /'+esc(p.competingIpa)+'/':'')+'</small></span>'}).join("")+'</div>';
   if(w.diagnosis)h+='<p style="margin:4px 0">'+esc(w.diagnosis.message)+'</p>';
   else h+='<p style="margin:4px 0">Accurate — nicely said.</p>';
-  h+='<div class="row"><button class="btn ghost" id="wd-mine">▶ B · My word</button>'
-    +'<button class="btn ghost" id="wd-hear">▶ A · Sample word</button>'
-    +'<button class="btn" id="wd-ab">A then B</button>'
-    +'<button class="btn ghost" id="wd-slow">🐢 Sample slowly</button>'
-    +'<button class="btn ghost" id="wd-mine-slow">🐢 My word slowly</button>'
+  h+='<div class="row"><button class="btn ghost" id="wd-hear">▶ Sample</button>'
+    +'<button class="btn ghost" id="wd-mine">▶ My word</button>'
     +'<button class="btn ghost" id="wd-add">'+(state.vocab[w.expected]?"✓ In Words":"＋ Add to Words")+'</button></div></div>';
   box.innerHTML=h;
   document.getElementById("wd-hear").onclick=function(){speakWord(w.expected,false)};
   var mine=document.getElementById("wd-mine");
   if(mine)mine.onclick=function(){playMyWord(w)};
-  var ab=document.getElementById("wd-ab");
-  if(ab)ab.onclick=function(){
-    runAudio("ab-word|"+w.expected,"A · sample, then B · you",
-      function(generation){
-        return speakWordInternal(w.expected,false,generation)
-          .then(function(r){
-            var ok=(r&&typeof r==="object")?r.ok:!!r;
-            if(!ok||generation!==AudioEngine.generation)return r;
-            return audioDelay(300,generation)
-              .then(function(){return playMyWordInternal(w,1,generation)});
-          });
-      });
-  };
-  document.getElementById("wd-slow").onclick=function(){speakWord(w.expected,true)};
-  var ms=document.getElementById("wd-mine-slow");if(ms)ms.onclick=function(){playMyWord(w,0.65)};
   box.querySelectorAll("[data-sound]").forEach(function(b){b.onclick=function(){speakSound(b.dataset.sound)}});
   document.getElementById("wd-add").onclick=function(){addWord(w.expected);wordDetail(w)};
   refreshAudioLocks();
@@ -10752,15 +10734,37 @@ function aiWordBand(score){
   if(score==null||score===""||!isFinite(+score))return "";
   return +score>=80?"good":+score>=50?"mid":"bad";
 }
-function aiColouredHtml(text,scores){
+/* sonoro-scene-word-analytics-v1 */
+var AI_DIAG_REGISTRY=[];
+function aiDiagRegister(wordObj,audioBlob){
+  if(!wordObj)return "";
+  if(AI_DIAG_REGISTRY.length>600)AI_DIAG_REGISTRY.splice(0,200);
+  AI_DIAG_REGISTRY.push({w:wordObj,blob:audioBlob||null});
+  return String(AI_DIAG_REGISTRY.length-1);
+}
+function aiColouredHtml(text,scores,diags,audioBlob){
   var wi=0;
   return String(text||"").split(/([A-Za-z]+(?:'[A-Za-z]+)?)/g).map(function(part){
     if(!/^[A-Za-z]/.test(part))return esc(part);
-    var sc=scores?scores[wi++]:null,band=aiWordBand(sc);
+    var idx=wi++,sc=scores?scores[idx]:null,band=aiWordBand(sc);
     if(!band)return esc(part);
-    return '<span class="ai-wscore '+band+'" title="'+esc(part)+" · "
-      +Math.round(+sc)+'/100">'+esc(part)+"</span>";
+    var diagId=diags&&diags[idx]?aiDiagRegister(diags[idx],audioBlob):"";
+    return '<span class="ai-wscore '+band+'" tabindex="0" role="button"'
+      +(diagId!==""?' data-sonoro-diag="'+diagId+'"':"")
+      +' title="'+esc(part)+" · "+Math.round(+sc)+'/100">'+esc(part)+"</span>";
   }).join("");
+}
+function aiAlignWords(text,words){
+  var toks=String(text||"").toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g)||[];
+  var out=toks.map(function(){return null}),p=0;
+  (words||[]).forEach(function(w){
+    var exp=String(w.expected||w.display||"").toLowerCase().replace(/[^a-z']/g,"");
+    for(var i=p;i<Math.min(toks.length,p+3);i++){
+      if(toks[i]===exp){out[i]=w;p=i+1;return;}
+    }
+    if(p<toks.length){out[p]=w;p++;}
+  });
+  return out;
 }
 function aiWordLegendHtml(){
   return '<div class="ai-wlegend" aria-label="Word colour key">'
@@ -10792,7 +10796,7 @@ function aiScoreTurnNow(turn){
     window.__SPEAKUP__.assessSceneSentence(turn.audioBlob,turn.text)
     .then(function(report){
       turn._phonemeReport=report;
-      turn.wordScores=aiAlignScores(turn.text,report.words||[]);
+      turn.wordScores=aiAlignScores(turn.text,report.words||[]);turn.wordDiagnostics=aiAlignWords(turn.text,report.words||[]);
       turn._scoring=false;
       if(S===scene&&!S.listening)render();
     }).catch(function(){turn._scoring=false;});
@@ -10806,7 +10810,7 @@ function bubble(who,text,turn){
                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
    (who==="npc"?esc(S.npc)+" · ":"")
    +(who==="user"&&turn&&turn.wordScores
-      ?aiColouredHtml(text,turn.wordScores):esc(text))
+      ?aiColouredHtml(text,turn.wordScores,turn.wordDiagnostics,turn.audioBlob):esc(text))
    +"</div></div>"}
 var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
 function render(){
@@ -10936,7 +10940,7 @@ function phonemeReportHtml(r){
     return '<div style="border-top:1px solid #ddd;padding:8px 0">'
       +'<div><strong>'+(idx+1)+'.</strong> '
       +(s2.words&&s2.words.length
-        ?aiColouredHtml(s2.text,s2.words.map(function(w){return w.score}))
+        ?aiColouredHtml(s2.text,s2.words.map(function(w){return w.score}),s2.words,s2._blob)
         :esc(s2.text||""))
       +(s2.score!=null?' <strong>'+s2.score+"/100</strong>":"")+"</div>"
       +(s2.weakWords&&s2.weakWords.length
@@ -11117,6 +11121,8 @@ function scoreScenePhonemes(rep,audioTurns){
       })).then(function(report){
         if(!turn.wordScores)
           turn.wordScores=aiAlignScores(turn.text,report.words||[]);
+        if(!turn.wordDiagnostics)
+          turn.wordDiagnostics=aiAlignWords(turn.text,report.words||[]);
         var words=report.words||[];
         var sents=splitTurnSentences(turn.text);
         var pos=0;
@@ -11138,8 +11144,12 @@ function scoreScenePhonemes(rep,audioTurns){
             .sort(function(a,b){return phon[a]-phon[b]}).slice(0,4)
             .map(function(k){return k+" "+Math.round(phon[k])});
           ph.sentences.push({text:sent,
+            _blob:turn.audioBlob||null,
             words:slice.map(function(w){
-              return{display:w.display||w.expected||"",
+              return{display:w.display||w.expected||"",expected:w.expected||w.display||"",
+                ipa:w.ipa||"",heard:w.heard||"",status:w.status||"",
+                phonemes:w.phonemes||[],diagnosis:w.diagnosis||null,
+                startMs:w.startMs,endMs:w.endMs,
                 score:isFinite(+w.score)?Math.round(+w.score):null}}),
             score:scored.length?Math.round(scored.reduce(function(a,w){
               return a+w.score},0)/scored.length):null,
@@ -11584,7 +11594,7 @@ var api={open:openSceneAI,reply:npcReply,guard:guard,generate:generateScene,
            proxyUrl:liveProxyUrl,cloudText:liveCloudText,
            sseLine:liveSseLine,workerCode:liveWorkerCode},
          inferCat:inferCat,createState:makeState,detectIntent:detectIntent,
-         goalSteps:goalStepsFor,help:localHelp,stopVoice:stopSpeak,
+         goalSteps:goalStepsFor,help:localHelp,stopVoice:stopSpeak,wordDiagnostic:function(id){return AI_DIAG_REGISTRY[+id]||null},
          version:"ai-scenes-v2"};
 if(typeof window!=="undefined")window.SonoroAIScenes=api;
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
@@ -12644,8 +12654,30 @@ function openPopup(raw,anchor){
   var addLabel=info.saved
     ?(mode.ui==="zh"?"✓ 已在单词本":"✓ In Words")
     :(mode.ui==="zh"?"＋ 加入单词本":mode.ui==="both"?"＋ Add to Words 加入单词本":"＋ Add to Words");
-  var hearLabel=mode.ui==="zh"?"▶ 听一听":mode.ui==="both"?"▶ Hear it 听一听":"▶ Hear it";
-  var slowLabel=mode.ui==="zh"?"🐢 慢速听":"🐢 Slowly";
+  var hearLabel=mode.ui==="zh"?"▶ 范读":"▶ Sample";
+  var diagEntry=null,diagWord=null;
+  try{var diagEl=anchor&&anchor.closest?anchor.closest("[data-sonoro-diag]"):null;
+    if(diagEl&&window.SonoroAIScenes&&window.SonoroAIScenes.wordDiagnostic)
+      diagEntry=window.SonoroAIScenes.wordDiagnostic(diagEl.dataset.sonoroDiag);
+    if(diagEntry)diagWord=diagEntry.w;}catch(e){}
+  info.diagWord=diagWord;
+  var analyticsHtml="";
+  if(diagWord){
+    analyticsHtml='<div class="wt-analytics" style="background:#f3efff;border-radius:12px;padding:10px 12px;margin:8px 0">'
+      +'<div style="font-weight:800">'+esc(diagWord.display||info.word)
+      +(diagWord.ipa?' <span style="color:#5a6f73">'+esc(diagWord.ipa)+'</span>':"")
+      +(isFinite(+diagWord.score)?' · '+Math.round(+diagWord.score)+'/100':"")+'</div>'
+      +(diagWord.heard&&diagWord.status!=="correct"?'<p style="margin:4px 0">Heard as “'+esc(diagWord.heard)+'”.</p>':"")
+      +((diagWord.phonemes&&diagWord.phonemes.length)
+        ?'<div class="phonemes" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">'
+          +diagWord.phonemes.map(function(p){
+            var col=p.band==="good"||p.score>=80?"#b2f2bb":p.band==="mid"||p.score>=50?"#ffe066":"#ffc9c9";
+            return '<span style="background:'+col+';border-radius:10px;padding:4px 8px;font-weight:700">/'
+              +esc(p.ipa||p.phone||"")+'/<small style="display:block;font-weight:600">'+Math.round(+p.score||0)
+              +(p.deleted?' · dropped':p.score<80&&p.competingIpa?' · closer to /'+esc(p.competingIpa)+'/':"")
+              +'</small></span>'}).join("")+'</div>':"")
+      +'<p style="margin:4px 0">'+esc(diagWord.diagnosis?diagWord.diagnosis.message:"Accurate — nicely said.")+'</p></div>';
+  }
   var back=document.createElement("div");
   back.id="wordtap-back";back.setAttribute("data-no-i18n","");
   back.addEventListener("click",closePopup);
@@ -12667,10 +12699,11 @@ function openPopup(raw,anchor){
       +' <span style="font-size:13px">(approx. IPA)</span></div>':"")
     +(info.base!==info.word?'<div class="wt-ipa" style="font-size:14px">'
       +esc(mode.ui==="zh"?"原形：":"base word: ")+esc(info.base)+"</div>":"")
+    +analyticsHtml
     +primary
     +'<div class="wt-row">'
     +'<button type="button" id="wt-hear">'+esc(hearLabel)+"</button>"
-    +'<button type="button" id="wt-slow" class="alt">'+esc(slowLabel)+"</button>"
+    +(diagWord?'<button type="button" id="wt-mine" class="alt">▶ My word</button>':"")
     +'<button type="button" id="wt-add" class="alt">'+esc(addLabel)+"</button>"
     +"</div>";
   document.body.appendChild(back);
@@ -12724,7 +12757,20 @@ function openPopup(raw,anchor){
       window.__SPEAKUP__.speakWord(info.phrase||info.word,slow);
   }
   document.getElementById("wt-hear").onclick=function(){hear(false)};
-  document.getElementById("wt-slow").onclick=function(){hear(true)};
+  var mineBtn=document.getElementById("wt-mine");
+  if(mineBtn)mineBtn.onclick=function(){
+    try{
+      if(diagEntry&&diagEntry.blob&&diagWord&&diagWord.startMs!=null){
+        var url=URL.createObjectURL(diagEntry.blob);
+        var au=new Audio(url);
+        au.currentTime=Math.max(0,diagWord.startMs/1000-0.08);
+        var endMs=(diagWord.endMs!=null?diagWord.endMs:diagWord.startMs+600);
+        au.play();
+        setTimeout(function(){try{au.pause();URL.revokeObjectURL(url)}catch(e){}},
+          Math.max(300,endMs-diagWord.startMs+200));
+      }else toast("Your recording slice for this word is not available.");
+    }catch(e){toast("Your recording slice for this word is not available.")}
+  };
   document.getElementById("wt-add").onclick=function(){
     var st=window.__SPEAKUP__&&window.__SPEAKUP__.state;
     var saveKey=info.phrase||info.word;
@@ -12819,14 +12865,14 @@ function queueLinkify(){
   linkTimer=setTimeout(function(){linkTimer=null;linkify()},90);
 }
 document.addEventListener("click",function(e){
-  var el=e.target.closest?e.target.closest(".tapw,.passage .w"):null;
+  var el=e.target.closest?e.target.closest(".tapw,.passage .w,.ai-wscore"):null;
   if(!el)return;
   e.preventDefault();e.stopPropagation();
   openPopup(el.dataset.tapw||el.textContent,el);
 },true);
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&currentWord){closePopup();return}
-  var el=e.target.closest?e.target.closest(".tapw,.passage .w"):null;
+  var el=e.target.closest?e.target.closest(".tapw,.passage .w,.ai-wscore"):null;
   if(el&&(e.key==="Enter"||e.key===" ")){
     e.preventDefault();
     openPopup(el.dataset.tapw||el.textContent,el);
@@ -12836,7 +12882,7 @@ document.addEventListener("dblclick",function(e){
   if(e.target.closest&&e.target.closest(".sent"))closePopup();
 },true);
 document.addEventListener("pointerenter",function(e){
-  var el=e.target.closest?e.target.closest(".tapw,.passage .w"):null;
+  var el=e.target.closest?e.target.closest(".tapw,.passage .w,.ai-wscore"):null;
   if(el){try{if(window.__SPEAKUP__&&window.__SPEAKUP__.preloadWord)
     window.__SPEAKUP__.preloadWord(el.dataset.tapw||el.textContent)}catch(err){}}
 },true);
