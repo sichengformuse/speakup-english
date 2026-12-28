@@ -4,7 +4,7 @@ English pronunciation practice: read a passage, hear sample reading, record or u
 
 Live site: https://sichengformuse.github.io/speakup-english/
 
-Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`; the phoneme engine (`assets/phoneme/engine.js`), word map (`assets/audio/words-map.json`) and 44 MB model pieces load lazily only on Record/Score, then are cached by the service worker (`sw.js`) for instant repeat visits.
+Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`; the phoneme engine (`assets/phoneme/engine.js`), 44 MB model pieces load lazily (word map is inlined in index.html) only on Record/Score, then are cached by the service worker (`sw.js`) for instant repeat visits.
 
 ## Profiles, diagnostic and voices
 
@@ -31,3 +31,11 @@ Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`; th
 - **Drill audio:** `assets/audio/words-sprite-v3-*.m4a` and
   `assets/audio/sounds-v3.m4a` contain the regenerated Kokoro `af_heart` (clearest voice for isolated words)
   drill/minimal-pair/sound clips.
+
+## Beta readiness
+
+- First visit shows a short guide; Beta / Guide / Privacy / Terms links stay at the bottom of the app.
+- Privacy notice explains local storage, microphone/browser speech recognition, optional Firebase cloud sync, model downloads, no ads/no sale of personal data, and deletion controls.
+- Terms cover beta changes, score/AI limitations, account safety, sensitive-data warnings, personal-practice content use, feedback, and no-warranty wording.
+- Performance: CDN/Firebase preconnect hints, lazy/async images, and off-screen card rendering containment. Heavy speech/voice models remain lazy-loaded.
+- Before a paid/public launch: add a real contact/support address, confirm operator/legal entity and jurisdiction, review child-consent and consumer-refund rules for target countries, and have the notices legally reviewed.
