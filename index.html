@@ -397,7 +397,26 @@ details.more>summary{cursor:pointer}details.more[open]>summary{margin-bottom:8px
 @media(max-width:640px){.prog-stats{grid-template-columns:repeat(2,1fr)}.prog-grid{grid-template-columns:1fr}}
 
 </style>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://www.gstatic.com" crossorigin></head>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://www.gstatic.com" crossorigin><style id="sonoro-recbar-dock-v1">
+/* Recorder docked below the passage in normal flow: no fixed overlay
+   covering text while recording, at any width. */
+body.is-recording{padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body.is-recording .sticky-recbar,body.is-recording .stickybar{
+  position:static!important;left:auto;right:auto;bottom:auto;
+  max-width:none;margin:12px 0}
+.sticky-recbar{position:sticky;bottom:calc(66px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body.is-recording .passage,.rec-reading .passage{font-size:24px;line-height:1.7}
+.rec-reading{scroll-margin-top:16px}
+.passage .sent,.rec-reading .sent{scroll-margin-top:90px;scroll-margin-bottom:120px}
+@media(max-width:480px){
+  body.is-recording .passage,.rec-reading .passage{font-size:22px;line-height:1.65}
+  .rec-reading{padding:14px}
+  body.is-recording .sticky-recbar{padding:10px}
+  body.is-recording .btn.rec-big{min-height:56px;font-size:19px;padding:12px 18px}
+  body.is-recording .sticky-recbar .meter{height:12px;margin:6px 0 2px}
+}
+</style>
+</head>
 <body>
 <div class="wrap" id="app"></div>
 <div id="ttsbar" class="tts-status small" aria-live="polite" hidden></div>
@@ -2632,13 +2651,13 @@ function kokoroChunks(text){
   var t=String(text||"").trim();
   if(t.length<=70)return t?[t]:[];
   var parts=[],rest=t,first=true;
-  while(rest.length>(first?34:80)){
-    var limit=first?34:80,cut=-1,marks=[", ","; ",": "," — "," – "," and "," but "," because "," which "];
+  while(rest.length>(first?24:80)){
+    var limit=first?24:80,cut=-1,marks=[", ","; ",": "," — "," – "," and "," but "," because "," which "];
     for(var m=0;m<marks.length;m++){
       var idx=rest.lastIndexOf(marks[m],limit);
-      if(idx>18&&idx>cut)cut=idx+(marks[m]===", "||marks[m]==="; "||marks[m]===": "?1:0);
+      if(idx>12&&idx>cut)cut=idx+(marks[m]===", "||marks[m]==="; "||marks[m]===": "?1:0);
     }
-    if(cut<0){cut=rest.lastIndexOf(" ",limit);if(cut<18)break}
+    if(cut<0){cut=rest.lastIndexOf(" ",limit);if(cut<12)break}
     parts.push(rest.slice(0,cut).trim());
     rest=rest.slice(cut).trim();first=false;
   }
@@ -3565,7 +3584,9 @@ function updateRecHighlight(){
   document.querySelectorAll("#passage .sent").forEach(function(el){
     el.classList.toggle("rec-current",+el.dataset.sent===idx)});
   var cur=document.querySelector('[data-rec-sent="'+idx+'"]');
-  if(cur)cur.scrollIntoView({block:"nearest",behavior:"smooth"});
+  if(cur){var r=cur.getBoundingClientRect();
+    if(r.top<80||r.bottom>window.innerHeight-170)
+      cur.scrollIntoView({block:"center",behavior:"smooth"});}
 }
 /* ---------- trial mode / discard run ----------
    Misclicks and try-outs should not pollute history, the garden or
@@ -9835,7 +9856,7 @@ function liveExtractClauses(buf,final){
         if(before.trim().length<2)continue;
         cut=m.index+m[0].length;break;
       }
-      if(before.trim().length>=18){
+      if(before.trim().length>=8||/^(of course|well|sure|right|great|perfect|hello|thanks|yes|no|okay|ok)$/i.test(before.trim())){
         cut=(m[0]===" — ")?m.index:m.index+1;break;
       }
     }
@@ -10486,13 +10507,13 @@ function speakChunks(text){
   var out=[];
   parts.forEach(function(sent){
     var rest=sent,firstChunk=true;
-    while(rest.length>(firstChunk?34:80)){
-      var limit=firstChunk?34:80,cut=-1,marks=[", ","; ",": "," — "," and "," but "," because "];
+    while(rest.length>(firstChunk?24:80)){
+      var limit=firstChunk?24:80,cut=-1,marks=[", ","; ",": "," — "," and "," but "," because "];
       for(var m=0;m<marks.length;m++){
         var idx=rest.lastIndexOf(marks[m],limit);
-        if(idx>18&&idx>cut)cut=idx+(marks[m].length===2?1:0);
+        if(idx>12&&idx>cut)cut=idx+(marks[m].length===2?1:0);
       }
-      if(cut<0){cut=rest.lastIndexOf(" ",limit);if(cut<18)break}
+      if(cut<0){cut=rest.lastIndexOf(" ",limit);if(cut<12)break}
       out.push(rest.slice(0,cut).trim());
       rest=rest.slice(cut).trim();firstChunk=false;
     }
@@ -10659,9 +10680,11 @@ function speak(text,opts){
       neuralGenerate(c,{pri:1,tag:"scene-reply"}).catch(function(){});});
   });
   if(plan.length&&plan[0].dynamic&&!cached&&text.length>30){
-    var acks=Object.keys(ACK_EN);
-    var ack=acks[ackIdx++%acks.length];
-    setTalking(true);playAck(ack);
+    setTimeout(function(){
+      if(gen!==neural.gen||!S||!S.voice||neural.audio)return;
+      var acks=Object.keys(ACK_EN);
+      setTalking(true);playAck(acks[ackIdx++%acks.length]);
+    },900);
   }
   neural.busy=true;
   (function step(i){
@@ -10689,12 +10712,10 @@ function speakNeural(text,gen){
   function step(i){
     if(gen!==neural.gen||!S||!S.voice){neural.busy=false;doneAll();return}
     if(i>=chunks.length){neural.busy=false;doneAll();return}
-    if(i+1<chunks.length)
-      neuralGenerate(chunks[i+1],{pri:0,tag:"scene-next"}).catch(function(){});
+    for(var ahead=i+1;ahead<Math.min(chunks.length,i+4);ahead++)
+      neuralGenerate(chunks[ahead],{pri:0,tag:"scene-next"}).catch(function(){});
     neuralGenerate(chunks[i],{pri:2,tag:"scene-reply"}).then(function(blob){
       if(gen!==neural.gen||!S||!S.voice){neural.busy=false;return}
-      if(i+1<chunks.length)
-        neuralGenerate(chunks[i+1],{pri:0,tag:"scene-next"}).catch(function(){});
       return playBlob(blob,gen).then(function(){step(i+1)});
     }).catch(function(err){
       neural.busy=false;
@@ -10724,14 +10745,70 @@ function stopSpeak(){liveAbortStream();neural.gen++;neural.busy=false;setTalking
       window.__SPEAKUP__.stopSpeak()}catch(e){}}
   if(neural.audio){try{neural.audio.pause()}catch(e){}neural.audio=null}
   try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
-function bubble(who,text){
+
+/* sonoro-phrase-colours-voice-recbar-v1: per-word colours from real
+   phoneme scores only. Typed / no-audio turns get no colours. */
+function aiWordBand(score){
+  if(score==null||score===""||!isFinite(+score))return "";
+  return +score>=80?"good":+score>=50?"mid":"bad";
+}
+function aiColouredHtml(text,scores){
+  var wi=0;
+  return String(text||"").split(/([A-Za-z]+(?:'[A-Za-z]+)?)/g).map(function(part){
+    if(!/^[A-Za-z]/.test(part))return esc(part);
+    var sc=scores?scores[wi++]:null,band=aiWordBand(sc);
+    if(!band)return esc(part);
+    return '<span class="ai-wscore '+band+'" title="'+esc(part)+" · "
+      +Math.round(+sc)+'/100">'+esc(part)+"</span>";
+  }).join("");
+}
+function aiWordLegendHtml(){
+  return '<div class="ai-wlegend" aria-label="Word colour key">'
+    +'<span><i style="background:#b2f2bb"></i>'+L("Accurate 80+","Bien 80+")+"</span>"
+    +'<span><i style="background:#ffe066"></i>'+L("Understandable 50–79","Se entiende 50–79")+"</span>"
+    +'<span><i style="background:#ffc9c9"></i>'+L("Needs work under 50","A practicar <50")+"</span></div>";
+}
+function aiAlignScores(text,words){
+  /* scores in spoken-word order; null where the model gave none */
+  var toks=String(text||"").toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g)||[];
+  var out=toks.map(function(){return null}),p=0;
+  (words||[]).forEach(function(w){
+    var exp=String(w.expected||w.display||"").toLowerCase()
+      .replace(/[^a-z']/g,"");
+    for(var i=p;i<Math.min(toks.length,p+3);i++){
+      if(toks[i]===exp){
+        out[i]=isFinite(+w.score)?+w.score:null;p=i+1;return;
+      }
+    }
+    if(p<toks.length){out[p]=isFinite(+w.score)?+w.score:null;p++;}
+  });
+  return out;
+}
+function aiScoreTurnNow(turn){
+  if(!turn||!turn.audioBlob||turn._scoring||turn.wordScores)return;
+  turn._scoring=true;
+  var scene=S;
+  try{
+    window.__SPEAKUP__.assessSceneSentence(turn.audioBlob,turn.text)
+    .then(function(report){
+      turn._phonemeReport=report;
+      turn.wordScores=aiAlignScores(turn.text,report.words||[]);
+      turn._scoring=false;
+      if(S===scene&&!S.listening)render();
+    }).catch(function(){turn._scoring=false;});
+  }catch(e){turn._scoring=false;}
+}
+function bubble(who,text,turn){
   return '<div class="ai-bubble-row" style="display:flex;justify-content:'+(who==="user"?"flex-end":"flex-start")+
    ';margin:8px 0"><div style="max-width:84%;padding:12px 16px;border:2.5px solid #171321;'+
    'border-radius:20px;box-shadow:3px 3px 0 #171321;font-size:19px;line-height:1.45;'+
    (who==="user"?"background:#5b2ee5;color:#fff;border-bottom-right-radius:6px":
                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
-   (who==="npc"?esc(S.npc)+" · ":"")+esc(text)+"</div></div>"}
-var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n</style>';
+   (who==="npc"?esc(S.npc)+" · ":"")
+   +(who==="user"&&turn&&turn.wordScores
+      ?aiColouredHtml(text,turn.wordScores):esc(text))
+   +"</div></div>"}
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
 function render(){
   var app=document.getElementById("app");if(!app||!S)return;
   var cat=CAT[S.cat]||CAT.daily;
@@ -10803,7 +10880,9 @@ function render(){
     L("Trial mode — on = this scene is not saved","Modo de prueba: activo = no se guarda")+'</label>'+
    "</details>"+
    '<div class="ai-log2" id="ai-log" aria-label="Conversation">'+
-   S.turns.map(function(t){return bubble(t.who,t.text)}).join("")+"</div>";
+   S.turns.map(function(t){return bubble(t.who,t.text,t)}).join("")
+   +(S.turns.some(function(t){return t.who==="user"&&t.wordScores})
+      ?aiWordLegendHtml():"")+"</div>";
   wire();
   var more=app.querySelector(".ai-more");
   if(more)more.addEventListener("toggle",function(){S.moreOpen=more.open});
@@ -10851,9 +10930,14 @@ function phonemeReportHtml(r){
     +" · "+ph.scored+" "+L("sentence(s) scored from your real recording.",
       "frases puntuadas.")+"</p>";
   if(ph.note)h+='<p class="small">'+esc(ph.note)+"</p>";
+  if((ph.sentences||[]).some(function(x){return x.words&&x.words.length}))
+    h+=aiWordLegendHtml();
   h+=(ph.sentences||[]).map(function(s2,idx){
     return '<div style="border-top:1px solid #ddd;padding:8px 0">'
-      +'<div><strong>'+(idx+1)+'.</strong> '+esc(s2.text||"")
+      +'<div><strong>'+(idx+1)+'.</strong> '
+      +(s2.words&&s2.words.length
+        ?aiColouredHtml(s2.text,s2.words.map(function(w){return w.score}))
+        :esc(s2.text||""))
       +(s2.score!=null?' <strong>'+s2.score+"/100</strong>":"")+"</div>"
       +(s2.weakWords&&s2.weakWords.length
         ?'<div class="small">'+L("Weakest words: ","")+esc(s2.weakWords.join(", "))+"</div>":"")
@@ -10918,6 +11002,7 @@ function addUser(text,meta){
       window.__SPEAKUP__.preloadPhoneme()}catch(e){}
   }
   S.turns.push(turn);
+  if(turn.audioBlob&&!ES)aiScoreTurnNow(turn);
   if(!ES)return liveAddUser(text);
   var reply=npcReply(S,text);
   S.turns.push({who:"npc",text:reply});
@@ -11024,11 +11109,14 @@ function scoreScenePhonemes(rep,audioTurns){
     var statusEl=document.getElementById("ai-phoneme-status");
     if(statusEl)statusEl.textContent="⏳ Scoring sentence "+idx+" of "
       +audioTurns.length+" with the on-device phoneme model…";
-    window.__SPEAKUP__.assessSceneSentence(turn.audioBlob,turn.text,
+    (turn._phonemeReport?Promise.resolve(turn._phonemeReport)
+      :window.__SPEAKUP__.assessSceneSentence(turn.audioBlob,turn.text,
       function(p){
         var el=document.getElementById("ai-phoneme-status");
         if(el&&p&&p.message)el.textContent="⏳ "+p.message;
-      }).then(function(report){
+      })).then(function(report){
+        if(!turn.wordScores)
+          turn.wordScores=aiAlignScores(turn.text,report.words||[]);
         var words=report.words||[];
         var sents=splitTurnSentences(turn.text);
         var pos=0;
@@ -11050,6 +11138,9 @@ function scoreScenePhonemes(rep,audioTurns){
             .sort(function(a,b){return phon[a]-phon[b]}).slice(0,4)
             .map(function(k){return k+" "+Math.round(phon[k])});
           ph.sentences.push({text:sent,
+            words:slice.map(function(w){
+              return{display:w.display||w.expected||"",
+                score:isFinite(+w.score)?Math.round(+w.score):null}}),
             score:scored.length?Math.round(scored.reduce(function(a,w){
               return a+w.score},0)/scored.length):null,
             weakWords:weakWords,weakSounds:weakSounds});
@@ -12430,8 +12521,10 @@ var PHRASES={
 };
 function sentenceFor(anchor,word){
   try{
-    var box=anchor&&anchor.closest?anchor.closest(".sent,.ai-line,.choice,.vr-hud .line,p,li,.passage"):null;
+    var box=anchor&&anchor.closest?anchor.closest(
+      ".ai-bubble-row,#ai-help-out,#talk-help-out,.sent,.ai-line,.choice,.vr-hud .line,p,li,.passage"):null;
     var text=box?box.textContent.replace(/\s+/g," ").trim():"";
+    text=text.replace(/^[^·]{1,30}·\s*/,""); /* NPC name prefix */
     if(!text)return "";
     var parts=text.match(/[^.!?…]+[.!?…]?/g)||[text];
     for(var i=0;i<parts.length;i++)
@@ -12443,15 +12536,48 @@ function sentenceFor(anchor,word){
 function phraseFor(word,sentence){
   if(!sentence)return null;
   var toks=sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g)||[];
-  var idx=-1;
-  for(var i=0;i<toks.length;i++)if(toks[i]===word){idx=i;break}
-  if(idx<0)return null;
-  for(var n=3;n>=2;n--)
-    for(var s=Math.max(0,idx-n+1);s<=idx&&s+n<=toks.length;s++){
-      var p=toks.slice(s,s+n).join(" ");
-      if(PHRASES[p])return{phrase:p,en:PHRASES[p][0],zh:PHRASES[p][1]};
+  for(var n=4;n>=2;n--)
+    for(var idx=0;idx<toks.length;idx++){
+      if(toks[idx]!==word)continue;
+      for(var st=Math.max(0,idx-n+1);st<=idx&&st+n<=toks.length;st++){
+        var p=toks.slice(st,st+n).join(" ");
+        if(PHRASES[p])return{phrase:p,en:PHRASES[p][0],zh:PHRASES[p][1]};
+      }
     }
   return null;
+}
+/* Robust: use the clicked word's neighbouring word spans in the DOM,
+   so bubbles/help/passage all work even when container text has a
+   name prefix or the sentence regex picks the wrong occurrence. */
+function phraseForAnchor(anchor,word){
+  try{
+    if(!anchor||!anchor.closest)return null;
+    var box=anchor.closest(
+      ".ai-bubble-row,#ai-help-out,#talk-help-out,.sent,.ai-line,.choice,.vr-hud .line,.passage,p,li");
+    if(!box)return null;
+    var els=Array.prototype.slice.call(box.querySelectorAll(".tapw,.w"));
+    var idx=els.indexOf(anchor);
+    if(idx<0)return null;
+    var toks=els.map(function(el){
+      return (el.dataset.tapw||el.dataset.w||el.textContent||"")
+        .toLowerCase().replace(/[^a-z']/g,"")});
+    function sameBlock(a,b){
+      var sel=".sent,.ai-bubble-row,#ai-help-out,.choice,.ai-line";
+      var ba=a.closest(sel),bb=b.closest(sel);
+      if(ba||bb)return ba===bb;
+      return a.parentElement===b.parentElement;
+    }
+    for(var n=4;n>=2;n--)
+      for(var st=Math.max(0,idx-n+1);st<=idx&&st+n<=toks.length;st++){
+        var ok=true;
+        for(var k=st+1;k<st+n;k++)
+          if(!sameBlock(els[st],els[k])){ok=false;break}
+        if(!ok)continue;
+        var p=toks.slice(st,st+n).join(" ");
+        if(PHRASES[p])return{phrase:p,en:PHRASES[p][0],zh:PHRASES[p][1]};
+      }
+    return null;
+  }catch(e){return null}
 }
 var ctxCache={};
 function contextMeaning(word,phrase,sentence){
@@ -12493,7 +12619,7 @@ function openPopup(raw,anchor){
   var info=lookup(raw);
   if(!info.word)return;
   var sentence=sentenceFor(anchor,info.word);
-  var ph=phraseFor(info.word,sentence);
+  var ph=phraseForAnchor(anchor,info.word)||phraseFor(info.word,sentence);
   info.sentence=sentence;info.phrase=ph?ph.phrase:"";
   info.ctxEn=ph?ph.en:"";info.ctxZh=ph?ph.zh:"";info.ctxExample="";
   closePopup();
@@ -12720,7 +12846,7 @@ if(typeof document!=="undefined"&&document.body){
     .observe(document.body,{childList:true,subtree:true})}catch(e){}
   linkify();
 }
-window.SonoroWordTap={open:openPopup,close:closePopup,lookup:lookup,phraseFor:phraseFor,sentenceFor:sentenceFor,contextMeaning:contextMeaning,
+window.SonoroWordTap={open:openPopup,close:closePopup,lookup:lookup,phraseFor:phraseFor,phraseForAnchor:phraseForAnchor,sentenceFor:sentenceFor,contextMeaning:contextMeaning,
   linkify:linkify,toast:toast,
   dictSize:Object.keys(EN_DICT).length+Object.keys(ZH_SUPP).length};
 })();
