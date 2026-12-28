@@ -2553,8 +2553,8 @@ function kokoroChunks(text){
   var t=String(text||"").trim();
   if(t.length<=70)return t?[t]:[];
   var parts=[],rest=t,first=true;
-  while(rest.length>(first?55:80)){
-    var limit=first?55:80,cut=-1,marks=[", ","; ",": "," — "," – "," and "," but "," because "," which "];
+  while(rest.length>(first?34:80)){
+    var limit=first?34:80,cut=-1,marks=[", ","; ",": "," — "," – "," and "," but "," because "," which "];
     for(var m=0;m<marks.length;m++){
       var idx=rest.lastIndexOf(marks[m],limit);
       if(idx>18&&idx>cut)cut=idx+(marks[m]===", "||marks[m]==="; "||marks[m]===": "?1:0);
@@ -9754,8 +9754,8 @@ function speakChunks(text){
   var out=[];
   parts.forEach(function(sent){
     var rest=sent,firstChunk=true;
-    while(rest.length>(firstChunk?55:80)){
-      var limit=firstChunk?55:80,cut=-1,marks=[", ","; ",": "," — "," and "," but "," because "];
+    while(rest.length>(firstChunk?34:80)){
+      var limit=firstChunk?34:80,cut=-1,marks=[", ","; ",": "," — "," and "," but "," because "];
       for(var m=0;m<marks.length;m++){
         var idx=rest.lastIndexOf(marks[m],limit);
         if(idx>18&&idx>cut)cut=idx+(marks[m].length===2?1:0);
@@ -9769,6 +9769,9 @@ function speakChunks(text){
   return out.filter(Boolean);
 }
 function playBlob(blob,gen){
+  var waitMs=Math.max(0,(typeof ackUntil!=="undefined"?ackUntil:0)-Date.now());
+  if(waitMs>30)return new Promise(function(r){setTimeout(r,waitMs)})
+    .then(function(){return playBlob(blob,gen)});
   return new Promise(function(resolve){
     var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
     var done=false;
@@ -9781,32 +9784,11 @@ function playBlob(blob,gen){
     if(p&&p.catch)p.catch(fin);
   });
 }
-function prefetchLikely(){
-  if(ES||!S||!S.voice)return;
-  /* words-sos-latency: prefetch only the likeliest next chunks, at
-     low priority — a real reply jumps the queue and drops these. */
-  var list=["I see.","Of course.","Perfect.","Great.","Thank you.",
-    "No problem."];
-  try{
-    var steps=goalStepsFor(S);
-    var next=steps.filter(function(st){return !st.done})[0];
-    if(next&&next.ask)list.push(next.ask);
-  }catch(e){}
-  var token=++neural.prefetchGen;
-  var i=0;
-  function step(){
-    if(token!==neural.prefetchGen||ES||!S)return;
-    if(neural.busy){setTimeout(step,600);return}
-    while(i<list.length&&(neural.cache["kokoro-wasm-q8-v2|bf_emma|"+list[i]]
-      ||(window.__SPEAKUP__&&window.__SPEAKUP__.kokoroIsCached
-         &&window.__SPEAKUP__.kokoroIsCached(list[i],1))))i++;
-    if(i>=list.length)return;
-    neuralGenerate(list[i++],{pri:0,tag:"scene-prefetch:"+token})
-      .then(function(){step()},function(){/* dropped/stale: stop */});
-  }
-  step();
-}
+function prefetchLikely(){/* sonoro-latency-root-v1: runtime ack prefetch removed —
+   it occupied the single Kokoro worker and blocked real replies.
+   Acks are now a pre-recorded sprite (instant). */ return; }
 function warmVoice(){
+  preloadAck();
   if(ES)return;
   var c=navigator.connection||{};
   if(c.saveData||/2g/.test(c.effectiveType||""))return;
@@ -9818,6 +9800,27 @@ function warmVoice(){
         window.__SPEAKUP__.kokoroWarmup();
     }
   }catch(e){}
+}
+
+/* sonoro-latency-root-v1: instant pre-recorded neural acknowledgement.
+   Dynamic Kokoro generation takes seconds to first audio on WASM;
+   the NPC says a recorded ack immediately while the real reply
+   generates in parallel. No queue-blocking prefetch. */
+var ACK_EN={"I see.":[0,1.325],"Of course.":[1.675,3.075],"Perfect.":[3.425,4.675],
+"Great.":[5.025,6.125],"Thank you.":[6.475,7.85],"No problem.":[8.2,9.9],
+"Lovely.":[10.25,11.5],"Right.":[11.85,12.95]};
+var ackAudio=null,ackUntil=0,ackIdx=0;
+function preloadAck(){try{if(!ackAudio){ackAudio=new Audio("assets/audio/ack-sprite.m4a?v=1");
+  ackAudio.preload="auto";ackAudio.load();}}catch(e){}}
+function playAck(ack){
+  var hit=ACK_EN[ack];if(!hit)return;
+  preloadAck();if(!ackAudio)return;
+  try{ackAudio.pause();ackAudio.currentTime=hit[0];
+    ackUntil=Date.now()+Math.round((hit[1]-hit[0])*1000)+120;
+    var p=ackAudio.play();if(p&&p.catch)p.catch(function(){ackUntil=0});
+    setTimeout(function(){try{ackAudio.pause()}catch(e){}},
+      Math.round((hit[1]-hit[0])*1000)+80);
+  }catch(e){ackUntil=0}
 }
 function speak(text,opts){
   if(!S||!S.voice)return;
@@ -9848,7 +9851,18 @@ function speak(text,opts){
   /* single voice: stop any passage/word audio before the NPC speaks */
   try{if(window.__SPEAKUP__&&window.__SPEAKUP__.stopSpeak)
     window.__SPEAKUP__.stopSpeak()}catch(e){}
-  speakNeural(text,gen);
+  /* latency-root: recorded ack now, dynamic reply generates behind it */
+  var spoken=text,ack=null;
+  var firstSent=(text.match(/^[^.!?…]+[.!?…]/)||[""])[0].trim();
+  if(ACK_EN[firstSent]&&text.length>firstSent.length+4){
+    ack=firstSent;spoken=text.slice(firstSent.length).trim();
+  }else if(!cached&&text.length>30){
+    var acks=Object.keys(ACK_EN);
+    ack=acks[ackIdx++%acks.length];
+    if(text.indexOf(ack)===0)ack=acks[ackIdx++%acks.length];
+  }
+  if(ack){setTalking(true);playAck(ack);}
+  speakNeural(spoken,gen);
 }
 function speakNeural(text,gen){
   var chunks=ES?[text]:speakChunks(text);
@@ -9875,7 +9889,7 @@ function speakNeural(text,gen){
   }
   step(0);
 }
-function stopSpeak(){neural.gen++;neural.busy=false;setTalking(false);
+function stopSpeak(){neural.gen++;neural.busy=false;setTalking(false);ackUntil=0;if(ackAudio){try{ackAudio.pause()}catch(e){}}
   if(neural.sprite){neural.sprite=false;
     try{if(window.__SPEAKUP__&&window.__SPEAKUP__.stopSpeak)
       window.__SPEAKUP__.stopSpeak()}catch(e){}}
@@ -9933,7 +9947,9 @@ function render(){
      :'<button type="button" id="ai-mic" class="big ai-bigbtn">🎤 '+
        L("Start speaking · 开始说","Empezar a hablar · 开始说")+"</button>")+
    '<button type="button" id="ai-help-open" class="alt ai-bigbtn">🆘 '+
-     L("Help me out — pause","Ayúdame — pausa")+"</button></div>"+
+     L("Help me out — pause","Ayúdame — pausa")+"</button>"+
+   '<button type="button" id="ai-end" class="alt ai-bigbtn">🏁 '+
+     L("End & report · 结束","Terminar e informe")+"</button></div>"+
    '<p class="small" style="font-size:14px;text-align:center;margin:4px 0">'+
      L("Say anything — no fixed lines. Tap any word for its meaning.",
        "Di lo que quieras — sin frases fijas.")+"</p>"+
@@ -9941,7 +9957,7 @@ function render(){
    (S.helpOpen?helpHtml():"")+
    (S.report?reportHtml():"")+
    '<details class="ai-more"'+(S.moreOpen?" open":"")+'>'+
-   '<summary>'+L("More · type instead, voice, end","Más")+"</summary>"+
+   '<summary>'+L("More · type instead, voice","Más")+"</summary>"+
    '<div class="ai-type">'+
    '<input id="ai-input" type="text" value="'+esc(S.draft||"")+'" placeholder="'+
      L("…or type what you want to say","…o escribe lo que quieres decir")+'">'+
@@ -9949,8 +9965,7 @@ function render(){
    '<div class="ai-secondary">'+
    '<button type="button" id="ai-voice" class="alt">'+
      (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
-   '<button type="button" id="ai-end" class="alt">🏁 '+
-     L("End & report","Terminar e informe")+"</button></div>"+
+"</div>"+
    '<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin:6px 0;'+
     'font-weight:800;cursor:pointer">'+
     '<input type="checkbox" id="ai-trial" style="width:20px;height:20px"'+
@@ -10691,7 +10706,7 @@ if(typeof module!=="undefined"&&module.exports)module.exports=api;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;")
   .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 var EN_DICT={
-"about":"around; on the topic of","above":"higher than","across":"from one side to the other",
+"miserable":"very unhappy or uncomfortable; awful","about":"around; on the topic of","above":"higher than","across":"from one side to the other",
 "after":"later than","again":"one more time","all":"every one","also":"too; as well",
 "always":"every time","another":"one more; a different one","answer":"what you say back to a question",
 "any":"some, no matter which","ask":"say a question","back":"behind; return",
@@ -11300,7 +11315,7 @@ var EN_DICT={
 "teeth":"more than one tooth","mice":"more than one mouse"
 };
 var ZH_SUPP={
-"please":"请","ticket":"票","doctor":"医生","want":"想要","hotel":"酒店",
+"miserable":"痛苦的；难受的；糟糕的","please":"请","ticket":"票","doctor":"医生","want":"想要","hotel":"酒店",
 "pain":"疼痛","bill":"账单","card":"卡；信用卡","cash":"现金","menu":"菜单",
 "table":"桌子","breakfast":"早餐","airport":"机场","toilet":"厕所",
 "bathroom":"洗手间","pharmacy":"药店","allergic":"过敏的","vegetarian":"吃素的",
@@ -11485,14 +11500,14 @@ function openPopup(raw,anchor){
   if(mode.ui==="zh"){showZh=true;showEn=true}
   var enHtml="",zhHtml="";
   if(showEn){
-    enHtml='<p class="wt-meaning">'
+    enHtml='<p class="wt-meaning" id="wt-en">'
       +(info.en?esc(info.en)
-        :esc(mode.ui==="zh"?"英文意思还没收录。":"Simple English meaning not in the dictionary yet."))
+        :esc(mode.ui==="zh"?"正在翻译…":"Translating…"))
       +"</p>";
   }
   if(showZh){
-    zhHtml='<p class="'+(mode.ui==="zh"?"wt-meaning":"wt-meaning2")+'" lang="zh-CN">'
-      +(info.zh?esc(info.zh):"中文意思还没收录。")+"</p>";
+    zhHtml='<p class="'+(mode.ui==="zh"?"wt-meaning":"wt-meaning2")+'" id="wt-zh" lang="zh-CN">'
+      +(info.zh?esc(info.zh):"正在翻译…")+"</p>";
   }
   var primary=mode.ui==="zh"?(zhHtml+enHtml):(enHtml+zhHtml);
   var addLabel=info.saved
@@ -11522,6 +11537,28 @@ function openPopup(raw,anchor){
     +"</div>";
   document.body.appendChild(back);
   document.body.appendChild(pop);
+  /* latency-root: unknown word meaning translates live (Chrome
+     on-device first via SonoroTranslate), cached — no dead end. */
+  (function(){
+    function fill(id,src,tgt,setter){
+      var el=document.getElementById(id);if(!el)return;
+      var ck="sonoro-word-meaning-v1|"+src+"|"+tgt+"|"+info.base;
+      try{var hit=localStorage.getItem(ck);
+        if(hit){el.textContent=hit;setter(hit);return}}catch(e){}
+      if(!window.SonoroTranslate){el.textContent=
+        tgt==="zh"?"暂时翻译不了 — 点 🌐 Translate 试试。":"Translation unavailable here — try 🌐 Translate.";return}
+      window.SonoroTranslate.translate(info.base,src,tgt).then(function(r){
+        var t=String(r.text||"").replace(/[。.]$/,"").trim();
+        if(tgt==="en")t=t.charAt(0).toLowerCase()+t.slice(1);
+        if(!t)throw new Error("empty");
+        el.textContent=t;setter(t);
+        try{localStorage.setItem(ck,t)}catch(e){}
+      }).catch(function(){el.textContent=
+        tgt==="zh"?"暂时翻译不了 — 点 🌐 Translate 试试。":"Translation unavailable here — try 🌐 Translate."});
+    }
+    if(showZh&&!info.zh)fill("wt-zh","en","zh",function(t){info.zh=t});
+    if(showEn&&!info.en)fill("wt-en",info.zh?"zh":"en","en",function(t){info.en=t});
+  })();
   try{if(window.__SPEAKUP__&&window.__SPEAKUP__.preloadWord)
     window.__SPEAKUP__.preloadWord(info.word)}catch(e){}
   document.getElementById("wt-close").onclick=closePopup;
