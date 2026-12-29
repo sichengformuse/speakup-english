@@ -5,7 +5,7 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the ~100 MB HuBERT model (44 MB Distil fallback)
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v72";
+var VERSION = "sonoro-en-v73";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
@@ -106,3 +106,5 @@ self.addEventListener("pushsubscriptionchange",function(e){
     return fetch("https://sonoro-ai.sichengformuse.workers.dev/push/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),timezone:"Asia/Singapore",reminderTime:"19:00"})});
   }).catch(function(){}));
 });
+
+/* sonoro-mum-work-v1 */
