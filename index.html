@@ -12998,8 +12998,46 @@ function cleanWord(w){
   return String(w||"").toLowerCase().replace(/^[^\w']+|[^\w']+$/g,"")
     .replace(/^'+|'+$/g,"");
 }
+/* sonoro-word-morph-v1: English irregular forms */
+var IRREG_EN={am:["be","am: form of be","是（我）"],is:["be","is: form of be","是"],
+are:["be","are: form of be","是"],was:["be","was: past of be","是（过去）"],
+were:["be","were: past of be","是（过去）"],been:["be","been: form of be","是（完成）"],
+being:["be","being: form of be","正在是"],has:["have","has: form of have","有"],
+had:["have","had: past of have","有（过去）"],does:["do","does: form of do","做"],
+did:["do","did: past of do","做（过去）"],done:["do","done: form of do","做完"],
+went:["go","went: past of go","去（过去）"],gone:["go","gone: form of go","去了"],
+saw:["see","saw: past of see","看见（过去）"],seen:["see","seen: form of see","看见（完成）"],
+caught:["catch","caught: past of catch","抓住（过去）"],
+brought:["bring","brought: past of bring","带来（过去）"],
+taught:["teach","taught: past of teach","教（过去）"],
+thought:["think","thought: past of think","想（过去）"],
+bought:["buy","bought: past of buy","买（过去）"],
+took:["take","took: past of take","拿（过去）"],taken:["take","taken: form of take","拿（完成）"],
+gave:["give","gave: past of give","给（过去）"],given:["give","given: form of give","给（完成）"],
+wrote:["write","wrote: past of write","写（过去）"],written:["write","written: form of write","写（完成）"],
+spoke:["speak","spoke: past of speak","说（过去）"],spoken:["speak","spoken: form of speak","说（完成）"],
+broke:["break","broke: past of break","打破（过去）"],broken:["break","broken: form of break","坏了的"],
+chose:["choose","chose: past of choose","选择（过去）"],chosen:["choose","chosen: form of choose","选择（完成）"],
+drove:["drive","drove: past of drive","开车（过去）"],driven:["drive","driven: form of drive","开车（完成）"],
+ate:["eat","ate: past of eat","吃（过去）"],eaten:["eat","eaten: form of eat","吃（完成）"],
+drank:["drink","drank: past of drink","喝（过去）"],drunk:["drink","drunk: form of drink","喝（完成）"],
+ran:["run","ran: past of run","跑（过去）"],swam:["swim","swam: past of swim","游泳（过去）"],
+sang:["sing","sang: past of sing","唱（过去）"],won:["win","won: past of win","赢（过去）"],
+lost:["lose","lost: past of lose","输；丢失（过去）"],met:["meet","met: past of meet","遇见（过去）"],
+left:["leave","left: past of leave; also left side","离开（过去）；左边"],
+felt:["feel","felt: past of feel","感觉（过去）"],kept:["keep","kept: past of keep","保持（过去）"],
+slept:["sleep","slept: past of sleep","睡觉（过去）"],
+woke:["wake","woke: past of wake","醒（过去）"],woken:["wake","woken: form of wake","醒（完成）"],
+children:["child","children: more than one child","孩子们"],
+men:["man","men: more than one man","男人们"],women:["woman","women: more than one woman","女人们"],
+feet:["foot","feet: more than one foot","脚（复数）"],teeth:["tooth","teeth: more than one tooth","牙齿"],
+mice:["mouse","mice: more than one mouse","老鼠（复数）"],
+people:["person","people: men, women and children","人们"],
+better:["good","better: more good","更好"],best:["good","best: most good","最好"],
+worse:["bad","worse: more bad","更差"],worst:["bad","worst: most bad","最差"]};
 function stemCandidates(w){
   var out=[w];
+  if(IRREG_EN[w])out.push(IRREG_EN[w][0]);
   if(CONTRACTIONS[w])out.push(CONTRACTIONS[w].split(" ")[0]);
   if(/ies$/.test(w))out.push(w.slice(0,-3)+"y");
   if(/ves$/.test(w))out.push(w.slice(0,-3)+"f");
@@ -13029,6 +13067,7 @@ function lookup(raw){
     }
     if(en&&zh)break;
   }
+  if(IRREG_EN[w]){base=IRREG_EN[w][0];en=IRREG_EN[w][1];zh=IRREG_EN[w][2];}
   if(CONTRACTIONS[w])en=CONTRACTIONS[w]+(en?" — "+en:"");
   var saved=null;
   try{
@@ -13041,7 +13080,7 @@ function lookup(raw){
   var ipa="";
   try{if(window.PracticeEngine&&window.PracticeEngine.graphemeToPhoneme)
     ipa=window.PracticeEngine.graphemeToPhoneme(w)}catch(e){}
-  return{word:w,base:base,en:en,zh:zh,ipa:ipa,saved:!!saved};
+  return{word:w,base:base,en:en,zh:zh,ipa:ipa,saved:!!saved,verified:!!(en||zh||base!==w)};
 }
 function langMode(){
   try{
@@ -13351,15 +13390,24 @@ function openPopup(raw,anchor){
   (function(){
     function fill(id,src,tgt,setter){
       var el=document.getElementById(id);if(!el)return;
-      var ck="sonoro-word-meaning-v1|"+src+"|"+tgt+"|"+info.base;
+      var srcWord=info.verified?info.base:info.word;
+      var ck="sonoro-word-meaning-v2|"+src+"|"+tgt+"|"+srcWord;
+      function bad(t){
+        if(!t||t.length>60||t.split(/\s+/).length>6)return true;
+        var low=t.toLowerCase();
+        if(low===srcWord||low===info.word||low===info.base)return true;
+        if(/[a-z][A-Z]/.test(t))return true;
+        if(tgt==="zh"&&!/[\u4e00-\u9fff]/.test(t))return true;
+        return false;}
       try{var hit=localStorage.getItem(ck);
-        if(hit){el.textContent=hit;setter(hit);return}}catch(e){}
+        if(hit&&!bad(hit)){el.textContent=hit;setter(hit);return}
+        if(hit)localStorage.removeItem(ck);}catch(e){}
       if(!window.SonoroTranslate){el.textContent=
         tgt==="zh"?"暂时翻译不了 — 点 🌐 Translate 试试。":"Translation unavailable here — try 🌐 Translate.";return}
-      window.SonoroTranslate.translate(info.base,src,tgt).then(function(r){
+      window.SonoroTranslate.translate(srcWord,src,tgt).then(function(r){
         var t=String(r.text||"").replace(/[。.]$/,"").trim();
         if(tgt==="en")t=t.charAt(0).toLowerCase()+t.slice(1);
-        if(!t)throw new Error("empty");
+        if(bad(t))throw new Error("garbage");
         el.textContent=t;setter(t);
         try{localStorage.setItem(ck,t)}catch(e){}
       }).catch(function(){el.textContent=
