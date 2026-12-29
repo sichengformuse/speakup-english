@@ -2453,9 +2453,9 @@ function kokoroEnsureWorker(){
    even after a reload. The cache name deliberately does NOT start with
    "sonoro-en-" so the service worker's version-bump cleanup keeps it.
    Audio stays on this device; nothing is uploaded. */
-var NEURAL_CACHE_NAME="sonoro-neural-audio-v2-wasm-q8";
+var NEURAL_CACHE_NAME="sonoro-neural-audio-v3-g2p"; /* sonoro-g2p-class-v1 */
 var NEURAL_CONFIG="kokoro-wasm-q8-v2";
-try{if(typeof caches!=="undefined")caches.delete("sonoro-neural-audio-v1");caches.delete("sonoro-es-neural-v1")}catch(e){}
+try{if(typeof caches!=="undefined")caches.delete("sonoro-neural-audio-v1");caches.delete("sonoro-neural-audio-v2-wasm-q8");caches.delete("sonoro-es-neural-v1")}catch(e){}
 function neuralKey(voice,speed,text){
   return NEURAL_CONFIG+"|"+voice+"|"+(speed||1)+"|"+text;}
 function neuralHash(str){
