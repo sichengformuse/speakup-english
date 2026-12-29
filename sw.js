@@ -1,3 +1,4 @@
+/* privacy-names-v1 */
 /* Sonoro EN service worker.
    - Page/index: network-first (updates land immediately), cache fallback offline.
    - Assets (audio sprites, passage audio, phoneme engine + model
@@ -5,7 +6,7 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the ~100 MB HuBERT model (44 MB Distil fallback)
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v75";
+var VERSION = "sonoro-en-v76";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {

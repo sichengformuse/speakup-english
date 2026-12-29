@@ -1443,7 +1443,7 @@ function accountHtml(){
       +(state.accountMsg?'<div class="warn" role="alert">'+esc(state.accountMsg)+'</div>':"")
       +'<div class="grid2"><div><h3>Create profile</h3>'
       +'<label class="fl" for="acc-new-user">Username</label>'
-      +'<input class="txt" id="acc-new-user" autocomplete="username" placeholder="e.g. sicheng">'
+      +'<input class="txt" id="acc-new-user" autocomplete="username" placeholder="e.g. learner">'
       +'<label class="fl" for="acc-new-pin">PIN (4–8 digits)</label>'
       +'<input class="txt" id="acc-new-pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="••••">'
       +'<label class="fl" for="acc-new-pin2">Repeat PIN</label>'
@@ -2332,12 +2332,12 @@ function kokoroStatus(msg,pct){
 }
 function kokoroWorkerCode(){
   /* voice-quality-v2: WASM q8 only (fp16 WebGPU sounded like a
-     transformer on Sicheng's Mac, 28 Dec), audio quality gate,
+     transformer on some Macs, 28 Dec), audio quality gate,
      warm-up runs a real inference, serial priority queue. */
 return `import { KokoroTTS } from ${JSON.stringify(KOKORO_CDN)};
 let loading=null,queue=[],busy=false,seq=0,device=null,dtype=null;
 async function load(){
-  /* voice-quality-v2: WASM q8 ONLY. fp16 WebGPU on Sicheng's Mac
+  /* voice-quality-v2: WASM q8 ONLY. fp16 WebGPU on some Macs
      produced distorted "transformer" audio (28 Dec); quality beats
      speed, so WebGPU is disabled for Kokoro until proven clean. */
   device="wasm";dtype="q8";
@@ -6822,7 +6822,7 @@ function unifiedHtml(){
       +'local/cloud profiles. Guest progress on this device merges in.</p>';
     h+='<label class="fl" for="uni-user">Username or email</label>'
       +'<input class="txt" id="uni-user" autocomplete="username" '
-      +'placeholder="e.g. sicheng or you@email.com" value="'
+      +'placeholder="e.g. learner or you@email.com" value="'
       +esc(localOnly?state.accountName:"")+'">'
       +'<label class="fl" for="uni-pass">Password <span class="small">(old PIN works)</span></label>'
       +'<input class="txt" id="uni-pass" type="password" autocomplete="current-password" placeholder="••••••">'
@@ -15121,73 +15121,73 @@ window.SonoroFlashcards={cards:cards,grade:grade,loadSrs:loadSrs,buildDeck:build
 
 <!-- sonoro-mum-work-v1 -->
 <style id="sonoro-mum-work-v1-css">
-#sn-mum{margin:16px 0;padding:20px;border:3px solid #171321;border-radius:22px;background:linear-gradient(135deg,#fff3bf,#ffe3ef 60%,#e3f6ff);box-shadow:5px 5px 0 #171321;color:#171321}
-#sn-mum h2{margin:0;font-size:28px;line-height:1.2}
-#sn-mum .sn-mum-zh{font-size:22px;font-weight:900;margin:2px 0 6px}
-#sn-mum .sn-mum-sub{font-size:17px;line-height:1.5;margin:0 0 12px}
-#sn-mum h3{font-size:20px;margin:16px 0 8px}
-#sn-mum .sn-mum-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-#sn-mum button{font:inherit;text-align:left;border:2.5px solid #171321;border-radius:16px;background:#fff;color:#171321;padding:14px;cursor:pointer;min-height:64px;box-shadow:3px 3px 0 #171321}
-#sn-mum button:hover,#sn-mum button:focus-visible{background:#fff7d6;color:#171321}
-#sn-mum button b{display:block;font-size:18px;line-height:1.3}
-#sn-mum button span{display:block;font-size:17px;font-weight:800;margin-top:3px}
-#sn-mum button small{display:block;font-size:13px;opacity:.75;margin-top:3px;font-weight:700}
-#sn-mum .sn-phrase{display:flex;gap:10px;align-items:center;background:#fff;border:2.5px solid #171321;border-radius:16px;padding:12px 14px;margin:8px 0}
-#sn-mum .sn-phrase div{flex:1;min-width:0}
-#sn-mum .sn-phrase b{font-size:18px;line-height:1.35;display:block}
-#sn-mum .sn-phrase span{font-size:17px;font-weight:800;display:block;margin-top:2px}
-#sn-mum .sn-hear{flex:0 0 auto;text-align:center;font-weight:900;border-radius:999px;min-height:52px;padding:10px 18px;background:#5b2ee5;color:#fff}
-#sn-mum .sn-hear:hover,#sn-mum .sn-hear:focus-visible{background:#4a24c4;color:#fff}
-@media(max-width:430px){#sn-mum{padding:16px}#sn-mum h2{font-size:24px}#sn-mum .sn-mum-grid{grid-template-columns:1fr}}
+#sn-work{margin:16px 0;padding:20px;border:3px solid #171321;border-radius:22px;background:linear-gradient(135deg,#fff3bf,#ffe3ef 60%,#e3f6ff);box-shadow:5px 5px 0 #171321;color:#171321}
+#sn-work h2{margin:0;font-size:28px;line-height:1.2}
+#sn-work .sn-work-zh{font-size:22px;font-weight:900;margin:2px 0 6px}
+#sn-work .sn-work-sub{font-size:17px;line-height:1.5;margin:0 0 12px}
+#sn-work h3{font-size:20px;margin:16px 0 8px}
+#sn-work .sn-work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+#sn-work button{font:inherit;text-align:left;border:2.5px solid #171321;border-radius:16px;background:#fff;color:#171321;padding:14px;cursor:pointer;min-height:64px;box-shadow:3px 3px 0 #171321}
+#sn-work button:hover,#sn-work button:focus-visible{background:#fff7d6;color:#171321}
+#sn-work button b{display:block;font-size:18px;line-height:1.3}
+#sn-work button span{display:block;font-size:17px;font-weight:800;margin-top:3px}
+#sn-work button small{display:block;font-size:13px;opacity:.75;margin-top:3px;font-weight:700}
+#sn-work .sn-phrase{display:flex;gap:10px;align-items:center;background:#fff;border:2.5px solid #171321;border-radius:16px;padding:12px 14px;margin:8px 0}
+#sn-work .sn-phrase div{flex:1;min-width:0}
+#sn-work .sn-phrase b{font-size:18px;line-height:1.35;display:block}
+#sn-work .sn-phrase span{font-size:17px;font-weight:800;display:block;margin-top:2px}
+#sn-work .sn-hear{flex:0 0 auto;text-align:center;font-weight:900;border-radius:999px;min-height:52px;padding:10px 18px;background:#5b2ee5;color:#fff}
+#sn-work .sn-hear:hover,#sn-work .sn-hear:focus-visible{background:#4a24c4;color:#fff}
+@media(max-width:430px){#sn-work{padding:16px}#sn-work h2{font-size:24px}#sn-work .sn-work-grid{grid-template-columns:1fr}}
 </style>
 <script>
 (function(){
 "use strict";
-if(window.__sonoroMumWork)return; window.__sonoroMumWork=1;
+if(window.__sonoroWorkEnglish)return; window.__sonoroWorkEnglish=1;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 
 var PASSAGES=[
-{id:"mum-receiving-documents",title:"Receiving Documents from a Client",level:"A2",category:"Mum's Work",paragraphs:[
+{id:"work-receiving-documents",title:"Receiving Documents from a Client",level:"A2",category:"Work English",paragraphs:[
 "Good morning, and thank you for coming in today. May I check the documents you have brought with you?",
 "I have received your passport copy and the signed forms. The bank statement is still missing, so I cannot complete the file yet.",
 "Please send me a clear copy by email this week. I will confirm by email once I have received everything."],
 zh:["早上好，谢谢您今天过来。","我可以检查一下您带来的文件吗？","我已经收到您的护照复印件和签好字的文件。","银行对账单还缺，所以我还不能把档案补完整。","请您这周用电子邮件发一份清晰的复印件给我。","全部收到后，我会发邮件跟您确认。"],titleZh:"接收客户文件"},
-{id:"mum-chasing-materials",title:"Chasing Missing Materials Politely",level:"A2",category:"Mum's Work",paragraphs:[
+{id:"work-chasing-materials",title:"Chasing Missing Materials Politely",level:"A2",category:"Work English",paragraphs:[
 "Hello, I am writing to follow up on the documents for your company. We still need the latest bank statements and the signed resolution.",
 "Could you please send them to me by Friday? The deadline is coming soon, and late filing may lead to a penalty.",
 "If you need more time, please let me know today. I will do my best to help you."],
 zh:["您好，我写这封邮件是想跟进一下您公司的文件。","我们还需要最新的银行对账单和签好字的决议。","您可以星期五之前发给我吗？","截止日期快到了，迟交可能会有罚款。","如果您需要更多时间，请今天告诉我。","我会尽力帮您。"],titleZh:"礼貌催交材料"},
-{id:"mum-arranging-meeting",title:"Arranging a Meeting with a Client",level:"A2",category:"Mum's Work",paragraphs:[
+{id:"work-arranging-meeting",title:"Arranging a Meeting with a Client",level:"A2",category:"Work English",paragraphs:[
 "Good afternoon. I would like to arrange a meeting to discuss your company documents. Are you free this Thursday morning?",
 "We can meet at ten o'clock in our office. Please bring the original documents and your identity card.",
 "If Thursday is not convenient, please tell me another time. I will send you a confirmation email after we agree."],
 zh:["下午好。","我想安排一次会议，讨论您公司的文件。","您这个星期四上午有空吗？","我们可以十点在我们办公室见面。","请带上文件原件和您的身份证。","如果星期四不方便，请告诉我另一个时间。","我们定好之后，我会发确认邮件给您。"],titleZh:"安排和客户开会"},
-{id:"mum-organising-documents",title:"Organising Company Documents",level:"B1",category:"Mum's Work",paragraphs:[
+{id:"work-organising-documents",title:"Organising Company Documents",level:"B1",category:"Work English",paragraphs:[
 "Good corporate secretarial work begins with clear document organisation. Every company needs its own file, with the constitution, registers, resolutions, and minutes kept in order.",
 "When a document arrives, I check the company name, the date, and the signatures first. Then I scan it, name the file clearly, and save it in the correct folder.",
 "A tidy file saves time for everyone. When a client or an auditor asks a question, we can find the answer quickly and give a confident reply."],
 zh:["好的公司秘书工作，从把文件整理清楚开始。","每家公司都要有自己的档案，公司章程、登记册、决议和会议记录都要放整齐。","文件送到时，我先检查公司名字、日期和签名。","然后扫描、把文件名写清楚，再存到正确的文件夹里。","档案整齐，大家都省时间。","客户或审计师问问题时，我们能很快找到答案，回答也有信心。"],titleZh:"整理公司文件"},
-{id:"mum-nominee-director",title:"Explaining a Nominee Director",level:"B1",category:"Mum's Work",paragraphs:[
+{id:"work-nominee-director",title:"Explaining a Nominee Director",level:"B1",category:"Work English",paragraphs:[
 "A nominee director is a person whose name appears as a director of the company. In Singapore, every company must have at least one director who lives here.",
 "The nominee director helps the company meet this legal requirement. The real owners still make the business decisions and run the company every day.",
 "Before we start, we will explain the agreement, the fees, and the documents we need from you. Please ask us if anything is not clear."],
 zh:["名义董事，就是名字登记为公司董事的人。","在新加坡，每家公司至少要有一位住在新加坡的董事。","名义董事帮助公司满足这个法律要求。","真正的老板还是自己做生意决定、每天经营公司。","开始之前，我们会解释协议、费用，还有我们需要您提供的文件。","如果有不清楚的地方，请问我们。"],titleZh:"解释什么是名义董事"},
-{id:"mum-acra-annual-return",title:"The ACRA Annual Return",level:"B1",category:"Mum's Work",paragraphs:[
+{id:"work-acra-annual-return",title:"The ACRA Annual Return",level:"B1",category:"Work English",paragraphs:[
 "Every Singapore company must file an annual return with ACRA. This updates the official record of the directors, shareholders, and registered address.",
 "For most private companies, the annual return is due within seven months after the financial year end. Filing late can lead to a penalty, so we should prepare early.",
 "To help you, we need the signed financial statements and any changes to the company details. Once everything is ready, we will file it and send you the confirmation."],
 zh:["每家新加坡公司都要向 ACRA 提交年度申报。","这会更新董事、股东和注册地址的官方记录。","大多数私人公司要在财政年结束后的七个月内提交。","迟交可能会罚款，所以我们应该早点准备。","为了帮您办理，我们需要签好字的财务报表，还有公司资料的任何变化。","全部准备好后，我们会提交，并把确认发给您。"],titleZh:"ACRA 年度申报"},
-{id:"mum-corporate-tax",title:"Corporate Tax Filing",level:"B1",category:"Mum's Work",paragraphs:[
+{id:"work-corporate-tax",title:"Corporate Tax Filing",level:"B1",category:"Work English",paragraphs:[
 "Companies in Singapore must also file a corporate tax return every year. The tax form reports the company income for the financial year.",
 "To prepare the filing, we need the financial statements, bank statements, and records of income and expenses. Clear records make the work faster and more accurate.",
 "Please send the documents to us early, well before the deadline. If the tax office asks questions later, good records will help us answer them."],
 zh:["新加坡的公司每年也要提交公司税申报。","税表会报告公司这个财政年的收入。","为了准备申报，我们需要财务报表、银行对账单，还有收入和支出的记录。","记录清楚，工作更快也更准确。","请早点把文件发给我们，不要等到截止日期。","如果以后税务局问问题，好的记录能帮我们回答。"],titleZh:"公司税申报"},
-{id:"mum-annual-report-fs",title:"Annual Reports and Financial Statements",level:"B1",category:"Mum's Work",paragraphs:[
+{id:"work-annual-report-fs",title:"Annual Reports and Financial Statements",level:"B1",category:"Work English",paragraphs:[
 "The financial statements show how a company performed during the year. They include the profit and loss, the assets, the debts, and the money in the bank.",
 "Directors must review and sign the statements before they are filed. An annual report may also explain the main activities and plans of the company.",
 "If you do not understand a number, please ask us. We will explain it in simple words and tell you what document supports it."],
 zh:["财务报表显示公司这一年的经营情况。","里面包括盈亏、资产、债务，还有银行里的钱。","董事要在提交之前看过并签好财务报表。","年报也可能说明公司的主要业务和计划。","如果您看不懂某个数字，请问我们。","我们会用简单的话解释，并告诉您哪个文件可以证明。"],titleZh:"年报和财务报表"},
-{id:"mum-client-deadlines",title:"Explaining Deadlines and Documents Needed",level:"B1",category:"Mum's Work",paragraphs:[
+{id:"work-client-deadlines",title:"Explaining Deadlines and Documents Needed",level:"B1",category:"Work English",paragraphs:[
 "To meet the filing deadline, we need three things from you. Please send the signed financial statements, the bank statements, and a copy of your passport.",
 "If the documents arrive late, the filing may be late too. Late filing can bring a penalty, and the penalty grows the longer we wait.",
 "Please send what you have first, even if one document is missing. I will check the list and tell you clearly what is still needed."],
@@ -15195,37 +15195,37 @@ zh:["为了赶上申报截止日期，我们需要您提供三样东西。","请
 ];
 
 var SCENE_DEFS=[
-{id:"mum-scene-receiving",emo:"📥",title:"Receiving client documents",zh:"接收客户文件",level:"A2",npc:"Client",
+{id:"work-scene-receiving",emo:"📥",title:"Receiving client documents",zh:"接收客户文件",level:"A2",npc:"Client",
  bg:"linear-gradient(180deg,#ffe9c9 0 45%,#d9a05b 45% 62%,#8a5a2b 62%)",
  turns:[{npc:"Hello, I have brought the documents for my company.",zh:"您好，我把公司文件带来了。",
   choices:[{t:"Thank you. May I check them one by one?",zh:"谢谢。我可以一份一份检查吗？"},{t:"Good morning. Please sit down, and I will check the list.",zh:"早上好。请坐，我来对一下清单。"}]},
  {npc:"Here is my passport copy. Is anything missing?",zh:"这是我的护照复印件。还缺什么吗？",
   choices:[{t:"The signed form is missing. Please sign here.",zh:"还缺签好字的文件。请在这里签名。"},{t:"Everything is here. I will confirm by email today.",zh:"都齐了。我今天会发邮件确认。"}]}]},
-{id:"mum-scene-chasing",emo:"📩",title:"Chasing missing materials",zh:"催客户交材料",level:"A2",npc:"Client",
+{id:"work-scene-chasing",emo:"📩",title:"Chasing missing materials",zh:"催客户交材料",level:"A2",npc:"Client",
  bg:"linear-gradient(180deg,#d6ecff 0 45%,#7fb2dd 45% 62%,#3d6b9e 62%)",
  turns:[{npc:"Sorry, I have been very busy. What do you still need from me?",zh:"对不起，我最近很忙。你们还需要我提供什么？",
   choices:[{t:"We still need the bank statements and the signed resolution.",zh:"我们还需要银行对账单和签好字的决议。"},{t:"No problem. Please send the latest bank statement first.",zh:"没关系。请先发最新的银行对账单。"}]},
  {npc:"When must I send them?",zh:"我必须什么时候发？",
   choices:[{t:"Please send them by Friday, before the deadline.",zh:"请星期五之前发，在截止日期之前。"},{t:"As soon as possible, please. Late filing may bring a penalty.",zh:"请尽快。迟交可能会罚款。"}]}]},
-{id:"mum-scene-meeting",emo:"🗓️",title:"Arranging a meeting",zh:"安排会议",level:"A2",npc:"Client",
+{id:"work-scene-meeting",emo:"🗓️",title:"Arranging a meeting",zh:"安排会议",level:"A2",npc:"Client",
  bg:"linear-gradient(180deg,#e6ffd6 0 45%,#8fce6e 45% 62%,#4a7d33 62%)",
  turns:[{npc:"Hello, I would like to discuss my company documents.",zh:"您好，我想讨论一下我公司的文件。",
   choices:[{t:"Of course. Are you free this Thursday morning?",zh:"当然。您这个星期四上午有空吗？"},{t:"Sure. Shall we meet at ten o'clock in our office?",zh:"好的。我们十点在办公室见面，好吗？"}]},
  {npc:"Thursday is fine. What should I bring?",zh:"星期四可以。我要带什么？",
   choices:[{t:"Please bring the original documents and your identity card.",zh:"请带文件原件和身份证。"},{t:"Just bring your passport. I will send a confirmation email.",zh:"带护照就好。我会发确认邮件。"}]}]},
-{id:"mum-scene-nominee",emo:"👤",title:"Explaining nominee director",zh:"解释名义董事",level:"B1",npc:"Client",
+{id:"work-scene-nominee",emo:"👤",title:"Explaining nominee director",zh:"解释名义董事",level:"B1",npc:"Client",
  bg:"linear-gradient(180deg,#f3e2ff 0 45%,#b98fdd 45% 62%,#6b4396 62%)",
  turns:[{npc:"I live overseas. Can I still open a company in Singapore?",zh:"我住在国外。我还可以在新加坡开公司吗？",
   choices:[{t:"Yes. Every company needs one director who lives in Singapore.",zh:"可以。每家公司需要一位住在新加坡的董事。"},{t:"Yes, we can help with a nominee director arrangement.",zh:"可以，我们可以帮您安排名义董事。"}]},
  {npc:"Will the nominee director run my business?",zh:"名义董事会经营我的生意吗？",
   choices:[{t:"No. You still make the business decisions every day.",zh:"不会。生意决定还是您每天自己做。"},{t:"No. The nominee helps meet the legal requirement only.",zh:"不会。名义董事只是帮助满足法律要求。"}]}]},
-{id:"mum-scene-acra",emo:"🏛️",title:"ACRA annual return",zh:"ACRA 年度申报",level:"B1",npc:"Client",
+{id:"work-scene-acra",emo:"🏛️",title:"ACRA annual return",zh:"ACRA 年度申报",level:"B1",npc:"Client",
  bg:"linear-gradient(180deg,#ffe3e3 0 45%,#dd8a8a 45% 62%,#96504a 62%)",
  turns:[{npc:"What is this annual return I keep hearing about?",zh:"我一直听到的年度申报是什么？",
   choices:[{t:"It updates ACRA on your directors, shareholders, and address.",zh:"它向 ACRA 更新您的董事、股东和地址。"},{t:"Every company files one with ACRA every year.",zh:"每家公司每年都要向 ACRA 提交一份。"}]},
  {npc:"When is mine due, and what do you need?",zh:"我的什么时候到期？你们需要什么？",
   choices:[{t:"Within seven months after your financial year end.",zh:"在财政年结束后的七个月内。"},{t:"We need the signed financial statements. Please send them early.",zh:"我们需要签好字的财务报表。请早点发。"}]}]},
-{id:"mum-scene-tax",emo:"🧾",title:"Tax and financial statements",zh:"税务和财务报表",level:"B1",npc:"Client",
+{id:"work-scene-tax",emo:"🧾",title:"Tax and financial statements",zh:"税务和财务报表",level:"B1",npc:"Client",
  bg:"linear-gradient(180deg,#fff7d6 0 45%,#e3c86e 45% 62%,#96762b 62%)",
  turns:[{npc:"What documents do you need for the tax filing?",zh:"报税需要什么文件？",
   choices:[{t:"The financial statements, bank statements, and expense records.",zh:"财务报表、银行对账单和支出记录。"},{t:"Please send the signed statements and the bank records.",zh:"请发签好字的报表和银行记录。"}]},
@@ -15283,38 +15283,38 @@ function hear(text){
   try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);
       u.lang="en-GB";u.rate=0.92;speechSynthesis.speak(u)}catch(e){}
 }
-function openMumPassage(id){
+function openWorkPassage(id){
   try{
     var p=(typeof findPassage==="function")?findPassage(id):null;
     if(p&&typeof openPassage==="function"){openPassage(p);return}
   }catch(e){}
 }
 function cardHtml(){
-  var h='<section id="sn-mum" aria-label="Mum\'s Work English">'
-    +'<h2>💼 Mum\'s Work English</h2>'
-    +'<div class="sn-mum-zh">妈妈的工作英语</div>'
-    +'<p class="sn-mum-sub">For daily office work: documents, clients, meetings, ACRA and tax filing. '
+  var h='<section id="sn-work" aria-label="Work English">'
+    +'<h2>💼 Work English</h2>'
+    +'<div class="sn-work-zh">工作英语</div>'
+    +'<p class="sn-work-sub">For daily office work: documents, clients, meetings, ACRA and tax filing. '
     +'Tap a passage to read aloud, or a scene to practise talking. '
     +'<b>日常办公英语：文件、客户、会议、ACRA 申报和报税。点文章朗读，点场景练习说话。</b></p>'
-    +'<h3>📖 Read aloud 朗读文章</h3><div class="sn-mum-grid">'
+    +'<h3>📖 Read aloud 朗读文章</h3><div class="sn-work-grid">'
     +PASSAGES.map(function(p){
-       return '<button type="button" data-mum-passage="'+p.id+'"><b>'+esc(p.title)+'</b>'
-         +'<span>'+esc(p.titleZh)+'</span><small>'+p.level+' · Mum\'s Work</small></button>'}).join("")
-    +'</div><h3>🎭 Talk in a scene 场景对话</h3><div class="sn-mum-grid">'
+       return '<button type="button" data-work-passage="'+p.id+'"><b>'+esc(p.title)+'</b>'
+         +'<span>'+esc(p.titleZh)+'</span><small>'+p.level+' · Work English</small></button>'}).join("")
+    +'</div><h3>🎭 Talk in a scene 场景对话</h3><div class="sn-work-grid">'
     +SCENE_DEFS.map(function(s){
        return '<button type="button" data-scene="'+s.id+'" aria-label="Open scene: '+esc(s.title)+'"><b>'
          +s.emo+' '+esc(s.title)+'</b><span>'+esc(s.zh)+'</span><small>'+s.level+' · with the client 和客户对话</small></button>'}).join("")
     +'</div><h3>⭐ Useful phrases 常用句子</h3>'
     +PHRASES.map(function(ph,i){
        return '<div class="sn-phrase"><div><b>'+esc(ph[0])+'</b><span>'+esc(ph[1])+'</span></div>'
-         +'<button type="button" class="sn-hear" data-mum-hear="'+i+'">▶ Hear 听</button></div>'}).join("")
+         +'<button type="button" class="sn-hear" data-work-hear="'+i+'">▶ Hear 听</button></div>'}).join("")
     +'</section>';
   return h;
 }
 function inject(){
   try{
     var app=document.getElementById("app");if(!app)return;
-    if(document.getElementById("sn-mum"))return;
+    if(document.getElementById("sn-work"))return;
     var st=window.__SPEAKUP__&&window.__SPEAKUP__.state;
     var view=st&&st.view;
     if(view!=="home"&&view!=="scenes")return;
@@ -15324,16 +15324,16 @@ function inject(){
     var h1=app.querySelector("h1");
     if(h1&&h1.parentNode===app)app.insertBefore(card,h1.nextSibling);
     else app.insertBefore(card,app.firstChild);
-    card.querySelectorAll("[data-mum-passage]").forEach(function(b){
-      b.onclick=function(){openMumPassage(b.dataset.mumPassage)}});
-    card.querySelectorAll("[data-mum-hear]").forEach(function(b){
-      b.onclick=function(){hear(PHRASES[+b.dataset.mumHear][0])}});
+    card.querySelectorAll("[data-work-passage]").forEach(function(b){
+      b.onclick=function(){openWorkPassage(b.dataset.workPassage)}});
+    card.querySelectorAll("[data-work-hear]").forEach(function(b){
+      b.onclick=function(){hear(PHRASES[+b.dataset.workHear][0])}});
     /* scene buttons keep data-scene: existing AI-scene handler opens them */
   }catch(e){}
 }
 try{new MutationObserver(function(){inject()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
 inject();
-window.__sonoroMumWorkData={passages:PASSAGES,scenes:SCENE_DEFS,phrases:PHRASES};
+window.__sonoroWorkEnglishData={passages:PASSAGES,scenes:SCENE_DEFS,phrases:PHRASES};
 })();
 </script>
 <!-- /sonoro-mum-work-v1 -->

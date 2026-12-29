@@ -2,7 +2,6 @@
 
 English pronunciation practice: read a passage, hear sample reading, record or upload your reading, and get sound-by-sound phoneme scoring on your device.
 
-Live site: https://sichengformuse.github.io/speakup-english/
 
 Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`; the phoneme engine (`assets/phoneme/engine.js`), 44 MB model pieces load lazily (word map is inlined in index.html) only on Record/Score, then are cached by the service worker (`sw.js`) for instant repeat visits.
 
