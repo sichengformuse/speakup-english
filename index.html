@@ -7690,8 +7690,8 @@ function scan(){
   if(app){var h=app.querySelector("h1,h2");
     var key=h?h.textContent.slice(0,60):"";
     if(key&&key!==lastHeading){var first=!lastHeading;lastHeading=key;
-      if(!first){app.classList.remove("view-enter");void app.offsetWidth;
-        app.classList.add("view-enter")}}}} 
+      if(!first&&!app.querySelector("#ai-stage")){app.classList.remove("view-enter");void app.offsetWidth;
+        app.classList.add("view-enter");setTimeout(function(){app.classList.remove("view-enter")},750)}}}} 
 document.addEventListener("pointerdown",function(e){
   if(reduced)return;
   var b=e.target.closest?e.target.closest("button"):null;
@@ -11002,7 +11002,7 @@ function neuralWorker(){
     try{w.terminate()}catch(e){} neural.worker=null;};
   return w;
 }
-function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if(el)el.textContent=msg;}
+function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if(el&&el.textContent!==msg)el.textContent=msg;}
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
 function neuralGenerate(text,opts){
   opts=opts||{};
@@ -11078,7 +11078,7 @@ function playBlob(blob,gen){
   if(waitMs>30)return new Promise(function(r){setTimeout(r,waitMs)})
     .then(function(){return playBlob(blob,gen)});
   return new Promise(function(resolve){
-    var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
+    var url=URL.createObjectURL(blob),a=window.__sonoroUnlockedAudio||new Audio();try{a.pause()}catch(e){}a.muted=false;a.src=url;neural.audio=a;
     var done=false;
     function fin(){if(done)return;done=true;URL.revokeObjectURL(url);resolve()}
     a.onplay=function(){if(gen===neural.gen){setTalking(true);
@@ -11086,7 +11086,7 @@ function playBlob(blob,gen){
       setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(ki&&ki.lastMs?" · "+(ki.lastMs/1000).toFixed(1)+"s · "+(ki.device||"")+"/"+(ki.dtype||""):""))}};
     a.onended=a.onerror=fin;
     var p;try{p=a.play()}catch(e){fin();return}
-    if(p&&p.catch)p.catch(fin);
+    if(p&&p.catch)p.catch(function(){if(gen===neural.gen){window.__sonoroPendingReplay=function(){return playBlob(blob,gen)};setVoiceStatus("🔇 Tap ▶ Hear NPC")}fin()});
   });
 }
 function prefetchLikely(){/* sonoro-latency-root-v1: runtime ack prefetch removed —
@@ -11210,10 +11210,11 @@ function speak(text,opts){
     if(played&&played.then){
       neural.sprite=true;neural.busy=true;setTalking(true);
       setVoiceStatus("🎙️ Neural voice");
-      played.then(function(){
+      played.then(function(r){
         neural.sprite=false;neural.busy=false;
-        if(gen===neural.gen){setTalking(false);
-          setVoiceStatus("🎙️ Neural voice");prefetchLikely()}
+        if(gen!==neural.gen)return;
+        if(r===false||(r&&r.ok===false)){speakNeural(text,gen);return}
+        setTalking(false);setVoiceStatus("🎙️ Neural voice");prefetchLikely()
       },function(){
         neural.sprite=false;neural.busy=false;
         if(gen===neural.gen)speakNeural(text,gen);
@@ -11382,7 +11383,7 @@ function bubble(who,text,turn){
    +(who==="user"&&turn&&turn.wordScores
       ?aiColouredHtml(text,turn.wordScores,turn.wordDiagnostics,turn.audioBlob):esc(text))
    +"</div></div>"}
-var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
 function render(){
   var app=document.getElementById("app");if(!app||!S)return;
   var cat=CAT[S.cat]||CAT.daily;
@@ -11430,6 +11431,7 @@ function render(){
        L("Done — your turn","Listo — tu turno")+"</button>"
      :'<button type="button" id="ai-mic" class="big ai-bigbtn"'+(S.ended?" disabled":"")+'>🎤 '+
        L("Start speaking","Empezar a hablar")+"</button>")+
+   '<button type="button" id="ai-hear" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>▶ '+L("Hear NPC","Oír al NPC")+'</button>'+
    '<button type="button" id="ai-help-open" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🆘 '+
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
    '<button type="button" id="ai-end" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🏁 '+
@@ -11468,11 +11470,12 @@ function render(){
   if(more)more.addEventListener("toggle",function(){S.moreOpen=more.open});
   var stage=document.getElementById("ai-stage");
   if(stage&&!stage.dataset.parallax){stage.dataset.parallax="1";
-    stage.addEventListener("pointermove",function(e){
+    var _px=0,_py=0,_praf=0;stage.addEventListener("pointermove",function(e){
       var r=stage.getBoundingClientRect();
-      var dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;
-      var npc=stage.querySelector(".ai-npc");
-      if(npc)npc.style.translate=(dx*10)+"px "+(dy*6)+"px";
+      _px=(e.clientX-r.left)/r.width-.5;_py=(e.clientY-r.top)/r.height-.5;
+      if(_praf)return;_praf=requestAnimationFrame(function(){_praf=0;
+        var npc=stage.querySelector(".ai-npc");
+        if(npc)npc.style.translate=(_px*10)+"px "+(_py*6)+"px";});
     });}
   var log=document.getElementById("ai-log");if(log)log.scrollTop=log.scrollHeight;
 }
@@ -11949,6 +11952,7 @@ function wire(){
       window.__SPEAKUP__.render();}
     window.scrollTo(0,0)};
   if(q("ai-mic"))q("ai-mic").onclick=startListening;
+  if(q("ai-hear"))q("ai-hear").onclick=function(){var t="";for(var i=S.turns.length-1;i>=0;i--){if(S.turns[i].who==="npc"){t=S.turns[i].text;break}}if(t)speak(t,t===S.opening?{spriteId:S.sceneId}:{})};
   if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
   if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
   if(q("ai-live-download"))q("ai-live-download").onclick=function(){liveLoadDevice()};
@@ -15400,5 +15404,35 @@ window.__sonoroWorkEnglishData={passages:PASSAGES,scenes:SCENE_DEFS,phrases:PHRA
 </script>
 <!-- /sonoro-mum-work-v1 -->
 
+
+<!-- sonoro-npc-opening-flicker-v1 -->
+<script>
+(function(){
+"use strict";
+var SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function unlock(el){
+  if(!el||el.dataset.snUnlocked)return;
+  el.dataset.snUnlocked="1";
+  try{el.muted=true;el.src=SILENT;var p=el.play();
+    if(p&&p.then)p.then(function(){try{el.pause();el.currentTime=0}catch(e){}el.muted=false})
+      .catch(function(){el.muted=false;delete el.dataset.snUnlocked});
+    else el.muted=false;
+  }catch(e){el.muted=false;delete el.dataset.snUnlocked}
+}
+document.addEventListener("pointerdown",function(e){
+  try{
+    var t=e.target;
+    if(t.closest&&t.closest("[data-scene],.pcard,#ai-hear,#ai-again")){
+      if(!window.__sonoroUnlockedAudio)window.__sonoroUnlockedAudio=new Audio();
+      unlock(window.__sonoroUnlockedAudio);
+    }
+    if(window.__sonoroPendingReplay&&t.closest&&t.closest("#ai-stage,#ai-hear")){
+      var r=window.__sonoroPendingReplay;window.__sonoroPendingReplay=null;r();
+    }
+  }catch(err){}
+},{passive:true,capture:true});
+})();
+</script>
+<!-- /sonoro-npc-opening-flicker-v1 -->
 </body>
 </html>
