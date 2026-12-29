@@ -5884,8 +5884,9 @@ function practice(){
         +item.options.map(function(o){
           var cls=q.picked?(o===item.word?" right":o===q.picked?" wrong":""):"";
           return '<button class="quizopt'+cls+'" data-opt="'+esc(o)+'">'+esc(o)+'</button>'}).join("");
-      if(q.picked)h+='<div class="row"><button class="btn" id="quiz-next">'+(q.i+1<q.items.length?"Next":"See result")+'</button>'
-        +'<button class="btn ghost" id="quiz-hear">▶ Hear “'+esc(item.word)+'”</button></div>';
+      h+='<div class="row" style="min-height:64px;align-items:center;margin-top:8px;overflow-anchor:none">' /* sonoro-quiz-scroll-jolt-fix */
+        +(q.picked?'<button class="btn" id="quiz-next">'+(q.i+1<q.items.length?"Next":"See result")+'</button>'
+        +'<button class="btn ghost" id="quiz-hear">▶ Hear “'+esc(item.word)+'”</button>':"")+'</div>';
     }else{
       h+='<p style="font-size:18px">You scored <strong>'+q.score+' / '+q.items.length+'</strong>.</p>'
         +'<button class="btn" id="quiz-again">Play again</button>';
@@ -5968,9 +5969,9 @@ function practice(){
   if(qs)qs.onclick=function(){startQuiz(vocabList)};
   app.querySelectorAll("[data-opt]").forEach(function(b){b.onclick=function(){
     var q=state.quiz;if(q.picked)return;q.picked=b.dataset.opt;
-    if(q.picked===q.items[q.i].word)q.score++;render()}});
+    if(q.picked===q.items[q.i].word)q.score++;var y=window.scrollY||0;render();window.scrollTo(0,y)}});
   var qn=document.getElementById("quiz-next");
-  if(qn)qn.onclick=function(){state.quiz.i++;state.quiz.picked=null;render()};
+  if(qn)qn.onclick=function(){state.quiz.i++;state.quiz.picked=null;var y=window.scrollY||0;render();window.scrollTo(0,y)};
   var qh=document.getElementById("quiz-hear");
   if(qh)qh.onclick=function(){speak(state.quiz.items[state.quiz.i].word)};
 }
@@ -5981,7 +5982,7 @@ function startQuiz(vocabList){
       .sort(function(){return Math.random()-0.5}).slice(0,3).map(function(x){return x.word});
     var options=others.concat([v.word]).sort(function(){return Math.random()-0.5});
     return{word:v.word,meaning:v.meaning,options:options}})};
-  render();
+  var y=window.scrollY||0;render();window.scrollTo(0,y);
 }
 
 /* ---------- words ---------- */
@@ -14886,7 +14887,10 @@ document.addEventListener("DOMContentLoaded",inject);inject();
 #sn-fc .sn-opt{text-align:left;border-radius:14px;white-space:normal;background:#fff;color:#171321}
 #sn-fc .sn-opt.right{background:#b8f3c9;color:#171321}#sn-fc .sn-opt.wrong{background:#ffd6d6;color:#171321}#sn-fc .sn-opt:disabled{opacity:1;color:#171321}
 #sn-fc input[type=text]{font:inherit;font-size:20px;padding:12px;border:2.5px solid #171321;border-radius:14px;width:min(420px,100%);box-sizing:border-box;text-align:center;background:#fff;color:#171321}
-#sn-fc .sn-feed{min-height:28px;font-weight:800;text-align:center;margin:8px 0}
+#sn-fc{overflow-anchor:none}
+#sn-fc .sn-feed{min-height:56px;font-weight:800;text-align:center;margin:8px 0;display:flex;align-items:center;justify-content:center}
+#sn-fc .sn-nextslot{min-height:64px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px 0}
+#sn-fc .sn-opt{min-height:52px} /* sonoro-quiz-scroll-jolt-fix */
 #sn-fc .sn-nori{text-align:center;font-weight:700}
 @media(max-width:430px){#sn-fc .sn-word{font-size:32px}#sn-fc .sn-card{min-height:190px}}
 @media(prefers-reduced-motion:reduce){#sn-fc .sn-card{transition:none}}
@@ -15044,8 +15048,10 @@ function noriLine(){
   return lines[session.done%lines.length];
 }
 function panel(){return document.getElementById("sn-fc")}
-function render(){
+function render(resetLock){
   var el=panel();if(!el)return;
+  var keepY=window.scrollY||0,keepH=resetLock?0:el.offsetHeight;
+  function finish(h){el.innerHTML=h;bind(el);if(keepH)el.style.minHeight=keepH+"px";else el.style.minHeight="";var inp=el.querySelector("[data-fc-input]");if(inp&&!session.answered){try{inp.focus({preventScroll:true})}catch(e){}}if((window.scrollY||0)!==keepY)window.scrollTo(0,keepY)}
   var all=cards(),srs=loadSrs(),now=Date.now();
   var due=all.filter(function(c){return srsFor(srs,c.word).due<=now}).length;
   var known=all.filter(function(c){return srsFor(srs,c.word).box>=3}).length;
@@ -15066,14 +15072,14 @@ function render(){
   if(!all.length){
     h+="<p class='sn-feed'>"+esc(ES?L("Todavía no hay palabras. Añade una arriba o toca una palabra en una lectura.","No words yet. Add one above or tap a word in a reading.")
       :L("No words yet. Add one above, or tap a word in a passage and choose Add to Words.","还没有单词。在上方添加，或点文章里的词加入单词表。"))+"</p>";
-    el.innerHTML=h;bind(el);return;
+    finish(h);return;
   }
   if(!session.started)buildDeck(false);
   if(session.idx>=session.deck.length){
     h+="<p class='sn-feed'>🎉 "+esc(ES?L("¡Sesión terminada!","Session complete!"):L("Session complete!","本轮完成！"))+
        " "+session.right+" / "+session.deck.length+"</p><p class='sn-nori'>"+esc(noriLine())+"</p>"+
        "<div class='sn-row'><button type='button' data-fc-restart>↻ "+esc(ES?L("Otra ronda","Again"):L("Again","再来一轮"))+"</button></div>";
-    el.innerHTML=h;bind(el);return;
+    finish(h);return;
   }
   var c=session.deck[session.idx],r=srsFor(srs,c.word);
   h+="<div class='sn-meta'><span>"+(session.idx+1)+" / "+session.deck.length+"</span><span>"+
@@ -15098,7 +15104,7 @@ function render(){
        "<div class='sn-opts'>"+session.opts.map(function(o,i){
          return "<button type='button' class='sn-opt' data-fc-opt='"+i+"'>"+(i+1)+". "+esc(o)+"</button>"}).join("")+"</div>"+
        "<div class='sn-feed' data-fc-feed></div>"+
-       (session.answered?"<div class='sn-row'><button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button></div>":"");
+       "<div class='sn-nextslot' data-fc-nextslot>"+(session.answered?"<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>":"")+"</div>";
   }else{
     h+="<div class='sn-stage'><div class='sn-face' style='position:static;min-height:150px'>"+
        "<div class='sn-meaning'>"+esc(meaningLabel(c))+"</div>"+
@@ -15113,8 +15119,7 @@ function render(){
        "<div class='sn-feed' data-fc-feed></div>";
   }
   h+="<p class='sn-nori'>"+esc(noriLine())+"</p>";
-  el.innerHTML=h;bind(el);
-  var inp=el.querySelector("[data-fc-input]");if(inp&&!session.answered)inp.focus();
+  finish(h);
 }
 function next(){session.idx++;session.flip=false;session.answered=false;session.typed="";makeOpts();render()}
 function feed(msg){var f=panel()&&panel().querySelector("[data-fc-feed]");if(f)f.textContent=msg}
@@ -15135,9 +15140,9 @@ function checkSpelling(){
 }
 function bind(el){
   el.querySelectorAll("[data-fc-mode]").forEach(function(b){b.onclick=function(){
-    session.mode=b.dataset.fcMode;buildDeck(false);render()}});
-  var sh=el.querySelector("[data-fc-shuffle]");if(sh)sh.onclick=function(){buildDeck(true);render()};
-  var rs=el.querySelector("[data-fc-restart]");if(rs)rs.onclick=function(){buildDeck(false);render()};
+    session.mode=b.dataset.fcMode;buildDeck(false);render(true)}});
+  var sh=el.querySelector("[data-fc-shuffle]");if(sh)sh.onclick=function(){buildDeck(true);render(true)};
+  var rs=el.querySelector("[data-fc-restart]");if(rs)rs.onclick=function(){buildDeck(false);render(true)};
   var card=el.querySelector("[data-fc-card]");
   if(card){var doFlip=function(){session.flip=!session.flip;card.classList.toggle("flip",session.flip)};card.onclick=doFlip;
     card.onkeydown=function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();doFlip()}}}
@@ -15155,9 +15160,9 @@ function bind(el){
       else if(x===b)x.classList.add("wrong")});
     feed(ok?(ES?L("✅ ¡Correcto!","✅ Correct!"):L("✅ Correct!","✅ 答对了！"))
            :(ES?L("❌ Significa: ","❌ It means: ")+meaningLabel(c):L("❌ It means: ","❌ 意思是：")+meaningLabel(c)));
-    var row=document.createElement("div");row.className="sn-row";
-    row.innerHTML="<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>";
-    el.appendChild(row);row.querySelector("button").onclick=next;row.querySelector("button").focus();
+    var slot=el.querySelector("[data-fc-nextslot]");
+    if(slot){slot.innerHTML="<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>";
+    var nb=slot.querySelector("button");nb.onclick=next;try{nb.focus({preventScroll:true})}catch(e){}}
   }});
   var chk=el.querySelector("[data-fc-check]");if(chk)chk.onclick=checkSpelling;
   var inp=el.querySelector("[data-fc-input]");
