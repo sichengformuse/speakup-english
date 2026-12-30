@@ -8,7 +8,7 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the ~100 MB HuBERT model (44 MB Distil fallback)
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v100"; /* sonoro-g2p-class-v1 */
+var VERSION = "sonoro-en-v101"; /* sonoro-g2p-class-v1 */
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
@@ -112,3 +112,5 @@ self.addEventListener("pushsubscriptionchange",function(e){
 
 /* sonoro-mum-work-v1 */
 /* sonoro-en-flashcards-selected-fix */
+
+/* sonoro-email-reminders-v1 sonoro-free-launch-v1 */

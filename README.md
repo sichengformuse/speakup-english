@@ -38,3 +38,18 @@ Static site for GitHub Pages. No build step. Sample audio in `assets/audio/`; th
 - Terms cover beta changes, score/AI limitations, account safety, sensitive-data warnings, personal-practice content use, feedback, and no-warranty wording.
 - Performance: CDN/Firebase preconnect hints, lazy/async images, and off-screen card rendering containment. Heavy speech/voice models remain lazy-loaded.
 - Before a paid/public launch: add a real contact/support address, confirm operator/legal entity and jurisdiction, review child-consent and consumer-refund rules for target countries, and have the notices legally reviewed.
+
+## Free public beta launch (sonoro-free-launch-v1)
+
+- Email reminders: Worker + KV + Brevo free tier (300/day), double opt-in,
+  unsubscribe link in every email, test only to confirmed addresses.
+  Owner setup before it can send: create Brevo account, verify a sender
+  (single sender works without a domain; authenticated domain is better),
+  set Worker secret `BREVO_API_KEY` and var `EMAIL_FROM`, redeploy Worker.
+  Until then the app honestly reports email is not set up yet.
+- Abuse/cost guards: Worker per-IP rate limits (AI 60/10min, voice 30/10min,
+  email sign-up 5/hour, test 3/hour) and daily caps (AI 2000, voice 500,
+  email 250; env-tunable). Best-effort, not a WAF.
+- Privacy/Terms updated for cloud AI/voice, email reminders and quotas.
+  Support email + operator legal name/jurisdiction are honest placeholders
+  to fill before any paid launch; no payments in the free beta.
