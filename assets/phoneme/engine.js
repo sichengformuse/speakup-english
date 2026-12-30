@@ -68,6 +68,7 @@ function letterToSound(word){var w=word.toLowerCase().replace(/[^a-z]/g,"");if(!
   var out=[],i=0;while(i<w.length&&!(i===w.length-1&&w[i]==="e"&&out.some(function(p){return VOWELS[splitPhone(p).base]}))){
     if(magic[w[i]]&&i+2===w.length-1&&w[w.length-1]==="e"&&"aeiou".indexOf(w[i+1])<0){out.push(magic[w[i]]);i++;continue}
     if(w[i]==="c"&&i+1<w.length&&"eiy".indexOf(w[i+1])>=0){out.push("S");i++;continue}
+    if(w[i]==="n"&&i+1<w.length&&("kq".indexOf(w[i+1])>=0||(w[i+1]==="g"&&"eiy".indexOf(w[i+2]||"")<0)||(w[i+1]==="c"&&"eiyh".indexOf(w[i+2]||"")<0))){out.push("NG");i++;continue} /* sonoro-n-assimilation-v1 */
     var matched=false;for(var k=0;k<LTS_PATTERNS.length;k++){var pat=LTS_PATTERNS[k];
       if(w.startsWith(pat[0],i)){out=out.concat(pat[1]);i+=pat[0].length;matched=true;break}}
     if(matched)continue;
