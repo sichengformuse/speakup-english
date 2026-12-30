@@ -5307,7 +5307,7 @@ function home(){
   var diagOpen=document.getElementById("diag-open");
   if(diagOpen)diagOpen.onclick=startDiagnostic;
   document.getElementById("q").oninput=function(e){state.q=e.target.value;var pos=e.target.selectionStart;render();
-    var q=document.getElementById("q");q.focus();try{q.setSelectionRange(pos,pos)}catch(err){}};
+    var q=document.getElementById("q");try{q.focus({preventScroll:true})}catch(e){q.focus()}try{q.setSelectionRange(pos,pos)}catch(err){}};
   app.querySelectorAll("#levels button").forEach(function(b){b.onclick=function(){state.level=b.dataset.l;render()}});
   app.querySelectorAll("#cats button").forEach(function(b){b.onclick=function(){state.cat=b.dataset.c;render()}});
   document.getElementById("len").onchange=function(e){state.len=e.target.value;render()};
@@ -6044,7 +6044,7 @@ function words(){
   if(!list.length)h+='<div class="empty">'+(Object.keys(state.vocab).length?'No words match the search.':'No words yet — add your first word above, or tap a word in a passage and choose Add to Words.')+'</div>'; /* audit2-words-empty */
   app.innerHTML=h;
   document.getElementById("wq").oninput=function(e){state.wordQ=e.target.value;var pos=e.target.selectionStart;render();
-    var q=document.getElementById("wq");q.focus();try{q.setSelectionRange(pos,pos)}catch(err){}};
+    var q=document.getElementById("wq");try{q.focus({preventScroll:true})}catch(e){q.focus()}try{q.setSelectionRange(pos,pos)}catch(err){}};
   document.getElementById("addword").onclick=function(){
     var w=document.getElementById("newword").value.trim().toLowerCase().replace(/[^a-z'-]/g,"");
     if(!w){state.notice="Type a word first (letters only).";render();return} /* audit2-words-add */
@@ -6615,8 +6615,8 @@ function cloudHtml(){
    +(firebaseConfigured()
      ?'<p class="note">Sign in with Google or email, then Push to save this profile to the cloud, '
        +'Pull on another device. Your local profile stays as the offline copy.</p>'
-       +'<label class="fl">Email</label><input class="txt" id="cloud-email" type="email" autocomplete="email">'
-       +'<label class="fl">Password</label><input class="txt" id="cloud-pass" type="password" autocomplete="current-password">'
+       +'<label class="fl" for="cloud-email">Email</label><input class="txt" id="cloud-email" type="email" autocomplete="email">'
+       +'<label class="fl" for="cloud-pass">Password</label><input class="txt" id="cloud-pass" type="password" autocomplete="current-password">'
        +'<div class="row" style="margin-top:10px"><button class="btn" id="cloud-google" type="button">Google sign in</button>'
        +'<button class="btn ghost" id="cloud-signin" type="button">Cloud sign in</button>'
        +'<button class="btn ghost" id="cloud-signup" type="button">Create cloud account</button></div>'
@@ -6625,10 +6625,10 @@ function cloudHtml(){
        +'<button class="btn ghost" id="cloud-out" type="button">Cloud sign out</button></div>'
      :'<p class="note"><strong>Not set up yet.</strong> Local profiles work now.</p>')
    +'<h3>Sync code (works today, no account)</h3><p class="note">Copy this code to another device and import it there with a PIN. Keep it private — it contains your progress.</p>'
-   +'<textarea class="txt" id="sync-code" rows="3" readonly></textarea>'
+   +'<textarea class="txt" id="sync-code" rows="3" readonly aria-label="Your sync code"></textarea>'
    +'<div class="row" style="margin-top:8px"><button class="btn ghost" id="sync-copy" type="button">Copy sync code</button></div>'
-   +'<label class="fl">Import sync code</label><textarea class="txt" id="sync-import" rows="3" placeholder="Paste sync code"></textarea>'
-   +'<label class="fl">PIN for imported profile (4–8 digits)</label><input class="txt" id="sync-pin" type="password" inputmode="numeric">'
+   +'<label class="fl" for="sync-import">Import sync code</label><textarea class="txt" id="sync-import" rows="3" placeholder="Paste sync code"></textarea>'
+   +'<label class="fl" for="sync-pin">PIN for imported profile (4–8 digits)</label><input class="txt" id="sync-pin" type="password" inputmode="numeric">'
    +'<div class="row" style="margin-top:8px"><button class="btn" id="sync-do-import" type="button">Import sync code</button></div>'
    +'</div>';
 }
@@ -11828,7 +11828,7 @@ function recallHtml(){
   if(!S||!S.recallOpen)return "";
   var mine=S.turns.filter(function(t){return t.who==="user"});
   if(!mine.length)return "";
-  return '<div class="card" id="ai-recall" style="margin-top:12px;text-align:left">'+
+  return '<div class="card" id="ai-recall-panel" style="margin-top:12px;text-align:left">'+
    '<h3 style="margin-top:0">↩ '+L("What you said","Lo que dijiste")+'</h3>'+
    mine.map(function(t,i){
      return '<p style="margin:6px 0;font-size:17px'+
@@ -14942,9 +14942,9 @@ function wireExtras(root){
  if(on)on.onchange=save;if(tm)tm.onchange=save;
  var nb=root.querySelector("#sn-notif");
  if(nb)nb.onclick=function(){
-   if(!("Notification" in window)){nb.textContent="✕";return}
+   if(!("Notification" in window)){nb.textContent="✕ "+T.notif;return}
    Notification.requestPermission().then(function(p){
-     nb.textContent=p==="granted"?"✓":"✕"})}}
+     nb.textContent=(p==="granted"?"✓ ":"✕ ")+T.notif})}}
 function enhance(){
  var app=document.getElementById("app");if(!app)return;
  var head=app.querySelector("h1,h2");
@@ -16976,5 +16976,59 @@ repeat events never reload. */
    location.reload();
  });
 }catch(e){}})();</script>
+
+<!-- sonoro-en-full-audit-2026-12-30 -->
+<style id="sonoro-en-full-audit-2026-12-30-css">
+/* 1. Base styles for the big/alt button classes Talk + AI scenes use.
+   Scoped variants (.sn-row button.alt, #wordtap .wt-row button.alt,
+   .sonoro-btn.alt, .ai-bigbtn sizing) have higher specificity or
+   !important and still win where they apply. */
+button.alt{min-height:48px;padding:12px 20px;border:2.5px solid #171321;
+ border-radius:999px;background:#fff;color:#171321;font:inherit;
+ font-weight:800;cursor:pointer;box-shadow:3px 3px 0 #171321}
+button.big{min-height:60px;padding:15px 26px;border:2.5px solid #171321;
+ border-radius:999px;background:#5b2ee5;color:#fff;font:inherit;
+ font-size:19px;font-weight:900;cursor:pointer;
+ box-shadow:4px 4px 0 #171321}
+#talk-send,#ai-send,#ai-help-btn,#ai-help-say{min-height:54px;
+ padding:13px 24px;border:2.5px solid #171321;border-radius:999px;
+ background:#5b2ee5;color:#fff;font:inherit;font-size:17px;
+ font-weight:900;cursor:pointer;box-shadow:3px 3px 0 #171321}
+button.alt:disabled,button.big:disabled,#talk-send:disabled,
+#ai-send:disabled,#ai-help-btn:disabled,#ai-help-say:disabled{
+ opacity:.5;cursor:default;box-shadow:none}
+/* 3. Non-interactive fixed overlays must not eat taps. */
+#sonoro-toast,#storage-error{pointer-events:none}
+/* 7. Contrast: white arrow glyph on pink, missed calendar days. */
+#sonoro-year-review button.syr-arrow{background:#d6336c}
+.sonoro-cal button.missed{color:#5f6b73}
+</style>
+<script>
+/* sonoro-en-full-audit-2026-12-30: mirror .on toggle state to
+   aria-pressed so selection is not colour/class only. */
+(function(){
+  if(window.__sonoroAuditToggleAria)return;
+  window.__sonoroAuditToggleAria=1;
+  var SEL=".filters button,.seg button,.vocab-opt,.secbtn,"+
+    ".nori-choice[data-nori],.choice[data-choice],[data-fc-mode]";
+  function sync(){
+    document.querySelectorAll(SEL).forEach(function(b){
+      var v=b.classList.contains("on")?"true":"false";
+      if(b.getAttribute("aria-pressed")!==v)
+        b.setAttribute("aria-pressed",v);
+    });
+  }
+  var queued=false;
+  function queue(){
+    if(queued)return;queued=true;
+    requestAnimationFrame(function(){queued=false;sync()});
+  }
+  try{new MutationObserver(queue).observe(document.body,
+    {childList:true,subtree:true})}catch(e){}
+  if(document.readyState==="loading")
+    document.addEventListener("DOMContentLoaded",sync);
+  else sync();
+})();
+</script>
 </body>
 </html>
