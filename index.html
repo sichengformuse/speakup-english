@@ -633,6 +633,11 @@ NEWS_PASSAGES.push(
 {id:"news-2026-12-27-congo-ebola-cases",title:"Congo Ebola cases top 14,000, government data show",level:"B2",category:"News",source:"Reuters",date:"27 Dec 2026",url:"https://www.reuters.com/business/healthcare-pharmaceuticals/congo-ebola-cases-top-14000-government-data-show-2026-12-27/",note:"Real news article, adapted for length and level (B2). Figures are government data reported on that date and will change.",paragraphs:["The Democratic Republic of Congo has confirmed 14,001 Ebola cases across eight provinces, government data showed on Sunday. The death toll reached 7,066.","Health officials use confirmed cases and death tolls to track how an outbreak is spreading. Clear data helps hospitals and aid teams decide where help is needed most."]},
 {id:"news-2026-12-27-china-industrial-profits",title:"China's industrial profits rise 4.9% as growth slows",level:"C1",category:"News",source:"TBS News (Reuters)",date:"27 Dec 2026",url:"https://www.tbsnews.net/economy/stocks/chinas-industrial-profits-rise-49-growth-slows-1644771",note:"Real news article, adapted for length and level (B2/C1).",paragraphs:["China's industrial profits rose 4.9 percent in November, down from 20.1 percent in October. The slower increase suggests that growth was becoming less strong, even though profits were still rising.","The picture was very uneven across industries. Electronics profits surged 103.1 percent from January to November, while furniture profits fell 41.7 percent over the same period."]});
 
+
+/* news-ingest-2026-12-30 */
+NEWS_PASSAGES.push(
+{id:"news-2026-12-29-google-gemini-code-theft",title:"Google says hacker stole code of two Gemini AI models",level:"B2",category:"News",source:"CNA (Reuters)",date:"29 Dec 2026",url:"https://www.channelnewsasia.com/business/google-says-hacker-stole-code-two-gemini-ai-models-in-data-breach-6741601",note:"Real news article, adapted for length and level (B2). As reported by Google via CNA/Reuters on that date.",paragraphs:["A hacker stole software code from two of Google's widely available AI models, Gemini 4 Hydrogen and Gemini 4 Carbon, the company said on Tuesday. Google said the actor exploited a vulnerability involving an employee credential to break into a cloud testing environment and obtain the code.","Google said it was working with law enforcement to investigate and identify the attacker. Words like vulnerability, credential and investigate are common in technology and security reporting."]});
+
 NEWS_PASSAGES.forEach(function(p){if(!E.PASSAGES.some(function(x){return x.id===p.id}))E.PASSAGES.unshift(p)});
 if(E.CATEGORIES.indexOf("News")<0)E.CATEGORIES.splice(1,0,"News");
 if(E.CATEGORIES.indexOf("Custom")<0)E.CATEGORIES.push("Custom");
@@ -3027,8 +3032,8 @@ function srCtor(){try{
   if(typeof window.SpeechRecognition==="function")return window.SpeechRecognition;
   if(typeof window.webkitSpeechRecognition==="function")return window.webkitSpeechRecognition;
 }catch(e){}return null}
-function startRecognition(){
-  rec.segments=[];rec.liveText="";rec.srError="";
+function startRecognition(keep){
+  if(!keep){rec.segments=[];rec.liveText=""}rec.srError="";
   var C=srCtor();
   if(!C){rec.srError="";return false /* no live transcript display; phoneme scoring uses the recording */}
   try{
@@ -3215,7 +3220,7 @@ function startRec(){
   /* Phoneme scoring needs the recorded audio itself. Recognition runs only
      for the live "heard so far" display and a labelled fallback. */
   stopSpeak();preloadPhoneme();
-  rec.status="recording";rec.secs=0;rec.startedAt=Date.now();rec.micReady=false;rec.recorder=null;rec.chunks=[];
+  rec.status="recording";rec.paused=false;rec.pauseStartedAt=0;rec.secs=0;rec.startedAt=Date.now();rec.micReady=false;rec.recorder=null;rec.chunks=[];
   rec.highlightIdx=-1;
   document.body.classList.add("is-recording");
   startRecognition();
@@ -3224,6 +3229,7 @@ function startRec(){
   if(reading)reading.scrollIntoView({block:"start",behavior:"smooth"});
   updateRecHighlight();
   rec.timer=setInterval(function(){
+    if(rec.paused)return;
     if(!rec.micReady){var tw=document.getElementById("rectime");
       if(tw)tw.textContent="…";return}
     rec.secs=(Date.now()-rec.startedAt)/1000;
@@ -3290,8 +3296,26 @@ function startRec(){
   });
 }
 function stopTracks(){if(rec.stream){rec.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});rec.stream=null}}
+function toggleRecPause(){
+  if(rec.status!=="recording"||!rec.recorder)return;
+  if(!rec.paused){
+    if(rec.recorder.state!=="recording"||!rec.recorder.pause)return;
+    try{rec.recorder.pause()}catch(e){return}
+    rec.paused=true;rec.pauseStartedAt=Date.now();stopRecognition();
+    if(rec.ctx)try{rec.ctx.suspend()}catch(e){}
+  }else{
+    try{rec.recorder.resume()}catch(e){return}
+    rec.paused=false;
+    if(rec.pauseStartedAt)rec.startedAt+=Date.now()-rec.pauseStartedAt;
+    rec.pauseStartedAt=0;
+    if(rec.ctx)try{rec.ctx.resume()}catch(e){}
+    startRecognition(true);
+  }
+  render();
+}
 function stopRec(){
   if(rec.status!=="recording")return;
+  rec.paused=false;rec.pauseStartedAt=0;
   rec.status="stopping";stopRecognition();clearInterval(rec.timer);
   document.body.classList.remove("is-recording");render();
   if(rec.recorder&&rec.recorder.state!=="inactive"){
@@ -3923,6 +3947,7 @@ function recorderHtml(analyseLabel,compact){
   h+='<div class="sticky-recbar" id="sticky-recbar"><div class="row">';
   if(rec.status==="recording")
     h+='<button class="btn coral rec-big" id="recbtn" type="button"><span class="rec-dot"></span> ■ Stop recording</button>'
+      +'<button class="btn ghost" id="recpause" type="button">'+(rec.paused?'▶ Resume recording':'⏸ Pause recording')+'</button>'
       +'<span class="rectime" id="rectime">'+fmtTime(rec.secs)+'</span>';
   else if(rec.status==="stopping")
     h+='<button class="btn coral rec-big" id="recbtn" type="button" disabled>Scoring…</button>';
@@ -3995,6 +4020,8 @@ function wireRecorder(onAnalyse,ctx){
     var bar=document.getElementById("sticky-recbar");
     if(bar)bar.scrollIntoView({block:"center",behavior:"smooth"}); /* audit4-record-scroll */
     if(rec.status==="recording")stopRec();else startRec()};
+  var rp=document.getElementById("recpause");
+  if(rp)rp.onclick=function(){toggleRecPause()};
   var ot=document.getElementById("owntab");
   if(ot)ot.onclick=function(){openOwnTabRecorder()};
   var dev=document.getElementById("devrec");
@@ -4157,6 +4184,10 @@ function finishReport(report,title,kind,passageId,done){
     problemWords:(report.problemWords||[]).slice(0,12),
     soundScores:(report.soundScores||[]).map(function(x){return{key:x.key||x.sound||"",label:x.label,score:x.score,weak:x.weak,attempts:x.attempts}})};
   if(report.methodNote)session.methodNote=String(report.methodNote).slice(0,300);
+  if(session.kind==="passage"&&report.wpm>0&&(report.words||[]).length>=5
+     &&report.durationSec>=3){session.wpm=Math.round(report.wpm);
+    session.durationSec=Math.round(report.durationSec);
+    session.wordCount=report.words.length} /* sonoro-wpm-v1 */
   state.sessions.push(session);
   lastRun={seq:runSeq,kind:session.kind,title:title,trial:false,
     discarded:false,session:session,passageId:passageId||null,wasRead:wasRead};
@@ -5314,6 +5345,11 @@ ZH_PASSAGES["news-2026-12-28-megaspeed-nvidia-servers"]={titleZh:"一家公司�
 ZH_PASSAGES["news-2026-12-27-congo-ebola-cases"]={titleZh:"政府数据显示刚果埃博拉病例超过 14,000 例",sentencesZh:["周日公布的政府数据显示，刚果民主共和国已在八个省份确认 14,001 例埃博拉病例。","死亡人数达到 7,066 人。","卫生官员利用确诊病例数和死亡人数来追踪疫情如何蔓延。","清晰的数据有助于医院和援助团队决定哪里最需要帮助。"]};
 ZH_PASSAGES["news-2026-12-27-china-industrial-profits"]={titleZh:"中国工业利润增长 4.9%，增速放缓",sentencesZh:["中国工业利润 11 月增长 4.9%，低于 10 月的 20.1%。","增速放缓表明，尽管利润仍在增长，但增长势头正在减弱。","各行业的情况非常不均衡。","1 月至 11 月，电子行业利润激增 103.1%，而家具行业利润在同一时期下降了 41.7%。"]};
 }
+
+/* news-ingest-2026-12-30-zh */
+if(typeof ZH_PASSAGES!=="undefined"){
+ZH_PASSAGES["news-2026-12-29-google-gemini-code-theft"]={titleZh:"谷歌称黑客窃取了两个 Gemini AI 模型的代码",sentencesZh:["谷歌周二表示，一名黑客窃取了其两个广泛可用的 AI 模型 Gemini 4 Hydrogen 和 Gemini 4 Carbon 的软件代码。","谷歌表示，攻击者利用了一个涉及员工凭证的漏洞，侵入了一个云测试环境并获取了代码。","谷歌表示，它正在与执法部门合作，调查并找出攻击者。","vulnerability（漏洞）、credential（凭证）和 investigate（调查）等词在科技和安全报道中很常见。"]};
+}
 function zhFor(p){return (p&&ZH_PASSAGES[p.id])||null}
 function zhWord(w){return ZH_WORDS[String(w||"").toLowerCase()]||""}
 function passageHtml(p){
@@ -5372,7 +5408,7 @@ function read(){
     +'<div class="seg small-seg" id="speedseg" role="group" aria-label="Sample reading speed">'
     +'<button data-speed="slow" type="button" class="'+(state.prefs.speed<=0.85?"on":"")+'" aria-pressed="'+(state.prefs.speed<=0.85)+'">Slow · 0.80×</button>'
     +'<button data-speed="normal" type="button" class="'+(Math.abs(state.prefs.speed-1)<0.01?"on":"")+'" aria-pressed="'+(Math.abs(state.prefs.speed-1)<0.01)+'">Normal · 1.00×</button></div>'
-    +'<button class="btn ghost" id="stop">■ Stop</button></div>'
+    +'<button class="btn ghost" id="listen-pause" type="button">⏸ Pause</button>'+'<button class="btn ghost" id="stop">■ Stop</button></div>'
     +'<div class="speedrow"><label for="speedrange"><strong>Speed</strong></label>'
     +'<input type="range" id="speedrange" min="0.60" max="1.30" step="0.05" value="'+state.prefs.speed+'" aria-label="Sample speed">'
     +'<span class="small">0.60×–1.30×</span>'
@@ -5533,7 +5569,7 @@ function reportHtml(r){
   var h='<div class="card" id="report"><h2 class="sec" style="margin-top:0">Pronunciation report</h2>';
   if(r.mismatch)h+='<div class="warn"><strong>What was heard does not match the passage.</strong> Only '+Math.round(r.matchRatio*100)+'% of the passage sounds were heard clearly. Check you read this passage, then try again — the scores below show what was actually heard.</div>';
   h+='<div class="scores"><div class="score"><b>'+r.overall+'</b><span>OVERALL</span></div><div class="score"><b>'+r.accuracy+'</b><span>ACCURACY</span></div><div class="score"><b>'+r.fluency+'</b><span>FLUENCY</span></div><div class="score"><b>'+r.completeness+'</b><span>COMPLETENESS</span></div></div>';
-  h+='<p class="note">'+r.wpm+' words per minute · '+r.accurateCount+' accurate · '+r.amberCount+' understandable but inaccurate · '+r.redCount+' need work</p>';
+  h+='<p class="note">⏱️ '+r.wpm+' words per minute (passage words ÷ recorded minutes, pauses included) · '+r.accurateCount+' accurate · '+r.amberCount+' understandable but inaccurate · '+r.redCount+' need work</p>';
   if(r.calibration)h+='<p class="note">Scoring calibration <strong>'+esc(r.calibration.variant)
     +'</strong> · overall A '+r.calibration.overallA+' / B '+r.calibration.overallB+(r.calibration.overallC!=null?' / C '+r.calibration.overallC:'')
     +' (same recording, both shown — switch in Settings).</p>';
@@ -6020,6 +6056,56 @@ function words(){
 }
 
 /* ---------- progress ---------- */
+
+/* sonoro-wpm-v1: WPM consistency graph. pts=[{wpm,title,when}] oldest first.
+   Band is practice guidance, not an exam standard. */
+function wpmGraphHtml(pts,band,lang){
+  var es=lang==="es";
+  var head=es?"⏱️ Ritmo de lectura (palabras por minuto)":"⏱️ Reading pace (words per minute)";
+  var note=es?"Medido de tu grabación real: palabras del texto ÷ minutos grabados, pausas incluidas. La franja verde es una guía de práctica, no una nota de examen."
+             :"Measured from your real recording: passage words ÷ recorded minutes, pauses included. The green band is practice guidance, not an exam standard.";
+  if(!pts.length)return '<div class="card"><h3 class="prog-sec">'+head+'</h3><p class="small">'
+    +(es?"Graba una lectura completa y tu ritmo aparecerá aquí. Las lecturas antiguas no tenían duración guardada, así que no se inventa nada."
+        :"Record a full reading and your pace will appear here. Older readings had no saved duration, so nothing is invented for them.")
+    +'</p><p class="small">'+note+'</p></div>';
+  var vals=pts.map(function(p){return p.wpm}).sort(function(a,b){return a-b});
+  var med=vals[Math.floor(vals.length/2)];
+  var mean=vals.reduce(function(a,b){return a+b},0)/vals.length;
+  var sd=Math.sqrt(vals.reduce(function(a,b){return a+(b-mean)*(b-mean)},0)/vals.length);
+  var cv=mean?Math.round(100*sd/mean):0;
+  var consist=cv<=12?(es?"muy constante":"very consistent"):cv<=22?(es?"bastante constante":"fairly consistent"):(es?"variable — normal si cambias de nivel":"variable — normal when levels change");
+  var W=640,H=220,padL=44,padR=14,padT=16,padB=30;
+  var lo=Math.min(band[0],vals[0]),hi=Math.max(band[1],vals[vals.length-1]);
+  lo=Math.max(0,Math.floor((lo-15)/10)*10);hi=Math.ceil((hi+15)/10)*10;
+  var X=function(i){return pts.length===1?(padL+(W-padL-padR)/2):padL+(W-padL-padR)*i/(pts.length-1)};
+  var Y=function(v){return padT+(H-padT-padB)*(1-(v-lo)/(hi-lo))};
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="'+head+'">';
+  svg+='<rect x="'+padL+'" y="'+Y(band[1])+'" width="'+(W-padL-padR)+'" height="'+Math.max(2,Y(band[0])-Y(band[1]))+'" fill="#bbf7d0" opacity="0.75"/>';
+  svg+='<text x="'+(W-padR)+'" y="'+(Y(band[1])-4)+'" text-anchor="end" font-size="12" font-weight="700" fill="#166534">'
+    +(es?"guía ":"guide ")+band[0]+"–"+band[1]+'</text>';
+  [lo,Math.round((lo+hi)/2),hi].forEach(function(v){
+    svg+='<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#171321" stroke-opacity="0.15"/>'
+      +'<text x="'+(padL-6)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="#555">'+v+'</text>';});
+  svg+='<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(med)+'" y2="'+Y(med)+'" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="7 5"/>'
+    +'<text x="'+padL+'" y="'+(Y(med)-5)+'" font-size="12" font-weight="700" fill="#b45309">'
+    +(es?"tu mediana ":"your median ")+med+'</text>';
+  if(pts.length>1)svg+='<polyline fill="none" stroke="#5b2ee5" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" points="'
+    +pts.map(function(p,i){return X(i).toFixed(1)+","+Y(p.wpm).toFixed(1)}).join(" ")+'"/>';
+  pts.forEach(function(p,i){
+    svg+='<circle cx="'+X(i)+'" cy="'+Y(p.wpm)+'" r="5.5" fill="#fff" stroke="#5b2ee5" stroke-width="3"><title>'
+      +String(p.title||"").replace(/[<>&"]/g,"")+" · "+p.wpm+" wpm</title></circle>"
+      +'<text x="'+X(i)+'" y="'+(Y(p.wpm)-11)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#171321">'+p.wpm+'</text>';});
+  svg+='<text x="'+padL+'" y="'+(H-8)+'" font-size="12" fill="#555">'+(es?"antes":"earlier")+'</text>'
+    +'<text x="'+(W-padR)+'" y="'+(H-8)+'" text-anchor="end" font-size="12" fill="#555">'+(es?"ahora":"now")+'</text></svg>';
+  var stats=pts.length===1
+    ?(es?"Primera lectura medida: <b>"+pts[0].wpm+" ppm</b>. Graba otra para ver tu constancia."
+        :"First measured reading: <b>"+pts[0].wpm+" wpm</b>. Record another to see consistency.")
+    :(es?"Mediana <b>"+med+" ppm</b> · rango "+vals[0]+"–"+vals[vals.length-1]+" · variación "+cv+"% ("+consist+") · últimas "+pts.length+" lecturas"
+        :"Median <b>"+med+" wpm</b> · range "+vals[0]+"–"+vals[vals.length-1]+" · variation "+cv+"% ("+consist+") · last "+pts.length+" readings");
+  return '<div class="card"><h3 class="prog-sec">'+head+'</h3>'+svg
+    +'<p class="small">'+stats+'</p><p class="small">'+note+'</p></div>';
+}
+
 function progress(){
   var pill=function(n){return '<span class="prog-pill '+(n>=80?"good":n>=55?"ok":"low")+'">'+n+'</span>'};
   var h='<div class="prog-head"><div><h1>📊 Progress</h1><p class="sub">'
@@ -6066,6 +6152,7 @@ function progress(){
   }
   h+='</div></div>';
   if(!state.sessions.length){
+    h+=wpmGraphHtml([],[90,140],"en");
     h+='<div class="card prog-empty"><span class="big-emo">🌱</span>'
       +'<p class="note">No readings yet. Your scores and history will grow here.</p>'
       +'<button class="btn" id="go" type="button">Choose a passage</button></div>';
@@ -6083,6 +6170,8 @@ function progress(){
     trend='<p class="note" style="margin:8px 0 0">Trend: <strong>'+first+' → '+last+'</strong> ('
       +(last>=first?"+":"")+(last-first)+')</p>';
   }
+  h+=wpmGraphHtml(state.sessions.filter(function(x){return x.wpm>0}).slice(-20)
+    .map(function(x){return{wpm:x.wpm,title:x.title,when:x.when}}),[90,140],"en");
   h+='<div class="card"><h2 class="sec prog-sec">📈 Recent scores</h2><div class="bars">'
     +recent.map(function(s){return '<div style="height:'+Math.max(6,s.overall)+'%" title="'+esc(s.title)+'"><span>'+s.overall+'</span></div>'}).join("")
     +'</div>'+trend+'</div>';
@@ -7880,6 +7969,24 @@ function corrections(text){
     hit(/\bI didn't went\b/i,"I didn't go","After “didn't”, use the base verb “go”.");
     hit(/\bvery much fun\b/i,"a lot of fun","More natural: “a lot of fun”.");
     hit(/\bI have (\d+) years\b/i,"I am $1 years old","Age uses “am”, not “have”, in English.");
+    hit(/\b(he|she|it) have\b/i,"he/she has","Use “has” with he/she/it.");
+    hit(/\bthey was\b/i,"they were","Use “were” with they.");
+    hit(/\bwe was\b/i,"we were","Use “were” with we.");
+    hit(/\bI doesn't\b/i,"I don't","Use “don't” with I.");
+    hit(/\bcan to\b/i,"can","After “can”, no “to”: can go.");
+    hit(/\bmust to\b/i,"must","After “must”, no “to”.");
+    hit(/\bwant that (he|she|it|they|you)\b/i,"want $1 to","Say “I want him/her/them to…”.");
+    hit(/\bmore (big|small|good|bad|fast|slow)\b/i,"$1-er / better","Short adjectives take -er: bigger, faster.");
+    hit(/\bmost (big|small|good|bad)\b/i,"biggest / best","Short adjectives take -est.");
+    hit(/\bin (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,"on $1","Days take “on”: on Monday.");
+    hit(/\bdepend of\b/i,"depend on","“Depend” goes with “on”.");
+    hit(/\bmarried with\b/i,"married to","“Married” goes with “to”.");
+    hit(/\bgood in (english|spanish|maths|math|science)\b/i,"good at $1","“Good” goes with “at” for skills.");
+    hit(/\bI am boring\b/i,"I am bored","“Bored” is how you feel; “boring” describes a thing.");
+    hit(/\bpeople is\b/i,"people are","“People” is plural: people are.");
+    hit(/\bchildrens\b/i,"children","“Children” is already plural.");
+    hit(/\binformations\b/i,"information","“Information” has no plural -s.");
+    hit(/\badvices\b/i,"advice","“Advice” has no plural -s."); /* sonoro-jolt-grammar-v1 */
   }else{
     hit(/\byo es\b/i,"yo soy","Con “yo” se dice “soy”.");
     hit(/\bme gusta los\b/i,"me gustan los","Plural: “me gustan”.");
@@ -7887,13 +7994,32 @@ function corrections(text){
     hit(/\bayer yo voy\b/i,"ayer yo fui","Ayer = pasado: “fui”.");
     hit(/\bla problema\b/i,"el problema","“Problema” es masculino: el problema.");
     hit(/\bmuy mucho\b/i,"mucho / muchísimo","No se dice “muy mucho”.");
-    hit(/\byo tengo (\d+) anos\b/i,"tengo $1 años","¡Esa está bien! Solo recuerda la ñ: años.");
     hit(/\bestoy de acuerdo con tu\b/i,"estoy de acuerdo contigo","Se dice “contigo”.");
     hit(/\bquiero que tu vienes\b/i,"quiero que vengas","Después de “quiero que”: subjuntivo “vengas”.");
     hit(/\bsoy cansado\b/i,"estoy cansado","Cansado es temporal: “estoy”.");
     hit(/\bsoy feliz hoy\b/i,"estoy feliz hoy","Hoy es temporal: “estoy feliz”.");
+    hit(/\byo es\b/i,"yo soy","Con “yo” se dice “soy”.");
+    hit(/\btu es\b/i,"tú eres","Con “tú” se dice “eres”.");
+    hit(/\bnosotros es\b/i,"nosotros somos","Con “nosotros”: somos.");
+    hit(/\bme gusta mucho los\b/i,"me gustan mucho los","Plural: “me gustan”.");
+    hit(/\bquiero que tu (vienes|vas|tienes|puedes)\b/i,"quiero que + subjuntivo","Después de “quiero que”: vengas, vayas, tengas, puedas.");
+    hit(/\bespero que tu\b/i,"espero que + subjuntivo","Después de “espero que”: subjuntivo.");
+    hit(/\bpara que tu\b/i,"para que + subjuntivo","Después de “para que”: subjuntivo.");
+    hit(/\bcuando yo (voy|vengo|tengo) manana\b/i,"cuando + subjuntivo (mañana)","Futuro con “cuando”: cuando vaya/venga/tenga.");
+    hit(/\bsi yo tendria\b/i,"si yo tuviera","Con “si”: si tuviera, no “tendría”.");
+    hit(/\bmas mejor\b/i,"mejor","“Mejor” ya es comparativo.");
+    hit(/\bmas bueno que\b/i,"mejor que","Se dice “mejor que”.");
+    hit(/\bla agua\b/i,"el agua","“El agua” (femenino, pero con el).");
+    hit(/\bel casa\b/i,"la casa","“Casa” es femenino: la casa.");
+    hit(/\bestoy acuerdo\b/i,"estoy de acuerdo","Se dice “de acuerdo”.");
+    hit(/\bconozco que\b/i,"sé que","Para hechos: “sé que”.");
+    hit(/\bsaber a (una persona|un lugar)\b/i,"conocer a","Personas y lugares: “conocer”.");
+    hit(/\bfui a la tienda ayer y compro\b/i,"…y compré","Ayer = pasado en los dos verbos.");
+    hit(/\bayer (yo )?(voy|como|hablo|quiero)\b/i,"ayer + pasado","Ayer pide pasado: fui, comí, hablé, quise."); /* sonoro-jolt-grammar-v1 */
   }
-  return out.slice(0,4)}
+  var seen={};out=out.filter(function(c){var k=c.said.toLowerCase();
+    if(seen[k])return false;seen[k]=1;return true}); /* sonoro-jolt-grammar-v1 dedupe */
+  return out.slice(0,6)}
 
 /* ---------------- conversation brain ---------------- */
 function newBrain(topicId){
@@ -11384,9 +11510,14 @@ function bubble(who,text,turn){
    +(who==="user"&&turn&&turn.wordScores
       ?aiColouredHtml(text,turn.wordScores,turn.wordDiagnostics,turn.audioBlob):esc(text))
    +"</div></div>"}
-var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
-function render(){
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px;min-height:44px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
+function render(){ /* sonoro-jolt-grammar-v1 */
   var app=document.getElementById("app");if(!app||!S)return;
+  var _keepY=window.scrollY||0;
+  var _oldLog=document.getElementById("ai-log");
+  var _logTop=_oldLog?_oldLog.scrollTop:null;
+  var _logNearBottom=_oldLog?(_oldLog.scrollHeight-_oldLog.scrollTop-_oldLog.clientHeight<80):true;
+  var _firstStage=!S._stageShown;S._stageShown=true;
   var cat=CAT[S.cat]||CAT.daily;
   var grad={food:"linear-gradient(160deg,#ff8a5c,#e03131 55%,#7b2d8b)",
     school:"linear-gradient(160deg,#4dabf7,#5b2ee5 60%,#171321)",
@@ -11415,7 +11546,7 @@ function render(){
    AI_CSS+
    '<button type="button" class="alt ai-back" id="ai-back">← '+
      L("All scenes","Todas las escenas")+'</button>'+
-   '<div class="ai-stage" id="ai-stage" style="background:'+grad+'">'+
+   '<div class="ai-stage" id="ai-stage" style="background:'+grad+(_firstStage?"":";animation:none")+'">'+
      '<div style="position:relative;z-index:2;font-weight:900;letter-spacing:.14em;text-transform:uppercase;font-size:13px;opacity:.92">'+
        esc(S.title)+' · 🤖 AI</div>'+
      '<div class="ai-npc">'+cat.emo+'<span class="ai-ring"></span><span class="ai-ring r2"></span></div>'+
@@ -11441,7 +11572,7 @@ function render(){
    '<p class="small" style="font-size:14px;text-align:center;margin:4px 0">'+
      L("Say anything — no fixed lines. Tap any word for its meaning.",
        "Di lo que quieras — sin frases fijas.")+"</p>"+
-   (S.listening?'<div class="ai-line" style="border-style:dashed">'+esc(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo."))+"</div>":"")+
+   '<div class="ai-line" style="border-style:dashed;min-height:64px;visibility:'+(S.listening?"visible":"hidden")+'" aria-hidden="'+(!S.listening)+'">'+esc(S.listening?(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo.")):" ")+"</div>"+
    (S.helpOpen&&!S.ended?helpHtml():"")+
    (S.report?reportHtml():"")+
    '<details class="ai-more"'+(S.moreOpen?" open":"")+'>'+
@@ -11478,7 +11609,9 @@ function render(){
         var npc=stage.querySelector(".ai-npc");
         if(npc)npc.style.translate=(_px*10)+"px "+(_py*6)+"px";});
     });}
-  var log=document.getElementById("ai-log");if(log)log.scrollTop=log.scrollHeight;
+  var log=document.getElementById("ai-log");
+  if(log)log.scrollTop=(_logTop!=null&&!_logNearBottom)?_logTop:log.scrollHeight;
+  if(Math.abs((window.scrollY||0)-_keepY)>1)window.scrollTo(0,_keepY);
 }
 function helpHtml(){
   return '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">🆘 '+
@@ -11575,8 +11708,21 @@ function reportHtml(){
    "<p>🗣️ "+r.turns+" "+L("turns","turnos")+" · "+r.words+" "+L("words","palabras")+
    " · "+r.unique+" "+L("different words","palabras distintas")+"</p>"+
    phonemeReportHtml(r)+
-   (r.fixes.length?"<h3>✏️ "+L("Say it even better","Dilo aún mejor")+"</h3><ul>"+
-     r.fixes.map(function(f){return "<li>“"+esc(f.said)+"” → <b>"+esc(f.fix)+"</b></li>"}).join("")+"</ul>":"")+
+   "<h3>✏️ "+L("Grammar check","Revisión de gramática")+"</h3>"+
+   (r.fixes.length?"<ul>"+
+     r.fixes.map(function(f){return "<li>“"+esc(f.said)+"” → <b>"+esc(f.fix)+"</b>"
+       +(f.why?' <span class="small">'+esc(f.why)+"</span>":"")+"</li>"}).join("")+"</ul>"
+     :"<p>"+L("No grammar mistakes spotted — nice! (Punctuation and capital letters don't count.)",
+              "Sin errores de gramática. ¡Muy bien! (La puntuación no cuenta.)")+"</p>")+
+   '<details class="ai-more"><summary>✍️ '+L("Fix the transcript & rescan grammar","Corrige la transcripción y revisa otra vez")+"</summary>"+
+   '<p class="small">'+L("Speech recognition sometimes hears wrong. Edit what you really said, then rescan — grammar only; your pronunciation score does not change.",
+     "El reconocimiento a veces oye mal. Corrige lo que dijiste y revisa otra vez: solo gramática; tu nota de pronunciación no cambia.")+"</p>"+
+   S.turns.filter(function(t){return t.who==="user"}).map(function(t,i){
+     return '<label class="small" style="display:block;margin:8px 0">'+(i+1)+'. '
+       +'<textarea class="ai-edit-turn" data-turn="'+i+'" rows="2" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:2px solid #171321;border-radius:14px">'
+       +esc(t.editedText!=null?t.editedText:t.text)+"</textarea></label>"}).join("")+
+   '<button type="button" id="ai-rescan-grammar" class="big">🔍 '
+   +L("Rescan grammar","Revisar gramática otra vez")+"</button></details>"+
    (r.__trial
       ?'<p data-trial-run="1">🧪 '+L("Trial scene — not saved to Progress or the garden.",
           "Escena de prueba: no se guardó.")+"</p>"
@@ -11969,6 +12115,20 @@ function wire(){
     render()};
   if(q("ai-discard"))q("ai-discard").onclick=discardSceneReport;
   if(q("ai-again"))q("ai-again").onclick=function(){openSceneAI(S.sceneId,S.title,S.npc,S.opening,S.cat)};
+  if(q("ai-rescan-grammar"))q("ai-rescan-grammar").onclick=function(){ /* sonoro-jolt-grammar-v1 */
+    var user=S.turns.filter(function(t){return t.who==="user"});
+    document.querySelectorAll(".ai-edit-turn").forEach(function(el){
+      var t=user[+el.dataset.turn];if(t)t.editedText=el.value;});
+    var fixes=[];
+    if(window.SonoroTalk&&SonoroTalk.corrections)
+      user.forEach(function(t){
+        SonoroTalk.corrections(t.editedText!=null?t.editedText:t.text)
+          .forEach(function(c){
+            if(!fixes.some(function(f){return f.said===c.said}))fixes.push(c)});});
+    S.report.fixes=fixes.slice(0,8);
+    render();
+    var el=document.getElementById("ai-report");
+    if(el)el.scrollIntoView({block:"start",behavior:"smooth"});};
   if(q("ai-input"))q("ai-input").oninput=function(){S.draft=q("ai-input").value};
   if(q("ai-send"))q("ai-send").onclick=function(){
     var v=q("ai-input").value;
@@ -15540,5 +15700,366 @@ document.addEventListener("pointerdown",function(e){
 })();
 </script>
 <!-- /sonoro-help-live-v1 -->
+
+<!-- sonoro-pause-resume-v1 -->
+<script>
+(function(){
+"use strict";
+if(window.SonoroPause)return;
+var ES=false;
+var LBL=ES?{pause:"⏸ Pausa",resume:"▶ Seguir",pauseA:"Pausar la lectura",resumeA:"Seguir la lectura"}
+          :{pause:"⏸ Pause",resume:"▶ Resume",pauseA:"Pause reading",resumeA:"Resume reading"};
+var paused=false,pausedEls=[],suspendedCtx=[],speechPaused=false,waiters=[];
+var oST=window.setTimeout,oSI=window.setInterval,oCT=window.clearTimeout,oCI=window.clearInterval;
+var timers=new Map(),nextId=1;
+function arm(t){
+  t.due=Date.now()+t.remaining;
+  t.handle=oST(function(){
+    if(t.type==="interval"){
+      if(paused){t.remaining=t.delay;t.handle=null;return}
+      try{t.fn.apply(null,t.args)}catch(e){}
+      if(timers.has(t.id)&&!paused){t.remaining=t.delay;arm(t)}
+    }else{
+      timers.delete(t.id);
+      try{t.fn.apply(null,t.args)}catch(e){}
+    }
+  },Math.max(0,t.remaining));
+}
+window.setTimeout=function(fn,delay){
+  if(typeof fn!=="function")return oST.apply(window,arguments);
+  var t={id:nextId++,type:"timeout",fn:fn,args:[].slice.call(arguments,2),
+         delay:Math.max(0,+delay||0),remaining:Math.max(0,+delay||0),handle:null};
+  timers.set(t.id,t);if(!paused)arm(t);return t.id;
+};
+window.setInterval=function(fn,delay){
+  if(typeof fn!=="function")return oSI.apply(window,arguments);
+  var d=Math.max(1,+delay||1);
+  var t={id:nextId++,type:"interval",fn:fn,args:[].slice.call(arguments,2),
+         delay:d,remaining:d,handle:null};
+  timers.set(t.id,t);if(!paused)arm(t);return t.id;
+};
+function clearTimer(id){
+  var t=timers.get(id);
+  if(t){if(t.handle!=null)oCT(t.handle);timers.delete(id);return}
+  oCT(id);oCI(id);
+}
+window.clearTimeout=clearTimer;window.clearInterval=clearTimer;
+/* WebAudio contexts created from now on are registered so buffer-source
+   playback (NPC clips, word slices) can truly pause via suspend(). */
+var ctxs=[];
+try{
+  var OrigAC=window.AudioContext||window.webkitAudioContext;
+  if(OrigAC){
+    var WrappedAC=function(){var c=new OrigAC();ctxs.push(c);return c};
+    WrappedAC.prototype=OrigAC.prototype;
+    window.AudioContext=WrappedAC;
+    if(window.webkitAudioContext)window.webkitAudioContext=WrappedAC;
+  }
+}catch(e){}
+function waitResume(){return new Promise(function(res,rej){waiters.push({res:res,rej:rej})})}
+/* Gate new starts while paused: a sentence generated during the pause
+   must not start playing until resume. */
+try{
+  var oPlay=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(){
+    if(!paused)return oPlay.apply(this,arguments);
+    var el=this,args=arguments;
+    return waitResume().then(function(){return oPlay.apply(el,args)});
+  };
+}catch(e){}
+try{
+  if(window.speechSynthesis){
+    var oSpeak=window.speechSynthesis.speak.bind(window.speechSynthesis);
+    window.speechSynthesis.speak=function(u){
+      if(!paused){oSpeak(u);return}
+      waitResume().then(function(){oSpeak(u)},function(){});
+    };
+  }
+}catch(e){}
+try{
+  if(window.AudioBufferSourceNode){
+    var oStart=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(){
+      if(!paused)return oStart.apply(this,arguments);
+      var src=this,args=arguments;
+      waitResume().then(function(){try{oStart.apply(src,args)}catch(e){}},function(){});
+    };
+  }
+}catch(e){}
+function mediaEls(){
+  var out=[];
+  try{document.querySelectorAll("audio,video").forEach(function(a){out.push(a)})}catch(e){}
+  try{if(window.AudioEngine&&AudioEngine.audio&&out.indexOf(AudioEngine.audio)<0)out.push(AudioEngine.audio)}catch(e){}
+  try{if(window.AE&&AE.el&&out.indexOf(AE.el)<0)out.push(AE.el)}catch(e){}
+  try{if(window.neural&&neural.audio&&out.indexOf(neural.audio)<0)out.push(neural.audio)}catch(e){}
+  try{if(window.__sonoroUnlockedAudio&&out.indexOf(window.__sonoroUnlockedAudio)<0)out.push(window.__sonoroUnlockedAudio)}catch(e){}
+  return out;
+}
+function active(){
+  if(paused)return true;
+  try{if(mediaEls().some(function(a){return a&&!a.paused&&!a.ended&&a.src}))return true}catch(e){}
+  try{if(window.speechSynthesis&&speechSynthesis.speaking)return true}catch(e){}
+  try{if(window.AudioEngine&&AudioEngine.playing)return true}catch(e){}
+  try{if(window.AE&&AE.pending)return true}catch(e){}
+  try{if(window.neural&&(neural.busy||(neural.audio&&!neural.audio.paused)))return true}catch(e){}
+  return false;
+}
+var btn=null;
+function ensureBtn(){
+  if(btn&&document.body.contains(btn))return btn;
+  btn=document.createElement("button");
+  btn.type="button";btn.id="sonoro-pause-fab";
+  btn.style.cssText="position:fixed;left:50%;transform:translateX(-50%);"+
+    "bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:99990;"+
+    "min-height:48px;padding:10px 22px;border-radius:999px;border:3px solid #171321;"+
+    "background:#ffd166;color:#171321;font:800 16px system-ui;cursor:pointer;"+
+    "box-shadow:4px 4px 0 #171321;display:none";
+  btn.onclick=function(){toggle()};
+  document.body.appendChild(btn);
+  return btn;
+}
+function paint(){
+  var b=ensureBtn(),on=active();
+  b.style.display=on?"block":"none";
+  b.textContent=paused?LBL.resume:LBL.pause;
+  b.setAttribute("aria-label",paused?LBL.resumeA:LBL.pauseA);
+  b.setAttribute("aria-pressed",paused?"true":"false");
+  document.querySelectorAll("#listen-pause,#tts-pause").forEach(function(x){
+    x.textContent=paused?LBL.resume:LBL.pause;
+    x.setAttribute("aria-label",paused?LBL.resumeA:LBL.pauseA);
+    x.disabled=!on;
+  });
+  /* EN status bar is rebuilt on every status change; re-add Pause beside Stop */
+  try{
+    var bar=document.getElementById("ttsbar");
+    if(bar&&!bar.hidden&&window.AudioEngine&&AudioEngine.playing
+       &&!bar.querySelector("#tts-pause")){
+      var p=document.createElement("button");
+      p.className="btn";p.id="tts-pause";p.type="button";
+      p.textContent=paused?LBL.resume:LBL.pause;
+      p.onclick=function(){toggle()};
+      var stop=bar.querySelector("#audio-stop");
+      if(stop)bar.insertBefore(p,stop);else bar.appendChild(p);
+    }
+  }catch(e){}
+}
+function pause(){
+  if(paused||!active())return false;
+  paused=true;
+  var now=Date.now();
+  timers.forEach(function(t){
+    if(t.handle!=null){oCT(t.handle);t.handle=null;
+      t.remaining=Math.max(0,t.due-now)}
+  });
+  pausedEls=mediaEls().filter(function(a){return a&&!a.paused&&!a.ended});
+  pausedEls.forEach(function(a){try{a.pause()}catch(e){}});
+  speechPaused=false;
+  try{if(window.speechSynthesis&&speechSynthesis.speaking){
+    speechSynthesis.pause();speechPaused=true}}catch(e){}
+  suspendedCtx=[];
+  ctxs.forEach(function(c){
+    try{if(c.state==="running"){suspendedCtx.push(c);c.suspend()}}catch(e){}
+  });
+  paint();return true;
+}
+function resume(){
+  if(!paused)return false;
+  paused=false;
+  var els=pausedEls;pausedEls=[];
+  els.forEach(function(a){try{var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}});
+  if(speechPaused){try{speechSynthesis.resume()}catch(e){}speechPaused=false}
+  var cs=suspendedCtx;suspendedCtx=[];
+  cs.forEach(function(c){try{c.resume()}catch(e){}});
+  timers.forEach(function(t){if(t.handle==null)arm(t)});
+  var w=waiters;waiters=[];
+  w.forEach(function(x){x.res()});
+  paint();return true;
+}
+function reset(){
+  if(!paused)return;
+  paused=false;pausedEls=[];speechPaused=false;
+  var cs=suspendedCtx;suspendedCtx=[];
+  cs.forEach(function(c){try{c.resume()}catch(e){}});
+  /* frozen timers belong to the stopped generation: drop, never fire late */
+  var drop=[];
+  timers.forEach(function(t){if(t.handle==null)drop.push(t.id)});
+  drop.forEach(function(id){timers.delete(id)});
+  var w=waiters;waiters=[];
+  w.forEach(function(x){try{x.rej(new Error("stopped"))}catch(e){}});
+  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+  paint();
+}
+function toggle(){return paused?resume():pause()}
+/* Stop / a new sound kills the old generation: clear any pause first so
+   frozen timers and suspended contexts cannot leak into the next sound. */
+["stopSpeak","killAudio","stopPassageEs"].forEach(function(name){
+  try{
+    if(typeof window[name]==="function"&&!window[name].__pauseWrapped){
+      var orig=window[name];
+      window[name]=function(){reset();return orig.apply(this,arguments)};
+      window[name].__pauseWrapped=true;
+    }
+  }catch(e){}
+});
+try{
+  if(window.AE&&typeof AE.kill==="function"&&!AE.kill.__pauseWrapped){
+    var oKill=AE.kill.bind(AE);
+    AE.kill=function(){reset();return oKill()};
+    AE.kill.__pauseWrapped=true;
+  }
+}catch(e){}
+window.SonoroPause={pause:pause,resume:resume,toggle:toggle,reset:reset,
+  isPaused:function(){return paused},active:active};
+document.addEventListener("click",function(e){
+  var t=e.target&&e.target.closest?e.target.closest("#listen-pause"):null;
+  if(t){e.preventDefault();toggle()}
+},true);
+oSI(paint,250);
+if(document.readyState==="loading")
+  document.addEventListener("DOMContentLoaded",paint);else paint();
+})();
+</script>
+<!-- /sonoro-pause-resume-v1 -->
+
+<!-- sonoro-year-review-v1 -->
+<script>
+(function(){
+"use strict";
+var ES=document.documentElement.lang&&document.documentElement.lang.indexOf("es")===0
+  ||/speakup-spanish/.test(location.pathname);
+function sgParts(d){try{var p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Singapore",
+  year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hour12:false}).formatToParts(d);
+  var o={};p.forEach(function(x){o[x.type]=x.value});return o}catch(e){
+  return{year:String(d.getFullYear()),month:String(d.getMonth()+1),day:String(d.getDate()),hour:String(d.getHours())}}}
+function gather(){
+  var items=[],words=0,passages=0,extra="";
+  try{
+    if(ES&&typeof profile==="function"){var p=profile();
+      items=(p.attempts||[]).map(function(a){return{when:a.d,kind:a.kind,title:a.title,score:a.score,wpm:a.wpm}});
+      words=(p.words||[]).length;
+      passages=new Set(items.filter(function(x){return x.kind==="lectura"}).map(function(x){return x.title})).size;
+      if(p.grammarDone)extra=(ES?"Gramática terminada: ":"Grammar finished: ")+p.grammarDone.length;
+    }else if(window.__SPEAKUP__&&window.__SPEAKUP__.state){var st=window.__SPEAKUP__.state;
+      items=(st.sessions||[]).map(function(a){return{when:a.when,kind:a.kind,title:a.title,score:a.overall,wpm:a.wpm}});
+      words=(st.words||[]).length;
+      passages=Object.keys(st.readIds||{}).length;
+    }
+  }catch(e){}
+  return{items:items.filter(function(x){return x.when&&!isNaN(new Date(x.when))}),words:words,passages:passages,extra:extra};
+}
+function stats(year){
+  var g=gather();
+  var items=g.items.filter(function(x){return +sgParts(new Date(x.when)).year===year})
+    .sort(function(a,b){return new Date(a.when)-new Date(b.when)});
+  var days={},hours={},kinds={},titles={};
+  items.forEach(function(x){var p=sgParts(new Date(x.when));
+    var day=p.year+"-"+p.month+"-"+p.day;days[day]=(days[day]||0)+1;
+    var h=+p.hour%24;hours[h]=(hours[h]||0)+1;
+    kinds[x.kind||"?"]=(kinds[x.kind||"?"]||0)+1;
+    titles[x.title||"?"]=(titles[x.title||"?"]||0)+1;});
+  var dayKeys=Object.keys(days).sort();
+  var bestStreak=0,run=0,prev=null;
+  dayKeys.forEach(function(k){var t=Date.parse(k+"T00:00:00Z");
+    run=(prev!=null&&t-prev===86400000)?run+1:1;prev=t;
+    if(run>bestStreak)bestStreak=run;});
+  function top(o){var k=Object.keys(o).sort(function(a,b){return o[b]-o[a]})[0];
+    return k==null?null:{k:k,n:o[k]}}
+  var scored=items.filter(function(x){return isFinite(+x.score)});
+  var half=Math.floor(scored.length/2),improve=null;
+  if(half>=2){var av=function(a){return a.reduce(function(s,x){return s+ +x.score},0)/a.length};
+    improve={first:Math.round(av(scored.slice(0,half))),last:Math.round(av(scored.slice(half)))};}
+  var wpms=items.filter(function(x){return x.wpm>0});
+  var wpmChange=null;
+  if(wpms.length>=4){var h2=Math.floor(wpms.length/2);
+    var avw=function(a){return Math.round(a.reduce(function(s,x){return s+x.wpm},0)/a.length)};
+    wpmChange={first:avw(wpms.slice(0,h2)),last:avw(wpms.slice(h2))};}
+  var late=items.filter(function(x){var h=+sgParts(new Date(x.when)).hour%24;return h>=22||h<5}).length;
+  return{year:year,total:items.length,activeDays:dayKeys.length,bestStreak:bestStreak,
+    topHour:top(hours),busiest:top(days),topKind:top(kinds),topTitle:top(titles),
+    improve:improve,wpmChange:wpmChange,late:late,words:g.words,passages:g.passages,extra:g.extra,
+    bestScore:scored.length?Math.max.apply(null,scored.map(function(x){return +x.score})):null};
+}
+function hourLabel(h){h=+h;var ap=h<12?"am":"pm";var hh=h%12||12;return hh+" "+ap}
+function lines(st){
+  var L=[];
+  if(!st.total){L.push(ES?"Todavía no hay prácticas guardadas este año. Tu primera lectura empieza la historia. 🌱"
+    :"No saved practices this year yet. Your first reading starts the story. 🌱");return L}
+  L.push((ES?"🎧 Prácticas: ":"🎧 Practices: ")+st.total+" · "+(ES?"días activos: ":"active days: ")+st.activeDays);
+  L.push((ES?"🔥 Mejor racha: ":"🔥 Best streak: ")+st.bestStreak+(ES?" días seguidos":" days in a row"));
+  if(st.topHour)L.push((ES?"🕐 Tu hora favorita: sobre las ":"🕐 Your favourite practice time: around ")
+    +hourLabel(st.topHour.k)+" SGT ("+st.topHour.n+(ES?" veces":" times")+")");
+  if(st.busiest&&st.busiest.n>1)L.push((ES?"📅 Día más intenso: ":"📅 Busiest day: ")+st.busiest.k
+    +" ("+st.busiest.n+(ES?" prácticas":" practices")+")");
+  if(st.topKind)L.push((ES?"⭐ Lo que más practicaste: ":"⭐ Most practised: ")+st.topKind.k+" ×"+st.topKind.n);
+  if(st.topTitle&&st.topTitle.n>1)L.push((ES?"🔁 Texto favorito: «":"🔁 Favourite text: “")+st.topTitle.k+"” ×"+st.topTitle.n);
+  if(st.improve)L.push((ES?"📈 Tu nota media: ":"📈 Your average score: ")+st.improve.first+" → "+st.improve.last
+    +(st.improve.last>st.improve.first?(ES?" — ¡subiendo! 🎉":" — climbing! 🎉"):""));
+  if(st.wpmChange)L.push((ES?"⏱️ Tu ritmo: ":"⏱️ Your pace: ")+st.wpmChange.first+" → "+st.wpmChange.last
+    +(ES?" palabras/min":" words/min"));
+  if(st.bestScore!=null)L.push((ES?"🏆 Mejor nota: ":"🏆 Best score: ")+st.bestScore+"/100");
+  if(st.passages)L.push((ES?"📖 Textos leídos: ":"📖 Passages read: ")+st.passages);
+  if(st.words)L.push((ES?"📝 Palabras guardadas: ":"📝 Words saved: ")+st.words);
+  if(st.extra)L.push("🧩 "+st.extra);
+  if(st.late)L.push((ES?"🦉 Prácticas de búho (después de las 10 pm): ":"🦉 Night-owl practices (after 10 pm): ")+st.late);
+  return L;
+}
+function open(year){
+  year=year||+sgParts(new Date()).year;
+  var st=stats(year),ls=lines(st);
+  var old=document.getElementById("sonoro-year-review");if(old)old.remove();
+  var div=document.createElement("div");div.id="sonoro-year-review";
+  div.setAttribute("role","dialog");div.setAttribute("aria-label","Year review");
+  div.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(23,19,33,.55);display:flex;align-items:center;justify-content:center;padding:16px";
+  var title=ES?("🌟 Tu año de aprendizaje "+year):("🌟 Your Year of Learning "+year);
+  var sub=ES?"Nori ha mirado tu jardín y tus prácticas. Esto es lo que creciste:"
+           :"Nori looked through your garden and practices. Here is what you grew:";
+  div.innerHTML='<div style="background:#fff8e6;color:#171321;max-width:520px;width:100%;max-height:88vh;overflow:auto;'
+    +'border:3px solid #171321;border-radius:22px;box-shadow:6px 6px 0 #171321;padding:22px">'
+    +'<h2 style="margin:0 0 6px">'+title+'</h2><p style="margin:0 0 14px">'+sub+'</p>'
+    +ls.map(function(l){return '<p style="margin:8px 0;font-size:17px">'+l.replace(/[<>&]/g,"")+'</p>'}).join("")
+    +'<p style="opacity:.75;font-size:13px">'+(ES?"Solo cuenta lo guardado en este dispositivo. Nada inventado."
+        :"Counts only what is saved on this device. Nothing invented.")+'</p>'
+    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'
+    +'<button type="button" id="syr-copy" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
+    +(ES?"📋 Copiar resumen":"📋 Copy summary")+'</button>'
+    +'<button type="button" id="syr-close" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#fff;font-weight:800;cursor:pointer">'
+    +(ES?"Cerrar":"Close")+'</button></div></div>';
+  document.body.appendChild(div);
+  div.querySelector("#syr-close").onclick=function(){div.remove()};
+  div.onclick=function(e){if(e.target===div)div.remove()};
+  div.querySelector("#syr-copy").onclick=function(){
+    var text=title+"\n"+ls.join("\n");
+    if(navigator.clipboard)navigator.clipboard.writeText(text);
+    this.textContent=ES?"✓ Copiado":"✓ Copied";};
+}
+window.SonoroYearReview={open:open,stats:stats};
+/* Progress button, any time */
+function addButton(){
+  if(document.getElementById("sonoro-year-btn"))return;
+  var heads=document.querySelectorAll("h1,h2,h3");
+  for(var i=0;i<heads.length;i++){
+    if(/📊\s*(Progress|Progreso)/.test(heads[i].textContent)){
+      var b=document.createElement("button");b.id="sonoro-year-btn";b.type="button";
+      b.textContent=ES?"🌟 Tu año con Nori":"🌟 Your year with Nori";
+      b.style.cssText="min-height:48px;padding:10px 18px;margin:10px 0;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer";
+      b.onclick=function(){open()};
+      heads[i].parentNode.insertBefore(b,heads[i].nextSibling);return;
+    }
+  }
+}
+try{new MutationObserver(addButton).observe(document.body,{childList:true,subtree:true})}catch(e){}
+/* Auto popup: 27-31 Dec SGT (5 days before year end), once per year */
+function maybeAuto(){
+  var p=sgParts(new Date());
+  if(+p.month!==12||+p.day<27)return;
+  var key="sonoro-year-review-"+p.year+"-"+(ES?"es":"en");
+  try{if(localStorage.getItem(key))return;localStorage.setItem(key,"1")}catch(e){}
+  setTimeout(function(){open(+p.year)},1200);
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",maybeAuto,{once:true});
+else maybeAuto();
+})();
+</script>
+
 </body>
 </html>
