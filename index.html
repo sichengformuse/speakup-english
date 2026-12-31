@@ -5797,7 +5797,7 @@ function generateCustomPractice(){
     dialogue:dialogue,title:title,
     steps:[{label:"Sound drills: "+keys.map(function(k){return E.SOUND_INFO[k].label}).join(" · "),mins:dM,done:false},
            {label:"Read the generated passage aloud and check your report",mins:pM,done:false},
-           {label:"Practise the scene dialogue — listen, choose, say your line",mins:Math.max(1,mins-dM-pM),done:false}]};
+           {label:"Practise the scene dialogue — read, choose, say your line",mins:Math.max(1,mins-dM-pM),done:false}]};
   state.customPlans=(state.customPlans||[]).concat([plan]).slice(-30);
   saveProgress();state.notice="Generated and saved: "+title;render();
   var el=document.querySelector("[data-cp-drill='"+plan.id+"']");
@@ -7359,16 +7359,14 @@ function scenes(){
     +'<p class="line">'+esc(turn.npc)+'</p>'
     +'<span class="zhcap" lang="zh-CN">'+esc(turn.zh)+'</span>'
     +'</div></div>'
-    +'<div class="row"><button class="btn" id="scene-npc" type="button">▶ Hear '
-    +esc(s.npc.toLowerCase())+'</button>'
-    +'<button class="btn ghost" id="scene-vr" type="button" hidden>🥽 Enter VR</button></div>'
+    +'<div class="row"><button class="btn ghost" id="scene-vr" type="button" hidden>🥽 Enter VR</button></div>'
     +'<h2 class="sec">Your line — choose, then say it</h2>'
     +turn.choices.map(function(c,i){
       return '<button class="choice'+(i===sc.choice?" on":"")+'" data-choice="'+i
         +'" type="button">'+esc(c.t)
         +'<span class="zhcap" lang="zh-CN">'+esc(c.zh)+'</span>'
         +'</button>'}).join("")
-    +'<div class="row"><button class="btn ghost" id="scene-line-hear" type="button">▶ Hear my line</button></div>';
+    +'';
   if(scored!=null)
     h+='<div class="ok" role="status">Line score: <strong>'+scored
       +'/100</strong> — say it again to improve, or continue.</div>';
@@ -7395,11 +7393,6 @@ function scenes(){
   document.getElementById("scene-back").onclick=function(){
     if(rec.status==="recording")stopRec();stopSpeak();
     state.scene=null;clearAudio();state.report=null;render()};
-  preloadSceneSprite();
-  document.getElementById("scene-npc").onclick=function(){
-    playSceneAudio(s,sc.turn,"npc",s.npc+" · neural voice",turn.npc)};
-  document.getElementById("scene-line-hear").onclick=function(){
-    playSceneAudio(s,sc.turn,sc.choice===0?"a":"b","Your line · neural voice",line.t)};
   app.querySelectorAll("[data-choice]").forEach(function(b){
     b.onclick=function(){sc.choice=+b.dataset.choice;clearAudio();
       state.report=null;render()}});
@@ -7680,7 +7673,7 @@ render();
   try{
     var warm=function(){
       if(document.hidden){setTimeout(warm,4000);return}
-      if(kokoroWarmAllowed()){piperWarmup();if(window.SonoroNpcSprite)SonoroNpcSprite.load();}
+      if(kokoroWarmAllowed()){piperWarmup();}
     };
     setTimeout(warm,700); /* sonoro-neural-mt-v1: warm early, page is one file */
   }catch(e){}
@@ -10619,69 +10612,8 @@ function liveBookkeep(scene,text){
   if(stepsDone(scene)>=steps.length)scene.goalDone=true;
 }
 /* ---- gapless clause TTS queue over the existing Kokoro pipeline ---- */
-function liveBrowserSpeak(text){
-  return new Promise(function(res){
-    try{
-      var u=new SpeechSynthesisUtterance(text);
-      u.lang="en-GB";u.rate=0.95;
-      var done=false,fin=function(){if(!done){done=true;res()}};
-      u.onend=u.onerror=fin;
-      speechSynthesis.speak(u);
-      setTimeout(fin,9000);
-    }catch(e){res()}
-  });
-}
-function liveTtsQueue(gen){
-  var q={items:[],playing:false,resolveDrained:null,failed:false};
-  q.enqueue=function(clause){
-    if(!S||!S.voice)return;
-    speakChunks(clause).forEach(function(chunk){
-      var item={chunk:chunk,error:null};
-      /* generation starts now, in parallel with playback of earlier
-         clauses; same tag so kokoroGenerate's drop-stale keeps them */
-      item.promise=neuralGenerate(chunk,{pri:2,tag:"scene-live"})
-        .then(function(b){return b},
-              function(e){item.error=e;return null});
-      q.items.push(item);
-    });
-    q.pump();
-  };
-  q.pump=function(){
-    if(q.playing)return;
-    var item=q.items.shift();
-    if(!item){
-      if(q.resolveDrained){var r=q.resolveDrained;q.resolveDrained=null;r();}
-      return;
-    }
-    q.playing=true;setTalking(true);
-    setVoiceStatus("🎙️ Generating neural voice…");
-    item.promise.then(function(blob){
-      if(gen!==neural.gen||!S||!S.voice){
-        q.playing=false;q.items=[];
-        if(q.resolveDrained){var r2=q.resolveDrained;q.resolveDrained=null;r2();}
-        return null;
-      }
-      if(!blob)throw item.error||new Error("no audio");
-      return playBlob(blob,gen);
-    }).then(function(){
-      q.playing=false;
-      if(gen===neural.gen)q.pump();
-    },function(err){
-      q.playing=false;
-      if(gen!==neural.gen)return;
-      if(!q.failed){q.failed=true;
-        setVoiceStatus("Neural voice unavailable here — browser voice (not neural)");}
-      liveBrowserSpeak(item.chunk).then(function(){q.pump()});
-    });
-  };
-  q.drain=function(){
-    return new Promise(function(res){
-      if(!q.playing&&!q.items.length){res();return;}
-      q.resolveDrained=res;q.pump();
-    });
-  };
-  return q;
-}
+/* sonoro-scene-text-only-v1: scene NPC audio deleted — replies are text only;
+   passage/word samples and recording grading unchanged. */
 function livePaintTurn(npcTurn){
   var line=document.querySelector(".ai-line");
   var rows=document.querySelectorAll("#ai-log .ai-bubble-row");
@@ -11041,7 +10973,7 @@ async function liveAddUser(text){
     var gr=npcReply(scene,text);
     scene.turns.push({who:"npc",text:gr});
     scene.status="Your turn — say anything.";
-    render();speak(gr);
+    render();
     return gr;
   }
   stopSpeak();
@@ -11057,7 +10989,7 @@ async function liveAddUser(text){
       ?"Scene complete! End for your report, or keep chatting."
       :"Your turn — say anything.";
     liveSetEngine(liveState.deviceLoading?"downloading":"fallback");
-    render();speak(reply);
+    render();
     return reply;
   }
   var npcTurn={who:"npc",text:"…"};
@@ -11069,12 +11001,11 @@ async function liveAddUser(text){
     prior:scene.turns.slice(0,-2),abort:null,signal:null};
   liveSetEngine(engines[0]);
   render();
-  var tts=liveTtsQueue(gen),committed=false,full="";
+  var committed=false,full="";
   function onClause(clause,soFar){
     if(!committed){committed=true;liveBookkeep(scene,text);}
     full=soFar;npcTurn.text=soFar;
     livePaintTurn(npcTurn);
-    tts.enqueue(clause);
   }
   var lastErr=null;
   for(var ei=0;ei<engines.length&&!committed;ei++){
@@ -11113,25 +11044,22 @@ async function liveAddUser(text){
     scene.status="Your turn — say anything.";
     liveSetEngine("fallback",
       lastErr?String((lastErr&&lastErr.message)||lastErr).slice(0,60):"");
-    render();speak(reply2);
+    render();
     return reply2;
   }
   if(lastErr&&!(lastErr.livePartial)){
     var closing="Let's stay in our scene together.";
     full=full?full+" "+closing:closing;
     npcTurn.text=full;
-    tts.enqueue(closing);
   }
   npcTurn.text=full;
   scene.status=scene.goalDone
     ?"Scene complete! End for your report, or keep chatting."
     :"Your turn — say anything.";
   render();
-  await tts.drain();
   scene.liveBusy=false;
   if(gen===neural.gen&&S===scene){
     setTalking(false);
-    setVoiceStatus("🎙️ Neural voice");
   }
   return full;
 }
@@ -11250,7 +11178,7 @@ function playBlob(blob,gen){
       setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(ki&&ki.lastMs?" · "+(ki.lastMs/1000).toFixed(1)+"s · "+(ki.device||"")+"/"+(ki.dtype||""):""))}};
     a.onended=a.onerror=fin;
     var p;try{p=a.play()}catch(e){fin();return}
-    if(p&&p.catch)p.catch(function(){if(gen===neural.gen){window.__sonoroPendingReplay=function(){return playBlob(blob,gen)};setVoiceStatus("🔇 Tap ▶ Hear NPC")}fin()});
+    if(p&&p.catch)p.catch(function(){if(gen===neural.gen){window.__sonoroPendingReplay=function(){return playBlob(blob,gen)};setVoiceStatus("🔇 Tap ▶ Hear again")}fin()});
   });
 }
 function prefetchLikely(){/* sonoro-latency-root-v1: runtime ack prefetch removed —
@@ -11547,7 +11475,7 @@ function bubble(who,text,turn){
    +(who==="user"&&turn&&turn.wordScores
       ?aiColouredHtml(text,turn.wordScores,turn.wordDiagnostics,turn.audioBlob):esc(text))
    +"</div></div>"}
-var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px;min-height:44px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n</style>';
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n.ai-stage{min-height:0!important;padding:18px 14px 16px!important}\n.ai-npc{width:92px!important;height:92px!important;font-size:46px!important;margin:8px auto 4px!important}\n.ai-npcname{font-size:20px!important}.ai-line{font-size:21px!important;padding:13px 16px!important;margin:10px auto 2px!important}\n.ai-goal{font-size:14px!important;padding:6px 12px!important;margin-top:8px!important}\n.ai-goalsteps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:12px 0 2px}\n.ai-goalsteps span{background:#fff;border:2px solid #171321;border-radius:999px;padding:6px 11px;font-weight:800;font-size:14px;color:#171321}\n.ai-goalsteps span.done{background:#b2f2bb}.ai-goalsteps span.now{background:#ffd166}\n.ai-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:12px 0 4px}\n.ai-primary .ai-bigbtn{flex:1 1 160px;max-width:320px}\n.ai-more{margin:8px 0;border:2px dashed #171321;border-radius:18px;padding:8px 12px;background:#fff}\n.ai-more summary{font-weight:900;cursor:pointer;min-height:40px;display:flex;align-items:center}\n.ai-secondary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}\n.ai-secondary button{flex:1 1 130px;min-height:52px;font-size:16px!important;padding:10px 12px!important}\n.ai-type{display:flex;gap:8px;margin:10px 0}.ai-type input{flex:1;min-width:0;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px;min-height:54px}\n.ai-log2{max-height:32vh!important;margin-top:10px!important}\n.ai-status{text-align:center;font-size:16px;font-weight:800;margin:8px 2px;min-height:44px}\n.ai-back{margin-bottom:10px}\n@media (max-width:480px){.ai-bigbtn{font-size:19px!important;padding:14px 14px!important}.ai-line{font-size:20px!important}.ai-goalsteps span{font-size:13px;padding:5px 9px}}\n.ai-wscore{border-radius:6px;padding:0 3px;color:#171321;font-weight:800}\n.ai-wscore.good{background:#b2f2bb}.ai-wscore.mid{background:#ffe066}.ai-wscore.bad{background:#ffc9c9}\n.ai-wlegend{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700;margin:8px 0 2px;color:#3d3654}\n.ai-wlegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1.5px solid #171321;vertical-align:-2px;margin-right:4px}\n\n/* sonoro-scene-jolt-v2: reserved heights, no layout shift while recording */\n#app{overflow-anchor:none}\n.ai-stage .ai-line{min-height:96px;display:flex;align-items:center;justify-content:center}\n#ai-interim{height:96px;overflow-y:auto;overflow-anchor:none}\n.ai-status{min-height:56px;display:flex;align-items:center;justify-content:center}\n.ai-primary,.scene-controls{min-height:76px;align-content:flex-start}\n.ai-log2{height:32vh}\n.ai-goalsteps{min-height:44px;align-content:flex-start}</style>';
 function render(){ /* sonoro-jolt-grammar-v1 */
   var app=document.getElementById("app");if(!app||!S)return;
   var _keepY=window.scrollY||0;
@@ -11592,15 +11520,13 @@ function render(){ /* sonoro-jolt-grammar-v1 */
      '<div><span class="ai-goal">🎯 '+esc(cat.goal[ES?1:0])+'</span></div>'+
    '</div>'+
    stepsHtml+liveControlsHtml()+
-   '<div class="ai-status">'+esc(S.status)+
-     ' <span id="ai-voicestatus" style="font-weight:900"></span></div>'+
+   '<div class="ai-status">'+esc(S.status)+'</div>'+
    '<div class="ai-primary">'+
    (S.listening
      ?'<button type="button" id="ai-done" class="big ai-bigbtn" style="background:#e03131;color:#fff">■ '+
        L("Done — your turn","Listo — tu turno")+"</button>"
      :'<button type="button" id="ai-mic" class="big ai-bigbtn"'+(S.ended?" disabled":"")+'>🎤 '+
        L("Start speaking","Empezar a hablar")+"</button>")+
-   '<button type="button" id="ai-hear" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>▶ '+L("Hear NPC","Oír al NPC")+'</button>'+
    '<button type="button" id="ai-recall" class="alt ai-bigbtn"'+
      (S.turns.some(function(t){return t.who==="user"})?"":" disabled")+'>↩ '+
      L("Recall what I said","Recordar lo que dije")+'</button>'+
@@ -11612,20 +11538,16 @@ function render(){ /* sonoro-jolt-grammar-v1 */
    '<p class="small" style="font-size:14px;text-align:center;margin:4px 0">'+
      L("Say anything — no fixed lines. Tap any word for its meaning.",
        "Di lo que quieras — sin frases fijas.")+"</p>"+
-   '<div class="ai-line" style="border-style:dashed;min-height:64px;visibility:'+(S.listening?"visible":"hidden")+'" aria-hidden="'+(!S.listening)+'">'+esc(S.listening?(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo.")):" ")+"</div>"+
+   '<div class="ai-line" id="ai-interim" style="border-style:dashed;visibility:'+(S.listening?"visible":"hidden")+'" aria-hidden="'+(!S.listening)+'">'+esc(S.listening?(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo.")):" ")+"</div>"+
    (S.helpOpen&&!S.ended?helpHtml():"")+
    (S.report?reportHtml():"")+
    '<details class="ai-more"'+(S.moreOpen?" open":"")+'>'+
-   '<summary>'+L("More · type instead, voice","Más")+"</summary>"+
+   '<summary>'+L("More · type instead","Más")+"</summary>"+
    '<div class="ai-type">'+
    '<input id="ai-input" type="text" value="'+esc(S.draft||"")+'" placeholder="'+
      L("…or type what you want to say","…o escribe lo que quieres decir")+'"'+(S.ended?" disabled":"")+'>'+
    '<button type="button" id="ai-send" class="ai-bigbtn"'+(S.ended?" disabled":"")+'>'+L("Send","Enviar")+"</button></div>"+
    (S.sendError?'<p class="audit4-err" role="alert">'+esc(S.sendError)+"</p>":"")+
-   '<div class="ai-secondary">'+
-   '<button type="button" id="ai-voice" class="alt">'+
-     (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
-"</div>"+
    liveProxyHtml()+
    '<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin:6px 0;'+
     'font-weight:800;cursor:pointer">'+
@@ -11846,8 +11768,10 @@ function recallHtml(){
       (t.audio||t.audioBlob?' 🎙️':'')+'</p>'}).join("")+
    '<p class="small">'+esc(S.recallNote||"")+'</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-   '<button type="button" id="ai-recall-play" class="alt">▶ '+
-     L("Hear my last line again","Oír mi última frase otra vez")+'</button>'+
+   (mine[mine.length-1].audio||mine[mine.length-1].audioBlob
+     ?'<button type="button" id="ai-recall-play" class="alt">▶ '+
+       L("Hear my last line again","Oír mi última frase otra vez")+'</button>'
+     :"")+
    '<button type="button" id="ai-recall-close" class="alt">✕ '+
      L("Close","Cerrar")+'</button></div></div>';
 }
@@ -11863,9 +11787,9 @@ function recallPlay(){
     var a=new Audio(URL.createObjectURL(blob));
     a.play().catch(function(){});
   }else{
-    S.recallNote=L("That line was typed (no recording), so this is the sample voice.",
-                   "Esa frase fue escrita (sin grabación): esta es la voz de muestra.");
-    render();if(!ES)S.voice=true;speak(t.text,true);
+    S.recallNote=L("That line was typed, so there is no recording to play.",
+                   "Esa frase fue escrita: no hay grabación.");
+    render();
   }
 }
 
@@ -11891,7 +11815,7 @@ function addUser(text,meta){
   S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
                          "¡Escena completa! Termina para ver tu informe o sigue hablando.")
                       :L("Your turn — say anything.","Tu turno: di lo que quieras.");
-  render();speak(reply);
+  render();
 }
 function startAudioCapture(){
   /* Record the user's voice alongside speech recognition so the end
@@ -11949,10 +11873,11 @@ function startListening(){
           S.final+=e.results[i][0].transcript+" "}}
       else interim+=e.results[i][0].transcript;}
     S.interim=(S.final+interim).trim();
-    var box=document.querySelector(".ai-line[style]");
-    if(box)box.textContent=S.interim||L("🎤 Listening… take your time, pauses are fine.",
+    var box=document.getElementById("ai-interim");
+    /* sonoro-scene-jolt-v2: interim updates in place, never re-render */
+    if(box){box.textContent=S.interim||L("🎤 Listening… take your time, pauses are fine.",
       "🎤 Escuchando… tómate tu tiempo.");
-    else render();};
+      box.scrollTop=box.scrollHeight;}};
   rec.onerror=function(e){if(e.error==="not-allowed"){
     S.listening=false;S.status=L("Microphone blocked — allow it in the address bar, or type.",
       "Micrófono bloqueado: permítelo en la barra de direcciones o escribe.");render()}};
@@ -12236,12 +12161,10 @@ function wire(){
       window.__SPEAKUP__.render();}
     window.scrollTo(0,0)};
   if(q("ai-mic"))q("ai-mic").onclick=startListening;
-  if(q("ai-hear"))q("ai-hear").onclick=function(){var t="";for(var i=S.turns.length-1;i>=0;i--){if(S.turns[i].who==="npc"){t=S.turns[i].text;break}}if(t)speak(t,t===S.opening?{spriteId:S.sceneId}:{})};
   if(q("ai-recall"))q("ai-recall").onclick=function(){S.recallOpen=!S.recallOpen;S.recallNote="";render()};
   if(q("ai-recall-play"))q("ai-recall-play").onclick=recallPlay;
   if(q("ai-recall-close"))q("ai-recall-close").onclick=function(){S.recallOpen=false;render()};
   if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
-  if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
   if(q("ai-live-download"))q("ai-live-download").onclick=function(){liveLoadDevice()};
   if(q("ai-live-proxy-save"))q("ai-live-proxy-save").onclick=function(){
     var v=(q("ai-live-proxy").value||"").trim();
@@ -12305,11 +12228,8 @@ function wire(){
      (h.simple&&h.simple!==h.say?'<div class="small">'+L("Simpler: ","Más simple: ")+esc(h.simple)+"</div>":"")+
      (h.note?'<div class="small">'+esc(h.note)+"</div>":"")+
      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
-     '<button type="button" id="ai-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
      '<button type="button" id="ai-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
      '<button type="button" id="ai-help-send" class="alt">'+L("Send as typed","Enviar escrita")+"</button></div>";
-    if(!ES)npcPregen(h.say);
-    q("ai-help-hear").onclick=function(){var v=S.voice;S.voice=true;speak(h.say);S.voice=v};
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
     };
@@ -12331,7 +12251,7 @@ function wire(){
         :Promise.reject(new Error("live helper unavailable"))
       ).then(function(r){
         h={say:r.say,simple:r.simple||r.say,note:L(
-          "Phrased for this scene — hear it, then say it yourself.",
+          "Phrased for this scene — read it, then say it yourself.",
           "Fraseado para esta escena: escúchalo y dilo tú.")};
         if(document.getElementById("ai-help-out"))renderHelp();
       }).catch(function(err){
@@ -12355,7 +12275,7 @@ function makeState(id,title,npc,opening,cat){
   var st={sceneId:id,title:title,npc:npc,opening:opening,
      cat:cat||IDCAT[id]||"daily",
      turns:[{who:"npc",text:opening}],turn:0,asked:{},redirects:0,
-     goalDone:false,listening:false,interim:"",final:"",voice:true,
+     goalDone:false,listening:false,interim:"",final:"",voice:false,
      helpOpen:false,report:null,moreOpen:false,
      mem:{items:[],likes:[],dislikes:[]},steps:null,lastIntent:null,
      lastAsk:null,liveLabel:"Checking live AI…",liveBusy:false,
@@ -12367,7 +12287,7 @@ function makeState(id,title,npc,opening,cat){
 function openSceneAI(id,title,npc,opening,cat){
   if(!ES)liveDestroyLm();
   S=makeState(id,title,npc,opening,cat);
-  render();warmVoice();if(!ES)livePrewarm(S);speak(opening,{spriteId:id});
+  render();if(!ES)livePrewarm(S);
   window.scrollTo(0,0);
 }
 
@@ -12494,17 +12414,6 @@ function enhance(){
   var app=document.getElementById("app");if(!app||S)return;
   var cards=app.querySelectorAll("[data-scene],.pcard[onclick*='openScene']");
   if(!cards.length)return;
-  if(!ES){
-    cards.forEach(function(card){
-      if(card.__warmWired)return;card.__warmWired=1;
-      card.addEventListener("pointerenter",warmVoice);
-      card.addEventListener("focus",warmVoice);
-    });
-    if(!neural.listWarmed){neural.listWarmed=1;
-      if(window.requestIdleCallback)
-        requestIdleCallback(warmVoice,{timeout:2500});
-      else setTimeout(warmVoice,800);}
-  }
   if(!document.getElementById("ai-gen-btn")){
     var grid=app.querySelector(".scene-grid,.grid");
     if(grid){var wrap=document.createElement("div");
@@ -14362,7 +14271,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
               .forEach(function(_c){if(_c)__SPEAKUP__.kokoroGenerate(_c,1,
                 {pri:1,tag:"translator-pregen"}).catch(function(){});});});
           }
-          if(window.SonoroNpcSprite)SonoroNpcSprite.load();
+          
         }catch(e){}
         q("st-status").textContent="✓ "+({phrase:L("instant phrase","frase instantánea"),
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
@@ -15778,35 +15687,7 @@ window.__sonoroWorkEnglishData={passages:PASSAGES,scenes:SCENE_DEFS,phrases:PHRA
 <!-- /sonoro-mum-work-v1 -->
 
 
-<!-- sonoro-npc-opening-flicker-v1 -->
-<script>
-(function(){
-"use strict";
-var SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-function unlock(el){
-  if(!el||el.dataset.snUnlocked)return;
-  el.dataset.snUnlocked="1";
-  try{el.muted=true;el.src=SILENT;var p=el.play();
-    if(p&&p.then)p.then(function(){try{el.pause();el.currentTime=0}catch(e){}el.muted=false})
-      .catch(function(){el.muted=false;delete el.dataset.snUnlocked});
-    else el.muted=false;
-  }catch(e){el.muted=false;delete el.dataset.snUnlocked}
-}
-document.addEventListener("pointerdown",function(e){
-  try{
-    var t=e.target;
-    if(t.closest&&t.closest("[data-scene],.pcard,#ai-hear,#ai-again")){
-      if(!window.__sonoroUnlockedAudio)window.__sonoroUnlockedAudio=new Audio();
-      unlock(window.__sonoroUnlockedAudio);
-    }
-    if(window.__sonoroPendingReplay&&t.closest&&t.closest("#ai-stage,#ai-hear")){
-      var r=window.__sonoroPendingReplay;window.__sonoroPendingReplay=null;r();
-    }
-  }catch(err){}
-},{passive:true,capture:true});
-})();
-</script>
-<!-- /sonoro-npc-opening-flicker-v1 -->
+<!-- sonoro-scene-text-only-v1: opening audio unlock deleted -->
 
 <script>
 /* sonoro-help-live-v1: Help-me-out live phraser.
