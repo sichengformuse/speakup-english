@@ -638,6 +638,11 @@ NEWS_PASSAGES.push(
 NEWS_PASSAGES.push(
 {id:"news-2026-12-29-google-gemini-code-theft",title:"Google says hacker stole code of two Gemini AI models",level:"B2",category:"News",source:"CNA (Reuters)",date:"29 Dec 2026",url:"https://www.channelnewsasia.com/business/google-says-hacker-stole-code-two-gemini-ai-models-in-data-breach-6741601",note:"Real news article, adapted for length and level (B2). As reported by Google via CNA/Reuters on that date.",paragraphs:["A hacker stole software code from two of Google's widely available AI models, Gemini 4 Hydrogen and Gemini 4 Carbon, the company said on Tuesday. Google said the actor exploited a vulnerability involving an employee credential to break into a cloud testing environment and obtain the code.","Google said it was working with law enforcement to investigate and identify the attacker. Words like vulnerability, credential and investigate are common in technology and security reporting."]});
 
+
+/* news-ingest-2026-12-31 */
+NEWS_PASSAGES.push(
+{id:"news-2026-12-30-korea-foreign-adoptions",title:"South Korea set to end year with no foreign adoptions",level:"B2",category:"News",source:"BBC News",date:"30 Dec 2026",url:"https://www.everywherenews.net/news/articles/cqkggzx1818ro",note:"Real news article, adapted for length and level (B2). As reported by the BBC on that date.",paragraphs:["South Korea is on course to end the year without sending a single child for adoption overseas, a health ministry official told the BBC — a first in more than 70 years. Following the Korean War in the 1950s, South Korea was one of the world's poorest countries, with an estimated 100,000 orphaned and displaced children.","The government then began an overseas adoption programme, handled by private agencies, that saw some 170,000 children sent to adoptive families, with many ending up in the US. At its peak in the 1980s, around 8,000 children were sent abroad every year.","South Korea's government took over the management of domestic and international adoptions from private agencies in July 2025. Months later, it announced a plan to phase out overseas adoption by 2029. An official told the BBC that no foreign adoption has been approved this year, though the government is currently processing the adoption of a South Korean child by their aunt in the US."]});
+
 NEWS_PASSAGES.forEach(function(p){if(!E.PASSAGES.some(function(x){return x.id===p.id}))E.PASSAGES.unshift(p)});
 if(E.CATEGORIES.indexOf("News")<0)E.CATEGORIES.splice(1,0,"News");
 if(E.CATEGORIES.indexOf("Custom")<0)E.CATEGORIES.push("Custom");
@@ -2459,7 +2464,7 @@ function kokoroEnsureWorker(){
    "sonoro-en-" so the service worker's version-bump cleanup keeps it.
    Audio stays on this device; nothing is uploaded. */
 var NEURAL_CACHE_NAME="sonoro-neural-audio-v3-g2p"; /* sonoro-g2p-class-v1 */
-var NEURAL_CONFIG="kokoro-wasm-q8-v2";
+var NEURAL_CONFIG="kokoro-wasm-q8-v3"; /* sonoro-allophone-shortword-v1 stale short-word audio cache bump */
 try{if(typeof caches!=="undefined")caches.delete("sonoro-neural-audio-v1");caches.delete("sonoro-neural-audio-v2-wasm-q8");caches.delete("sonoro-es-neural-v1")}catch(e){}
 function neuralKey(voice,speed,text){
   return NEURAL_CONFIG+"|"+voice+"|"+(speed||1)+"|"+text;}
@@ -5349,6 +5354,11 @@ ZH_PASSAGES["news-2026-12-27-china-industrial-profits"]={titleZh:"中国工业�
 /* news-ingest-2026-12-30-zh */
 if(typeof ZH_PASSAGES!=="undefined"){
 ZH_PASSAGES["news-2026-12-29-google-gemini-code-theft"]={titleZh:"谷歌称黑客窃取了两个 Gemini AI 模型的代码",sentencesZh:["谷歌周二表示，一名黑客窃取了其两个广泛可用的 AI 模型 Gemini 4 Hydrogen 和 Gemini 4 Carbon 的软件代码。","谷歌表示，攻击者利用了一个涉及员工凭证的漏洞，侵入了一个云测试环境并获取了代码。","谷歌表示，它正在与执法部门合作，调查并找出攻击者。","vulnerability（漏洞）、credential（凭证）和 investigate（调查）等词在科技和安全报道中很常见。"]};
+}
+
+/* news-ingest-2026-12-31-zh */
+if(typeof ZH_PASSAGES!=="undefined"){
+ZH_PASSAGES["news-2026-12-30-korea-foreign-adoptions"]={titleZh:"韩国有望以零海外收养结束这一年",sentencesZh:["韩国卫生部一名官员告诉 BBC，韩国有望在这一年结束时没有将任何一名儿童送往海外收养——这是 70 多年来的第一次。","20 世纪 50 年代朝鲜战争之后，韩国是世界上最贫穷的国家之一，估计有 10 万名孤儿和流离失所的儿童。","政府随后启动了由私人机构经办的海外收养计划，约有 17 万名儿童被送到收养家庭，其中许多最终去了美国。","在 20 世纪 80 年代的高峰期，每年约有 8000 名儿童被送往国外。","2025 年 7 月，韩国政府从私人机构手中接管了国内和国际收养的管理工作。","几个月后，政府宣布计划在 2029 年前逐步取消海外收养。","一名官员告诉 BBC，今年尚未批准任何外国收养，不过政府目前正在处理一名韩国儿童被其在美国的姑姨收养的手续。"]};
 }
 function zhFor(p){return (p&&ZH_PASSAGES[p.id])||null}
 function zhWord(w){return ZH_WORDS[String(w||"").toLowerCase()]||""}
@@ -11160,7 +11170,7 @@ function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
 function neuralGenerate(text,opts){
   opts=opts||{};
-  var voice=ES?"ef_dora":"bf_emma",key="kokoro-wasm-q8-v2|"+voice+"|"+text;
+  var voice=ES?"ef_dora":"bf_emma",key="kokoro-wasm-q8-v3|"+voice+"|"+text;
   if(neural.cache[key])return Promise.resolve(neural.cache[key]);
   if(!ES&&window.__SPEAKUP__&&window.__SPEAKUP__.kokoroGenerate)
     return window.__SPEAKUP__.kokoroGenerate(text,1,opts).then(function(b){
@@ -11352,7 +11362,7 @@ function npcStopClip(){if(npcSrc){try{npcSrc.stop()}catch(e){}npcSrc=null}}
 function speak(text,opts){
   if(!S||!S.voice)return;
   stopSpeak();var gen=++neural.gen;
-  var cached=!!neural.cache["kokoro-wasm-q8-v2|bf_emma|"+speakChunks(text)[0]]
+  var cached=!!neural.cache["kokoro-wasm-q8-v3|bf_emma|"+speakChunks(text)[0]]
     ||(window.__SPEAKUP__&&window.__SPEAKUP__.kokoroIsCached
        &&window.__SPEAKUP__.kokoroIsCached(speakChunks(text)[0],1));
   setVoiceStatus(cached?L("🎙️ Neural voice","🎙️ Voz neural")
@@ -12593,6 +12603,8 @@ if(typeof module!=="undefined"&&module.exports)module.exports=api;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;")
   .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 var EN_DICT={
+/* sonoro-ear-verbs-v1 */
+"stroll":"walk slowly for pleasure","employ":"give someone a job; use","glance":"look quickly","browse":"look through pages or things quickly",
 "miserable":"very unhappy or uncomfortable; awful","about":"around; on the topic of","above":"higher than","across":"from one side to the other",
 "after":"later than","again":"one more time","all":"every one","also":"too; as well",
 "always":"every time","another":"one more; a different one","answer":"what you say back to a question",
@@ -13202,6 +13214,7 @@ var EN_DICT={
 "teeth":"more than one tooth","mice":"more than one mouse"
 };
 var ZH_SUPP={
+"stroll":"散步","employ":"雇用；使用","glance":"瞥一眼","browse":"翻阅；浏览",
 "miserable":"痛苦的；难受的；糟糕的","please":"请","ticket":"票","doctor":"医生","want":"想要","hotel":"酒店",
 "pain":"疼痛","bill":"账单","card":"卡；信用卡","cash":"现金","menu":"菜单",
 "table":"桌子","breakfast":"早餐","airport":"机场","toilet":"厕所",

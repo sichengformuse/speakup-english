@@ -1,3 +1,4 @@
+/* news-ingest-2026-12-31 */
 /* news-ingest-2026-12-30 */
 /* news-ingest-2026-12-29 */
 /* privacy-names-v1 */
@@ -8,7 +9,7 @@
      repeat visits/plays/scores are instant and work offline.
    Nothing is precached except the shell + tiny lazy files; the ~100 MB HuBERT model (44 MB Distil fallback)
    and audio sprites are only cached after the user actually uses them. */
-var VERSION = "sonoro-en-v102"; /* sonoro-en-full-audit-2026-12-30 */ /* sonoro-g2p-class-v1 */
+var VERSION = "sonoro-en-v105"; /* sonoro-allophone-shortword-v1 */ /* sonoro-en-full-audit-2026-12-30 */ /* sonoro-g2p-class-v1 */
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
