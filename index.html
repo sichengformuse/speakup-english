@@ -643,6 +643,11 @@ NEWS_PASSAGES.push(
 NEWS_PASSAGES.push(
 {id:"news-2026-12-30-korea-foreign-adoptions",title:"South Korea set to end year with no foreign adoptions",level:"B2",category:"News",source:"BBC News",date:"30 Dec 2026",url:"https://www.everywherenews.net/news/articles/cqkggzx1818ro",note:"Real news article, adapted for length and level (B2). As reported by the BBC on that date.",paragraphs:["South Korea is on course to end the year without sending a single child for adoption overseas, a health ministry official told the BBC — a first in more than 70 years. Following the Korean War in the 1950s, South Korea was one of the world's poorest countries, with an estimated 100,000 orphaned and displaced children.","The government then began an overseas adoption programme, handled by private agencies, that saw some 170,000 children sent to adoptive families, with many ending up in the US. At its peak in the 1980s, around 8,000 children were sent abroad every year.","South Korea's government took over the management of domestic and international adoptions from private agencies in July 2025. Months later, it announced a plan to phase out overseas adoption by 2029. An official told the BBC that no foreign adoption has been approved this year, though the government is currently processing the adoption of a South Korean child by their aunt in the US."]});
 
+
+/* news-ingest-2027-01-02 */
+NEWS_PASSAGES.push(
+{id:"news-2027-01-01-britain-tobacco-ban",title:"Britain first in Europe to enforce generational tobacco ban",level:"B2",category:"News",source:"Reuters",date:"1 Jan 2027",url:"https://www.reuters.com/business/healthcare-pharmaceuticals/britain-becomes-first-europe-enforce-generational-tobacco-sales-ban-2027-01-01/",note:"Real news article, adapted for length and level (B2). As reported by Reuters on that date.",paragraphs:["A ban on tobacco sales to anyone born on or after 1 January 2009 took effect in Britain on Friday. It makes Britain the first country in Europe to stop successive generations from legally buying cigarettes. The Tobacco and Vapes Act raises the legal buying age by one year every year.","The measure does not ban smoking itself: someone born on 31 December 2008 can buy cigarettes for life, while someone born a day later never can. The government says the ban will stop young people becoming addicted, reduce smoking-related illness and ease pressure on the National Health Service. Tobacco companies and retailers warn it could fuel illicit trade and make age checks harder, as shops must check birth year, not just whether customers are over 18."]});
+
 NEWS_PASSAGES.forEach(function(p){if(!E.PASSAGES.some(function(x){return x.id===p.id}))E.PASSAGES.unshift(p)});
 if(E.CATEGORIES.indexOf("News")<0)E.CATEGORIES.splice(1,0,"News");
 if(E.CATEGORIES.indexOf("Custom")<0)E.CATEGORIES.push("Custom");
@@ -5359,6 +5364,11 @@ ZH_PASSAGES["news-2026-12-29-google-gemini-code-theft"]={titleZh:"谷歌称黑�
 /* news-ingest-2026-12-31-zh */
 if(typeof ZH_PASSAGES!=="undefined"){
 ZH_PASSAGES["news-2026-12-30-korea-foreign-adoptions"]={titleZh:"韩国有望以零海外收养结束这一年",sentencesZh:["韩国卫生部一名官员告诉 BBC，韩国有望在这一年结束时没有将任何一名儿童送往海外收养——这是 70 多年来的第一次。","20 世纪 50 年代朝鲜战争之后，韩国是世界上最贫穷的国家之一，估计有 10 万名孤儿和流离失所的儿童。","政府随后启动了由私人机构经办的海外收养计划，约有 17 万名儿童被送到收养家庭，其中许多最终去了美国。","在 20 世纪 80 年代的高峰期，每年约有 8000 名儿童被送往国外。","2025 年 7 月，韩国政府从私人机构手中接管了国内和国际收养的管理工作。","几个月后，政府宣布计划在 2029 年前逐步取消海外收养。","一名官员告诉 BBC，今年尚未批准任何外国收养，不过政府目前正在处理一名韩国儿童被其在美国的姑姨收养的手续。"]};
+}
+
+/* news-ingest-2027-01-02-zh */
+if(typeof ZH_PASSAGES!=="undefined"){
+ZH_PASSAGES["news-2027-01-01-britain-tobacco-ban"]={titleZh:"英国成为欧洲首个实行世代烟草销售禁令的国家",sentencesZh:["一项禁止向 2009 年 1 月 1 日或之后出生的人销售烟草的禁令于周五在英国生效。","这使英国成为欧洲第一个阻止一代代人合法购买香烟的国家。","《烟草和电子烟法》每年将合法购买年龄提高一岁。","这项措施并不禁止吸烟本身：2008 年 12 月 31 日出生的人终身可以买烟，而晚一天出生的人永远不能。","政府表示，禁令将阻止年轻人上瘾，减少与吸烟有关的疾病，并减轻国民医疗服务的压力。","烟草公司和零售商警告说，禁令可能助长非法贸易，并使年龄检查更难，因为商店必须核查出生年份，而不仅仅是顾客是否年满 18 岁。"]};
 }
 function zhFor(p){return (p&&ZH_PASSAGES[p.id])||null}
 function zhWord(w){return ZH_WORDS[String(w||"").toLowerCase()]||""}
